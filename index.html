@@ -129,6 +129,7 @@
         body.modo-oscuro #modal-subir-doc > div,
         body.modo-oscuro #modal-novedad > div,
         body.modo-oscuro #modal-ficha > div,
+        body.modo-oscuro #modal-baja-venta > div,
         body.modo-oscuro #modal-invoice-vista > div {
             background: #111827 !important;
             color: #f1f5f9 !important;
@@ -138,11 +139,11 @@
         @media print {
             body { background: white; margin: 0; padding: 0; }
             header, .category-nav, .finca-banner, .tabs-hato-container,
-            .btn-action, #offline-status-bar, #test-mode-banner, #modal-animal, #modal-ficha, #modal-novedad, #modal-invoice-vista, #login-screen,
+            .btn-action, #offline-status-bar, #test-mode-banner, #modal-animal, #modal-ficha, #modal-novedad, #modal-baja-venta, #modal-invoice-vista, #login-screen,
             .finca-toggle, button[onclick="window.print()"] { display: none !important; }
             .section-view, #app-container, .modulo-hato { display: block !important; box-shadow: none !important; border: none !important; }
             #tab-dashboard, #tab-lecheria, #tab-alimentacion, #tab-palma, #tab-operaciones, #tab-finanzas, #tab-documentos, #tab-bitacora,
-            #subtab-lector, #subtab-config, #subtab-calendario, #subtab-planificacion-bovina,
+            #subtab-bajas, #subtab-lector, #subtab-config, #subtab-calendario, #subtab-planificacion-bovina,
             div[style*="grid-template-columns: repeat(auto-fit, minmax(140px, 1fr))"] { display: none !important; }
             th:first-child, td:first-child, th:last-child, td:last-child { display: none !important; }
             table { border: 1px solid #ccc !important; width: 100% !important; }
@@ -311,6 +312,7 @@
                 <!-- BARRA DE SUB-MENÚS DEL HATO -->
                 <div class="tabs-hato-container" style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; overflow-x: auto;">
                     <button class="tab-btn active" onclick="window.cambiarModuloHato(event, 'subtab-inventario')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: none; background: #0f172a; color: white; font-weight: bold; white-space: nowrap;">📦 Inventario General</button>
+                    <button class="tab-btn" onclick="window.cambiarModuloHato(event, 'subtab-bajas')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #334155; font-weight: bold; white-space: nowrap;">📤 Ventas y Muertes</button>
                     <button class="tab-btn" onclick="window.cambiarModuloHato(event, 'subtab-lector')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #334155; font-weight: bold; white-space: nowrap;">🏷️ Lector RFID (Manga)</button>
                     <button class="tab-btn" onclick="window.cambiarModuloHato(event, 'subtab-config')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #334155; font-weight: bold; white-space: nowrap;">⚙️ Configurar Lotes & Vacunas</button>
                     <button class="tab-btn" onclick="window.cambiarModuloHato(event, 'subtab-calendario')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #334155; font-weight: bold; white-space: nowrap;">📅 Calendario Actividades</button>
@@ -414,6 +416,72 @@
                                 </thead>
                                 <tbody id="tabla-hato-body">
                                     <tr><td colspan="6" style="padding: 15px; text-align: center; color: var(--text-muted);">Cargando inventario...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB-PÁGINA 1B: VENTAS Y MUERTES (EGRESOS DE HATO) -->
+                <div id="subtab-bajas" class="modulo-hato" style="display: none;">
+                    <div class="erp-kpi-grid">
+                        <div class="erp-kpi-card green">
+                            <span class="erp-kpi-label">💵 Animales Vendidos</span>
+                            <p id="bajas-kpi-vendidos" class="erp-kpi-val">0</p>
+                        </div>
+                        <div class="erp-kpi-card green">
+                            <span class="erp-kpi-label">💰 Ingreso por Ventas</span>
+                            <p id="bajas-kpi-ingreso" class="erp-kpi-val">$0.00</p>
+                        </div>
+                        <div class="erp-kpi-card blue">
+                            <span class="erp-kpi-label">⚖️ Kg Vendidos (Pie / Canal)</span>
+                            <p id="bajas-kpi-kilos" class="erp-kpi-val">0 kg</p>
+                        </div>
+                        <div class="erp-kpi-card red">
+                            <span class="erp-kpi-label">☠️ Muertes Registradas</span>
+                            <p id="bajas-kpi-muertes" class="erp-kpi-val">0</p>
+                        </div>
+                    </div>
+
+                    <div style="background: white; border-radius: 12px; border: 1px solid var(--border-light); padding: 16px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-wrap: wrap; gap: 10px;">
+                            <div>
+                                <h3 style="font-size: 1rem; color: #0f172a; margin: 0;">📤 Historial de Animales Vendidos, Beneficiados y Muertos</h3>
+                                <span style="font-size: 0.78rem; color: var(--text-muted);">Registra salidas nuevas aquí o desde la ficha individual (👁️) de cualquier animal activo.</span>
+                            </div>
+
+                            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                                <select id="filtro-bajas-tipo" onchange="window.renderizarTablaBajas()" style="padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border-light); font-size: 0.85rem; font-weight: 600;">
+                                    <option value="Todos">Todos (Ventas + Muertes)</option>
+                                    <option value="Venta">💵 Solo Vendidos (Pie y Matadero)</option>
+                                    <option value="Venta en Pie">🐂 Venta en Pie</option>
+                                    <option value="Venta a Matadero">🥩 Venta a Matadero (Canal)</option>
+                                    <option value="Muerte">☠️ Solo Muertos (Mortalidad)</option>
+                                    <option value="Traslado">🚚 Traslados Externos</option>
+                                </select>
+                                <input type="text" id="buscador-bajas" onkeyup="window.renderizarTablaBajas()" placeholder="🔍 Arete, comprador o motivo..." style="padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border-light); font-size: 0.85rem; width: 190px; outline: none;">
+                                <button type="button" onclick="window.abrirModalBajaVenta('', '')" style="background: #15803d; color: white; border: none; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 0.8rem;">+ Registrar Venta / Baja</button>
+                                <button type="button" onclick="window.exportarExcel('tabla-bajas-export', 'Ventas_y_Muertes_ElbaLui')" style="background: #10b981; color: white; border: none; padding: 7px 12px; border-radius: 6px; cursor: pointer; font-weight: 700; font-size: 0.8rem;">⬇️ Excel</button>
+                            </div>
+                        </div>
+
+                        <div style="overflow-x: auto;">
+                            <table id="tabla-bajas-export" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+                                <thead style="background: #f1f5f9; text-align: left;">
+                                    <tr>
+                                        <th style="display: none;">#</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Fecha Salida</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Arete / Finca</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Categoría</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Tipo de Salida</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Peso / Rendimiento</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Monto ($)</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Comprador / Motivo</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light); text-align: center;">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-bajas-dedicado">
+                                    <tr><td colspan="9" style="padding: 20px; text-align: center; color: var(--text-muted);">Cargando historial de ventas y muertes...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -865,7 +933,6 @@
                     </div>
                 </div>
             </div>
-
             <!-- MÓDULO 3B: ALIMENTACIÓN & SUPLEMENTACIÓN POR LOTE -->
             <div id="tab-alimentacion" class="section-view">
                 <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light);">
@@ -1137,6 +1204,7 @@
                             <select id="filtro-bitacora-tipo" onchange="window.cargarBitacoraGeneral()" style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-light); font-size: 0.85rem;">
                                 <option value="Todos">Todas las Operaciones</option>
                                 <option value="Inventario">📦 Inventario / Ganado</option>
+                                <option value="Ventas y Bajas">📤 Ventas y Bajas</option>
                                 <option value="Manga">🏷️ Lector RFID (Manga)</option>
                                 <option value="Agronomia">🌱 Agronomía / Fertilizantes</option>
                                 <option value="Maquinaria">🚜 Maquinaria / Activos</option>
@@ -1180,7 +1248,7 @@
                     <div style="text-align:right;">
                         <div style="font-size:0.75rem; font-weight:700; color:#64748b; text-transform:uppercase;">Invoice / Nota de Entrega</div>
                         <div id="prev-inv-numero" style="font-size:1.05rem; font-weight:800; color:#0f172a;">INV-0001</div>
-                        <div id="prev-inv-fecha" style="font-size:0.8rem; color:#475569;">2026-11-25</div>
+                        <div id="prev-inv-fecha" style="font-size:0.8rem; color:#475569;">2026-12-02</div>
                     </div>
                 </div>
 
@@ -1221,6 +1289,98 @@
                 <button type="button" onclick="window.imprimirInvoiceActual()" style="background:#064e3b; color:#ffffff; border:none; padding:8px 14px; border-radius:8px; font-weight:600; cursor:pointer;">🖨️ Imprimir / Guardar PDF</button>
                 <button type="button" onclick="document.getElementById('modal-invoice-vista').style.display='none'" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; padding:8px 12px; border-radius:8px; font-weight:600; cursor:pointer;">Cerrar</button>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL REGISTRO DE VENTA (EN PIE VS MATADERO) Y MUERTE / BAJA -->
+    <div id="modal-baja-venta" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 9998; justify-content: center; align-items: center; padding: 16px;">
+        <div style="background: #ffffff; color: #0f172a; width: 100%; max-width: 520px; border-radius: 12px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.25); max-height: 92vh; overflow-y: auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px;">
+                <div>
+                    <h3 style="margin: 0; color: #0f172a; font-size: 1.1rem;">📤 Registrar Venta / Baja del Hato</h3>
+                    <span style="font-size: 0.78rem; color: #64748b;">Venta en Pie, Venta a Matadero (Canal), Muerte o Traslado</span>
+                </div>
+                <button type="button" onclick="document.getElementById('modal-baja-venta').style.display='none'" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b;">×</button>
+            </div>
+
+            <form id="form-baja-venta">
+                <div class="form-field" style="margin-bottom: 12px;">
+                    <label style="font-weight: 700;">Animal del Inventario Activo</label>
+                    <select id="bv-animal-select" required style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1; font-weight: 600;">
+                        <option value="">Seleccione un animal activo...</option>
+                    </select>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
+                    <div class="form-field" style="margin: 0;">
+                        <label style="font-weight: 700;">Tipo de Salida</label>
+                        <select id="bv-tipo" onchange="window.actualizarCamposBajaVenta()" style="width: 100%; padding: 8px; border-radius: 6px; border: 2px solid #15803d; font-weight: 700;">
+                            <option value="Venta en Pie">🐂 Venta en Pie (Peso Vivo)</option>
+                            <option value="Venta a Matadero">🥩 Venta a Matadero (En Canal)</option>
+                            <option value="Muerte">☠️ Muerte (Mortalidad)</option>
+                            <option value="Traslado">🚚 Traslado Externo</option>
+                        </select>
+                    </div>
+                    <div class="form-field" style="margin: 0;">
+                        <label style="font-weight: 700;">Fecha de Salida</label>
+                        <input type="date" id="bv-fecha" required style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;">
+                    </div>
+                </div>
+
+                <!-- BLOQUE PESOS Y PRECIOS (VENTA EN PIE / MATADERO) -->
+                <div id="bv-bloque-venta" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 12px; margin-bottom: 12px;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                        <div class="form-field" style="margin: 0;">
+                            <label id="bv-lbl-peso-vivo" style="font-size: 0.8rem; font-weight: 700;">Peso Vivo Finca (Kg)</label>
+                            <input type="number" id="bv-peso-vivo" step="0.1" min="0" placeholder="Ej. 450" oninput="window.recalcularTotalBajaVenta()" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;">
+                        </div>
+                        <div id="bv-div-peso-canal" class="form-field" style="margin: 0; display: none;">
+                            <label style="font-size: 0.8rem; font-weight: 700; color: #991b1b;">Peso Canal Fría/Caliente (Kg)</label>
+                            <input type="number" id="bv-peso-canal" step="0.1" min="0" placeholder="Ej. 235" oninput="window.recalcularTotalBajaVenta()" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #fca5a5;">
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+                        <div class="form-field" style="margin: 0;">
+                            <label id="bv-lbl-precio-kg" style="font-size: 0.8rem; font-weight: 700;">Precio $/Kg en Pie</label>
+                            <input type="number" id="bv-precio-kg" step="0.01" min="0" placeholder="Ej. 2.10" oninput="window.recalcularTotalBajaVenta()" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;">
+                        </div>
+                        <div class="form-field" style="margin: 0;">
+                            <label style="font-size: 0.8rem; font-weight: 700;">Monto Total Venta ($)</label>
+                            <input type="number" id="bv-monto-total" step="0.01" min="0" placeholder="0.00" style="width: 100%; padding: 8px; border-radius: 6px; border: 2px solid #16a34a; font-weight: 800; color: #065f46; background: #ffffff;">
+                        </div>
+                    </div>
+
+                    <div id="bv-resumen-rendimiento" style="font-size: 0.82rem; color: #166534; font-weight: 600;">
+                        💡 Ingresa peso y precio por kg para calcular automáticamente el monto total.
+                    </div>
+                </div>
+
+                <div class="form-field" style="margin-bottom: 12px;">
+                    <label id="bv-lbl-contraparte" style="font-weight: 700;">Comprador / Matadero / Frigorífico</label>
+                    <input type="text" id="bv-contraparte" placeholder="Ej. Frigorífico Industrial Maturín / Comprador..." required style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;">
+                </div>
+
+                <div class="form-field" style="margin-bottom: 12px;">
+                    <label style="font-weight: 700;">Observación / Guía / Nota (Opcional)</label>
+                    <input type="text" id="bv-nota" placeholder="Ej. Guía INSAI #..., merma 2%, pago transferencia" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;">
+                </div>
+
+                <div id="bv-div-sync-finanzas" style="background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px; border-radius: 8px; margin-bottom: 14px;">
+                    <label style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; color: #1e40af; cursor: pointer;">
+                        <input type="checkbox" id="bv-sync-finanzas" checked style="width: auto;">
+                        💰 Sincronizar ingreso automáticamente en Finanzas (Ganadería / Hato)
+                    </label>
+                    <span style="display: block; font-size: 0.75rem; color: #475569; margin-top: 3px; margin-left: 22px;">
+                        También quedará asentado automáticamente en la Bitácora General y en Ventas y Muertes.
+                    </span>
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    <button type="button" onclick="document.getElementById('modal-baja-venta').style.display='none'" style="flex: 1; background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; padding: 10px; border-radius: 8px; font-weight: 700; cursor: pointer;">Cancelar</button>
+                    <button type="submit" id="btn-submit-baja-venta" class="btn-action" style="flex: 2; padding: 10px; font-size: 0.95rem;">✅ Confirmar Salida y Sincronizar</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -1533,7 +1693,7 @@
 
             <!-- ACCIONES DE SALIDA / BAJA -->
             <div style="display: flex; gap: 10px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
-                <button type="button" onclick="window.mandarABaja(document.getElementById('p-id-doc').value, document.getElementById('f-arete').innerText)" style="flex: 1; background: #fef2f2; color: #be123c; border: 1px solid #fecdd3; padding: 8px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.8rem;">☠️ Dar de Baja / Venta</button>
+                <button type="button" onclick="window.abrirModalBajaVenta(document.getElementById('p-id-doc').value, document.getElementById('f-arete').innerText)" style="flex: 1; background: #fef2f2; color: #be123c; border: 1px solid #fecdd3; padding: 8px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 0.8rem;">📤 Registrar Venta / Baja</button>
                 <button type="button" onclick="window.eliminarAnimal(document.getElementById('p-id-doc').value, document.getElementById('f-arete').innerText)" style="background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem;">🗑️ Borrar Registro</button>
             </div>
         </div>
@@ -1542,7 +1702,7 @@
     <!-- CONTENEDOR FLOTANTE DE NOTIFICACIONES TOAST -->
     <div id="toast-container" style="position: fixed; bottom: 20px; right: 20px; z-index: 99999; display: flex; flex-direction: column; gap: 10px;"></div>
 
-    <!-- SCRIPTS DE FIREBASE, MODO TEST / OSCURO, NAVEGACIÓN Y MOTOR DE KPIs -->
+    <!-- SCRIPTS DE FIREBASE, MODO TEST / OSCURO, NAVEGACIÓN, VENTAS/MUERTES Y MOTOR DE KPIs -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
@@ -1554,6 +1714,7 @@
             addDoc,
             setDoc,
             getDocs,
+            getDoc,
             updateDoc,
             onSnapshot,
             query,
@@ -1588,6 +1749,7 @@
             addDoc,
             setDoc,
             getDocs,
+            getDoc,
             updateDoc,
             onSnapshot,
             query,
@@ -1601,10 +1763,28 @@
 
         window.modoTestActivo = localStorage.getItem('elbalui_modo_test') === 'true';
         window.modoOscuroActivo = localStorage.getItem('elbalui_modo_oscuro') === 'true';
+        window.animalesBajasCache = [];
 
         function setText(id, val) {
             const el = document.getElementById(id);
             if (el) el.innerText = val;
+        }
+
+        function escHtml(str) {
+            return String(str ?? "")
+                .replace(/&/g, "&")
+                .replace(/</g, "<")
+                .replace(/>/g, ">")
+                .replace(/"/g, """)
+                .replace(/'/g, "'");
+        }
+
+        function fechaHoyCaracas() {
+            try {
+                return new Date().toLocaleDateString("en-CA", { timeZone: "America/Caracas" });
+            } catch (_) {
+                return new Date().toISOString().split("T")[0];
+            }
         }
 
         function perteneceAFinca(item) {
@@ -1630,6 +1810,438 @@
             const texto = `${ev.tipo || ''} ${ev.evento || ''} ${ev.detalle || ''}`.toLowerCase();
             return texto.includes('preñ') || texto.includes('gestant') || texto.includes('parto') || esAbortoEvento(ev);
         }
+
+        // --- MOTOR DE VENTAS EN PIE VS MATADERO, MUERTES Y SINCRONIZACIÓN ---
+        window.actualizarCamposBajaVenta = function() {
+            const tipo = document.getElementById('bv-tipo')?.value || 'Venta en Pie';
+            const bloqueVenta = document.getElementById('bv-bloque-venta');
+            const divCanal = document.getElementById('bv-div-peso-canal');
+            const divFinanzas = document.getElementById('bv-div-sync-finanzas');
+            const lblPrecioKg = document.getElementById('bv-lbl-precio-kg');
+            const lblContraparte = document.getElementById('bv-lbl-contraparte');
+            const inpContraparte = document.getElementById('bv-contraparte');
+
+            const esVenta = tipo.startsWith('Venta');
+            const esMatadero = tipo === 'Venta a Matadero';
+
+            if (bloqueVenta) bloqueVenta.style.display = esVenta ? 'block' : 'none';
+            if (divCanal) divCanal.style.display = esMatadero ? 'block' : 'none';
+            if (divFinanzas) divFinanzas.style.display = esVenta ? 'block' : 'none';
+
+            if (lblPrecioKg) {
+                lblPrecioKg.innerText = esMatadero ? 'Precio $/Kg en Canal' : 'Precio $/Kg en Pie';
+            }
+            if (lblContraparte && inpContraparte) {
+                if (tipo === 'Muerte') {
+                    lblContraparte.innerText = 'Causa / Diagnóstico de Muerte';
+                    inpContraparte.placeholder = 'Ej. Timpanismo, mordedura de serpiente, accidente...';
+                } else if (tipo === 'Traslado') {
+                    lblContraparte.innerText = 'Destino del Traslado Externo';
+                    inpContraparte.placeholder = 'Ej. Finca El Sur / Potrero externo...';
+                } else if (esMatadero) {
+                    lblContraparte.innerText = 'Matadero / Sala de Beneficio / Frigorífico';
+                    inpContraparte.placeholder = 'Ej. Frigorífico Industrial Maturín';
+                } else {
+                    lblContraparte.innerText = 'Comprador / Cliente';
+                    inpContraparte.placeholder = 'Ej. Ganadería Los Llanos';
+                }
+            }
+            window.recalcularTotalBajaVenta();
+        };
+
+        window.recalcularTotalBajaVenta = function() {
+            const tipo = document.getElementById('bv-tipo')?.value || 'Venta en Pie';
+            const pesoVivo = parseFloat(document.getElementById('bv-peso-vivo')?.value) || 0;
+            const pesoCanal = parseFloat(document.getElementById('bv-peso-canal')?.value) || 0;
+            const precioKg = parseFloat(document.getElementById('bv-precio-kg')?.value) || 0;
+            const inpMonto = document.getElementById('bv-monto-total');
+            const resumen = document.getElementById('bv-resumen-rendimiento');
+
+            if (!tipo.startsWith('Venta')) return;
+
+            const esMatadero = tipo === 'Venta a Matadero';
+            const pesoFacturable = esMatadero ? pesoCanal : pesoVivo;
+            const totalCalculado = pesoFacturable > 0 && precioKg > 0 ? (pesoFacturable * precioKg) : 0;
+
+            if (inpMonto && totalCalculado > 0) {
+                inpMonto.value = totalCalculado.toFixed(2);
+            }
+
+            if (resumen) {
+                if (esMatadero) {
+                    const rend = (pesoVivo > 0 && pesoCanal > 0) ? ((pesoCanal / pesoVivo) * 100) : 0;
+                    resumen.innerHTML = rend > 0
+                        ? `🥩 Rendimiento en Canal: <strong>${rend.toFixed(1)}%</strong> (${pesoCanal.toFixed(1)} kg canal / ${pesoVivo.toFixed(1)} kg vivo) • Total: <strong>$${totalCalculado.toFixed(2)}</strong>`
+                        : `🥩 Ingresa peso canal y precio $/kg canal para calcular el total y rendimiento.`;
+                } else {
+                    resumen.innerHTML = pesoVivo > 0
+                        ? `🐂 Venta en Pie: <strong>${pesoVivo.toFixed(1)} kg</strong> × $${precioKg.toFixed(2)}/kg = <strong>$${totalCalculado.toFixed(2)}</strong>`
+                        : `💡 Ingresa peso y precio por kg para calcular automáticamente el monto total.`;
+                }
+            }
+        };
+
+        window.abrirModalBajaVenta = async function(animalIdPreseleccionado = '', areteFallback = '') {
+            const modal = document.getElementById('modal-baja-venta');
+            const select = document.getElementById('bv-animal-select');
+            const form = document.getElementById('form-baja-venta');
+            if (!modal || !select) return;
+
+            if (form) form.reset();
+            const inpFecha = document.getElementById('bv-fecha');
+            if (inpFecha) inpFecha.value = fechaHoyCaracas();
+            const chkFin = document.getElementById('bv-sync-finanzas');
+            if (chkFin) chkFin.checked = true;
+
+            select.innerHTML = '<option value="">Cargando animales activos...</option>';
+            modal.style.display = 'flex';
+            window.actualizarCamposBajaVenta();
+
+            try {
+                const snap = await getDocs(collection(window.db, 'animales'));
+                const opciones = [];
+                snap.forEach((docSnap) => {
+                    const a = docSnap.data();
+                    const est = String(a.estado || '').toLowerCase();
+                    const esBaja = est.includes('baja') || est.includes('muerto') || est.includes('vendido');
+                    if (!esBaja && incluirPorModoTest(a)) {
+                        opciones.push({ id: docSnap.id, ...a });
+                    }
+                });
+
+                opciones.sort((a, b) => String(a.arete || '').localeCompare(String(b.arete || ''), 'es', { numeric: true }));
+
+                if (opciones.length === 0) {
+                    select.innerHTML = '<option value="">No hay animales activos disponibles</option>';
+                    return;
+                }
+
+                select.innerHTML = '<option value="">-- Seleccione el animal --</option>' + opciones.map((a) => {
+                    const ultPeso = Array.isArray(a.pesajes) && a.pesajes.length > 0
+                        ? a.pesajes[a.pesajes.length - 1].peso
+                        : (a.pesoInicial || '');
+                    return `<option value="${escHtml(a.id)}" data-peso="${escHtml(ultPeso)}">#${escHtml(a.arete)} • ${escHtml(a.categoria || 'Bovino')} (${escHtml(a.finca || 'Agua Clara')}${ultPeso ? ' • ' + ultPeso + ' kg' : ''})</option>`;
+                }).join('');
+
+                if (animalIdPreseleccionado) {
+                    select.value = animalIdPreseleccionado;
+                    const opt = select.options[select.selectedIndex];
+                    const p = opt ? opt.getAttribute('data-peso') : '';
+                    if (p && document.getElementById('bv-peso-vivo')) {
+                        document.getElementById('bv-peso-vivo').value = p;
+                        window.recalcularTotalBajaVenta();
+                    }
+                }
+            } catch (err) {
+                console.error('Error cargando animales para baja/venta:', err);
+                select.innerHTML = '<option value="">Error cargando animales</option>';
+            }
+        };
+
+        window.mandarABaja = function(idDoc, arete) {
+            window.abrirModalBajaVenta(idDoc, arete);
+        };
+
+        document.getElementById('bv-animal-select')?.addEventListener('change', (e) => {
+            const opt = e.target.options[e.target.selectedIndex];
+            const peso = opt ? opt.getAttribute('data-peso') : '';
+            if (peso && document.getElementById('bv-peso-vivo')) {
+                document.getElementById('bv-peso-vivo').value = peso;
+                window.recalcularTotalBajaVenta();
+            }
+        });
+
+        document.getElementById('form-baja-venta')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btn-submit-baja-venta');
+            const animalId = document.getElementById('bv-animal-select')?.value;
+            const tipoSalida = document.getElementById('bv-tipo')?.value || 'Venta en Pie';
+            const fechaSalida = document.getElementById('bv-fecha')?.value || fechaHoyCaracas();
+            const pesoVivo = parseFloat(document.getElementById('bv-peso-vivo')?.value) || 0;
+            const pesoCanal = parseFloat(document.getElementById('bv-peso-canal')?.value) || 0;
+            const precioKg = parseFloat(document.getElementById('bv-precio-kg')?.value) || 0;
+            const montoTotal = parseFloat(document.getElementById('bv-monto-total')?.value) || 0;
+            const contraparte = document.getElementById('bv-contraparte')?.value.trim() || '';
+            const nota = document.getElementById('bv-nota')?.value.trim() || '';
+            const syncFinanzas = Boolean(document.getElementById('bv-sync-finanzas')?.checked);
+
+            if (!animalId) {
+                return window.mostrarToast('Selecciona un animal del inventario.', 'error');
+            }
+
+            const esVenta = tipoSalida.startsWith('Venta');
+            const esMatadero = tipoSalida === 'Venta a Matadero';
+            const rendimientoPct = (esMatadero && pesoVivo > 0 && pesoCanal > 0)
+                ? Number(((pesoCanal / pesoVivo) * 100).toFixed(2))
+                : 0;
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = 'Procesando salida...';
+            }
+
+            try {
+                const animalRef = doc(window.db, 'animales', animalId);
+                const animalSnap = await getDoc(animalRef);
+                if (!animalSnap.exists()) {
+                    throw new Error('No se encontró el registro del animal en la base de datos.');
+                }
+
+                const animal = animalSnap.data();
+                const fincaAnimal = animal.finca || (window.fincaActual !== 'Global' ? window.fincaActual : 'Agua Clara');
+                const arete = animal.arete || 'S/N';
+                const categoria = animal.categoria || 'Bovino';
+
+                const tipoBajaCanonico = esVenta ? 'Venta' : (tipoSalida === 'Muerte' ? 'Muerte' : 'Traslado');
+                const estadoNuevo = tipoSalida === 'Muerte'
+                    ? 'Baja (Muerto)'
+                    : (esVenta ? `Baja (${tipoSalida})` : 'Baja (Traslado)');
+
+                const detalleEvento = esVenta
+                    ? `${tipoSalida} • ${esMatadero ? `${pesoCanal} kg canal (${rendimientoPct}% rend.)` : `${pesoVivo} kg vivo`} • $${montoTotal.toFixed(2)} • ${contraparte}`
+                    : `${tipoSalida} • ${contraparte}${nota ? ' (' + nota + ')' : ''}`;
+
+                const histReproActual = Array.isArray(animal.historialReproductivo) ? [...animal.historialReproductivo] : [];
+                histReproActual.push({
+                    evento: tipoSalida,
+                    tipo: tipoSalida,
+                    fecha: fechaSalida,
+                    detalle: detalleEvento
+                });
+
+                const pesajesActuales = Array.isArray(animal.pesajes) ? [...animal.pesajes] : [];
+                if (pesoVivo > 0) {
+                    pesajesActuales.push({
+                        fecha: fechaSalida,
+                        peso: pesoVivo,
+                        gdp: '-',
+                        nota: `Peso salida (${tipoSalida})`
+                    });
+                }
+
+                // 1. Actualizar expediente del animal en 'animales'
+                await updateDoc(animalRef, {
+                    estado: estadoNuevo,
+                    tipoBaja: tipoBajaCanonico,
+                    modalidadSalida: tipoSalida,
+                    fechaBaja: fechaSalida,
+                    pesoSalidaVivo: pesoVivo,
+                    pesoSalidaCanal: pesoCanal,
+                    rendimientoCanalPct: rendimientoPct,
+                    precioKgSalida: precioKg,
+                    montoVenta: esVenta ? montoTotal : 0,
+                    compradorBaja: contraparte,
+                    motivoBaja: contraparte,
+                    notaBaja: nota,
+                    historialReproductivo: histReproActual,
+                    pesajes: pesajesActuales,
+                    actualizadoEn: serverTimestamp()
+                });
+
+                // 2. Sincronización automática con Finanzas (si es Venta)
+                if (esVenta && syncFinanzas && montoTotal > 0) {
+                    const detalleKg = esMatadero
+                        ? `${pesoCanal.toFixed(1)} kg canal (${rendimientoPct.toFixed(1)}% rend.) a $${precioKg.toFixed(2)}/kg`
+                        : `${pesoVivo.toFixed(1)} kg en pie a $${precioKg.toFixed(2)}/kg`;
+
+                    await addDoc(collection(window.db, 'finanzas_movimientos'), {
+                        finca: fincaAnimal,
+                        fecha: fechaSalida,
+                        tipo: 'Ingreso',
+                        centroCosto: 'Ganadería / Hato',
+                        centro: 'Ganadería / Hato',
+                        concepto: `${tipoSalida} Arete #${arete} (${categoria}) - ${detalleKg} | Cliente: ${contraparte}`,
+                        monto: montoTotal,
+                        origenModulo: 'Ventas y Muertes',
+                        animalId: animalId,
+                        arete: arete,
+                        esPrueba: Boolean(window.modoTestActivo || animal.esPrueba),
+                        creadoEn: serverTimestamp()
+                    });
+                }
+
+                // 3. Registro automático en Bitácora General
+                const descBitacora = esVenta
+                    ? `${tipoSalida}: Arete #${arete} (${categoria}) • ${esMatadero ? `${pesoCanal} kg canal / ${pesoVivo} kg vivo (${rendimientoPct}% rend.)` : `${pesoVivo} kg vivo`} • Total $${montoTotal.toFixed(2)} • ${contraparte}${nota ? ' — ' + nota : ''}`
+                    : `${tipoSalida}: Arete #${arete} (${categoria}) • Motivo/Destino: ${contraparte}${nota ? ' — ' + nota : ''}`;
+
+                if (typeof window.registrarEnBitacora === 'function') {
+                    await window.registrarEnBitacora(fincaAnimal, 'Ventas y Bajas', descBitacora);
+                }
+
+                document.getElementById('modal-baja-venta').style.display = 'none';
+                const modalFicha = document.getElementById('modal-ficha');
+                if (modalFicha) modalFicha.style.display = 'none';
+
+                window.mostrarToast(
+                    esVenta
+                        ? `✅ ${tipoSalida} registrada ($${montoTotal.toFixed(2)}) y sincronizada con Finanzas y Bitácora.`
+                        : `✅ ${tipoSalida} registrada para Arete #${arete} y enviada a Bitácora.`,
+                    'exito'
+                );
+
+                if (window.cargarHato) await window.cargarHato();
+                await window.cargarVentasYMuertes();
+                if (window.cargarModulosERP) await window.cargarModulosERP();
+                await window.actualizarTodosLosKPIs();
+            } catch (err) {
+                console.error('Error registrando venta/baja:', err);
+                window.mostrarToast('Error registrando salida: ' + err.message, 'error');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerText = '✅ Confirmar Salida y Sincronizar';
+                }
+            }
+        });
+
+        window.reactivarAnimalBaja = async function(animalId, arete) {
+            if (!animalId || !window.db) return;
+            try {
+                await updateDoc(doc(window.db, 'animales', animalId), {
+                    estado: 'Activo/Creciendo',
+                    tipoBaja: '',
+                    modalidadSalida: '',
+                    fechaBaja: '',
+                    actualizadoEn: serverTimestamp()
+                });
+                if (typeof window.registrarEnBitacora === 'function') {
+                    await window.registrarEnBitacora(window.fincaActual || 'Agua Clara', 'Inventario', `Reingreso al inventario activo: Arete #${arete}`);
+                }
+                window.mostrarToast(`Arete #${arete} reingresado al inventario activo.`, 'info');
+                if (window.cargarHato) await window.cargarHato();
+                await window.cargarVentasYMuertes();
+                await window.actualizarTodosLosKPIs();
+            } catch (err) {
+                window.mostrarToast('Error al reingresar animal: ' + err.message, 'error');
+            }
+        };
+
+        window.cargarVentasYMuertes = async function() {
+            if (!window.db) return;
+            try {
+                const snap = await getDocs(collection(window.db, 'animales'));
+                const bajas = [];
+                snap.forEach((docSnap) => {
+                    const a = docSnap.data();
+                    const est = String(a.estado || '').toLowerCase();
+                    const esBaja = est.includes('baja') || est.includes('muerto') || est.includes('vendido');
+                    if (esBaja && perteneceAFinca(a) && incluirPorModoTest(a)) {
+                        bajas.push({ id: docSnap.id, ...a });
+                    }
+                });
+                bajas.sort((a, b) => String(b.fechaBaja || '').localeCompare(String(a.fechaBaja || '')));
+                window.animalesBajasCache = bajas;
+                window.renderizarTablaBajas();
+            } catch (err) {
+                console.error('Error cargando ventas y muertes:', err);
+            }
+        };
+
+        window.renderizarTablaBajas = function() {
+            const tbody = document.getElementById('tbody-bajas-dedicado');
+            const filtroTipo = document.getElementById('filtro-bajas-tipo')?.value || 'Todos';
+            const busqueda = (document.getElementById('buscador-bajas')?.value || '').trim().toLowerCase();
+
+            let totalVendidos = 0;
+            let ingresoTotal = 0;
+            let kilosTotales = 0;
+            let totalMuertes = 0;
+
+            (window.animalesBajasCache || []).forEach((a) => {
+                const mod = a.modalidadSalida || a.tipoBaja || '';
+                const esVenta = mod.startsWith('Venta') || a.tipoBaja === 'Venta';
+                const esMuerte = mod === 'Muerte' || a.tipoBaja === 'Muerte' || String(a.estado || '').toLowerCase().includes('muerto');
+                if (esVenta) {
+                    totalVendidos++;
+                    ingresoTotal += parseFloat(a.montoVenta || 0) || 0;
+                    const kg = a.modalidadSalida === 'Venta a Matadero'
+                        ? (parseFloat(a.pesoSalidaCanal || 0) || parseFloat(a.pesoSalidaVivo || 0) || 0)
+                        : (parseFloat(a.pesoSalidaVivo || 0) || 0);
+                    kilosTotales += kg;
+                } else if (esMuerte) {
+                    totalMuertes++;
+                }
+            });
+
+            setText('bajas-kpi-vendidos', totalVendidos);
+            setText('bajas-kpi-ingreso', `$${ingresoTotal.toFixed(2)}`);
+            setText('bajas-kpi-kilos', `${kilosTotales.toFixed(1)} kg`);
+            setText('bajas-kpi-muertes', totalMuertes);
+
+            if (!tbody) return;
+
+            const filtrados = (window.animalesBajasCache || []).filter((a) => {
+                const mod = a.modalidadSalida || a.tipoBaja || 'Baja';
+                const esVenta = mod.startsWith('Venta') || a.tipoBaja === 'Venta';
+                const esMuerte = mod === 'Muerte' || a.tipoBaja === 'Muerte' || String(a.estado || '').toLowerCase().includes('muerto');
+
+                if (filtroTipo === 'Venta' && !esVenta) return false;
+                if (filtroTipo === 'Venta en Pie' && mod !== 'Venta en Pie') return false;
+                if (filtroTipo === 'Venta a Matadero' && mod !== 'Venta a Matadero') return false;
+                if (filtroTipo === 'Muerte' && !esMuerte) return false;
+                if (filtroTipo === 'Traslado' && mod !== 'Traslado') return false;
+
+                if (busqueda) {
+                    const texto = `${a.arete || ''} ${a.categoria || ''} ${a.compradorBaja || ''} ${a.motivoBaja || ''} ${a.notaBaja || ''} ${mod}`.toLowerCase();
+                    if (!texto.includes(busqueda)) return false;
+                }
+                return true;
+            });
+
+            if (filtrados.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="padding: 20px; text-align: center; color: var(--text-muted);">No hay registros de ventas o muertes para este filtro.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtrados.map((a, idx) => {
+                const mod = a.modalidadSalida || (a.tipoBaja === 'Venta' ? 'Venta en Pie' : (a.tipoBaja || 'Baja'));
+                const esVenta = mod.startsWith('Venta') || a.tipoBaja === 'Venta';
+                const esMatadero = mod === 'Venta a Matadero';
+                const esMuerte = mod === 'Muerte' || a.tipoBaja === 'Muerte' || String(a.estado || '').toLowerCase().includes('muerto');
+
+                let badgeSalida = `<span style="background:#e2e8f0;color:#334155;padding:3px 8px;border-radius:999px;font-size:0.75rem;font-weight:700;">${escHtml(mod)}</span>`;
+                if (esMatadero) {
+                    badgeSalida = `<span style="background:#fee2e2;color:#991b1b;padding:3px 8px;border-radius:999px;font-size:0.75rem;font-weight:700;">🥩 Matadero (Canal)</span>`;
+                } else if (esVenta) {
+                    badgeSalida = `<span style="background:#dcfce7;color:#166534;padding:3px 8px;border-radius:999px;font-size:0.75rem;font-weight:700;">🐂 Venta en Pie</span>`;
+                } else if (esMuerte) {
+                    badgeSalida = `<span style="background:#fef2f2;color:#b91c1c;padding:3px 8px;border-radius:999px;font-size:0.75rem;font-weight:700;">☠️ Muerte</span>`;
+                }
+
+                let detallePeso = '-';
+                if (esMatadero) {
+                    const pCanal = parseFloat(a.pesoSalidaCanal || 0);
+                    const pVivo = parseFloat(a.pesoSalidaVivo || 0);
+                    const rend = parseFloat(a.rendimientoCanalPct || 0);
+                    detallePeso = `<strong>${pCanal.toFixed(1)} kg canal</strong>` +
+                        (pVivo > 0 ? `<br><span style="font-size:0.74rem;color:#64748b;">Vivo: ${pVivo.toFixed(1)} kg${rend > 0 ? ' (' + rend.toFixed(1) + '%)' : ''}</span>` : '');
+                } else if (parseFloat(a.pesoSalidaVivo || 0) > 0) {
+                    detallePeso = `<strong>${parseFloat(a.pesoSalidaVivo).toFixed(1)} kg vivo</strong>` +
+                        (parseFloat(a.precioKgSalida || 0) > 0 ? `<br><span style="font-size:0.74rem;color:#64748b;">$${parseFloat(a.precioKgSalida).toFixed(2)}/kg</span>` : '');
+                }
+
+                const montoVal = parseFloat(a.montoVenta || 0) || 0;
+                const contraparte = a.compradorBaja || a.motivoBaja || '-';
+
+                return `
+                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                        <td style="display:none;">${idx + 1}</td>
+                        <td style="padding: 10px; white-space: nowrap;">${escHtml(a.fechaBaja || '-')}</td>
+                        <td style="padding: 10px;"><strong>#${escHtml(a.arete || 'S/N')}</strong><br><span style="font-size:0.74rem;color:#64748b;">${escHtml(a.finca || 'Agua Clara')}</span></td>
+                        <td style="padding: 10px;">${escHtml(a.categoria || '-')}</td>
+                        <td style="padding: 10px;">${badgeSalida}</td>
+                        <td style="padding: 10px;">${detallePeso}</td>
+                        <td style="padding: 10px; font-weight: 800; color: ${esVenta ? '#15803d' : '#64748b'};">${esVenta ? '$' + montoVal.toFixed(2) : '-'}</td>
+                        <td style="padding: 10px;">${escHtml(contraparte)}${a.notaBaja ? `<br><span style="font-size:0.74rem;color:#64748b;">${escHtml(a.notaBaja)}</span>` : ''}</td>
+                        <td style="padding: 10px; text-align: center; white-space: nowrap;">
+                            <button type="button" onclick="window.abrirFicha('${escHtml(a.id)}')" style="background:#e0f2fe;color:#0369a1;border:1px solid #bae6fd;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:0.76rem;font-weight:700;" title="Ver Ficha">👁️</button>
+                            <button type="button" onclick="window.reactivarAnimalBaja('${escHtml(a.id)}', '${escHtml(a.arete || '')}')" style="background:#fef3c7;color:#92400e;border:1px solid #fde68a;padding:4px 8px;border-radius:6px;cursor:pointer;font-size:0.76rem;font-weight:700;" title="Reingresar al inventario">↩️</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        };
 
         window.actualizarTodosLosKPIs = async function() {
             if (!window.db) return;
@@ -1663,12 +2275,12 @@
                 animales.forEach((a) => {
                     const cat = String(a.categoria || '').toLowerCase();
                     const estado = String(a.estado || '').toLowerCase();
-                    const salud = String(a.estadoSalud || '').toLowerCase();
+                    const salud = String(a.estadoSalud || a.salud || '').toLowerCase();
                     const esBaja = estado.includes('baja') || estado.includes('muerto') || estado.includes('vendido');
 
                     if (esBaja) {
                         totalBajas++;
-                        if (estado.includes('muerto') || salud.includes('muert') || estado.includes('muert')) {
+                        if (a.tipoBaja === 'Muerte' || (!a.tipoBaja && (estado.includes('muerto') || salud.includes('muert') || estado.includes('muert')))) {
                             totalMuertes++;
                         }
                     } else {
@@ -1709,7 +2321,7 @@
                     });
                 });
 
-                const poblacionBaseMortalidad = totalActivos + totalBajas;
+                const poblacionBaseMortalidad = totalActivos + totalMuertes;
                 const tasaMortalidad = poblacionBaseMortalidad > 0 ? (totalMuertes / poblacionBaseMortalidad) * 100 : 0;
                 const tasaNatalidad = totalActivos > 0 ? (totalBecerros / totalActivos) * 100 : 0;
                 const gdpPromedio = gdpCount > 0 ? (gdpSum / gdpCount) : 0;
@@ -1800,6 +2412,7 @@
             localStorage.setItem('elbalui_modo_test', String(window.modoTestActivo));
             aplicarAparienciaModoTest();
             if (window.cargarHato) window.cargarHato();
+            window.cargarVentasYMuertes();
             if (window.cargarLecheria) window.cargarLecheria();
             if (window.cargarAlimentacion) window.cargarAlimentacion();
             window.actualizarTodosLosKPIs();
@@ -1816,7 +2429,8 @@
             localStorage.setItem('elbalui_modo_oscuro', String(window.modoOscuroActivo));
             aplicarAparienciaModoOscuro();
         };
-window.purgarDatosTest = async function() {
+
+        window.purgarDatosTest = async function() {
             if (!window.db) return;
             try {
                 const coleccionesTest = [
@@ -1840,6 +2454,7 @@ window.purgarDatosTest = async function() {
 
                 if (window.mostrarToast) window.mostrarToast(`Se purgaron ${borrados} registros TEST de todos los módulos.`, 'exito');
                 window.actualizarTodosLosKPIs();
+                window.cargarVentasYMuertes();
                 if (window.cargarLecheria) window.cargarLecheria();
                 if (window.cargarAlimentacion) window.cargarAlimentacion();
                 if (window.cargarModulosERP) window.cargarModulosERP();
@@ -1903,6 +2518,7 @@ window.purgarDatosTest = async function() {
             aplicarAparienciaModoTest();
             aplicarAparienciaModoOscuro();
             if (window.cargarHato) window.cargarHato();
+            window.cargarVentasYMuertes();
             if (window.cargarLecheria) window.cargarLecheria();
             if (window.cargarAlimentacion) window.cargarAlimentacion();
             if (window.cargarModulosERP) window.cargarModulosERP();
@@ -1952,6 +2568,7 @@ window.purgarDatosTest = async function() {
             }
 
             window.actualizarTodosLosKPIs();
+            if (tabId === 'hato') window.cargarVentasYMuertes();
             if (tabId === 'documentos') cargarBibliotecaDocumentos();
             if (tabId === 'bitacora') window.cargarBitacoraGeneral();
             if (tabId === 'lecheria' && window.cargarLecheria) window.cargarLecheria();
@@ -1982,6 +2599,7 @@ window.purgarDatosTest = async function() {
             }
 
             if (window.cargarHato) window.cargarHato();
+            window.cargarVentasYMuertes();
             if (window.cargarLecheria) window.cargarLecheria();
             if (window.cargarAlimentacion) window.cargarAlimentacion();
             if (window.cargarModulosERP) window.cargarModulosERP();
@@ -1999,7 +2617,7 @@ window.purgarDatosTest = async function() {
                 const esInteractivo = target && ['SELECT', 'INPUT', 'TEXTAREA', 'BUTTON'].includes(target.tagName);
                 const lectorVisible = document.getElementById('subtab-lector').style.display !== 'none';
                 const hatoActivo = document.getElementById('tab-hato').classList.contains('active');
-                const modalAbierto = ['modal-animal', 'modal-masivo', 'modal-subir-doc', 'modal-ficha', 'modal-novedad', 'modal-invoice-vista'].some(
+                const modalAbierto = ['modal-animal', 'modal-masivo', 'modal-subir-doc', 'modal-ficha', 'modal-novedad', 'modal-baja-venta', 'modal-invoice-vista'].some(
                     id => document.getElementById(id) && document.getElementById(id).style.display === 'flex'
                 );
 
@@ -2009,7 +2627,7 @@ window.purgarDatosTest = async function() {
             });
         }
 
-        // --- FUNCIONES DE LA BITÁCORA GENERAL (SIN POP-UP CONFIRM) ---
+        // --- FUNCIONES DE LA BITÁCORA GENERAL ---
         window.registrarEnBitacora = async function(finca, tipo, descripcion) {
             try {
                 const usuarioActual = window.auth.currentUser
@@ -2074,6 +2692,7 @@ window.purgarDatosTest = async function() {
 
                     let badgeColor = '#3b82f6';
                     if (data.tipo === 'Inventario') badgeColor = '#10b981';
+                    if (data.tipo === 'Ventas y Bajas') badgeColor = '#dc2626';
                     if (data.tipo === 'Manga') badgeColor = '#0ea5e9';
                     if (data.tipo === 'Agronomia') badgeColor = '#16a34a';
                     if (data.tipo === 'Maquinaria') badgeColor = '#b45309';
@@ -2310,7 +2929,7 @@ window.purgarDatosTest = async function() {
         function estimarAnimalesAlim(destino) {
             const hato = Array.isArray(window.datosHatoCache) ? window.datosHatoCache : [];
             const activos = hato.filter(a =>
-                a.estado !== "Baja (Vendido/Muerto)" &&
+                !String(a.estado || '').toLowerCase().includes("baja") &&
                 Boolean(a.esPrueba) === Boolean(window.modoTestActivo) &&
                 perteneceAFincaAlim(a)
             );
@@ -2626,7 +3245,7 @@ window.purgarDatosTest = async function() {
         });
     </script>
 
-    <script type="module" src="js/hato.js?v=126"></script>
+    <script type="module" src="js/hato.js?v=128"></script>
     <script src="js/online-sync.js"></script>
     <script type="module" src="js/lecheria.js?v=102"></script>
     <script type="module" src="js/modulos-erp.js"></script>
@@ -2645,7 +3264,7 @@ window.purgarDatosTest = async function() {
                     snap.forEach((docSnap) => {
                         const a = docSnap.data();
                         if (a.esPrueba) return;
-                        if (a.estado === 'Baja (Vendido/Muerto)') return;
+                        if (String(a.estado || '').toLowerCase().includes('baja')) return;
                         if (fincaActiva !== 'Global' && a.finca && a.finca !== fincaActiva) return;
                         if (['Vaca Ordeño', 'Vaca Seca / Escampa', 'Novilla'].includes(a.categoria)) {
                             vientres++;
