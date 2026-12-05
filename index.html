@@ -1049,7 +1049,8 @@
                                 <tbody id="tbody-composicion-rebano"></tbody>
                             </table>
                         </div>
-<!-- MÓDULO 3: LECHERÍA & RACIONES -->
+
+                        <!-- MÓDULO 3: LECHERÍA & RACIONES -->
             <div id="tab-lecheria" class="section-view">
                 <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light);">
                     <h2 id="lech-titulo-finca" style="color: #0369a1; margin-top: 0;">🥛 Lechería & Raciones (Agua Clara)</h2>
@@ -2150,12 +2151,13 @@
         import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-storage.js";
 
         const firebaseConfig = {
-            apiKey: "AIzaSyD-REEMPLAZA_CON_TU_API_KEY",
-            authDomain: "ganadocontrol-elbalui.firebaseapp.com",
-            projectId: "ganadocontrol-elbalui",
-            storageBucket: "ganadocontrol-elbalui.appspot.com",
-            messagingSenderId: "123456789012",
-            appId: "1:123456789012:web:abcdef123456"
+            apiKey: "AIzaSyBHKDSUWKYICbu6vJ1UKUuY8Y6tOfZkoKs",
+            authDomain: "finca-agropecuaria-elbalui.firebaseapp.com",
+            projectId: "finca-agropecuaria-elbalui",
+            storageBucket: "finca-agropecuaria-elbalui.firebasestorage.app",
+            messagingSenderId: "1047271470951",
+            appId: "1:1047271470951:web:380ff8c667dd7eab2221c2",
+            measurementId: "G-ND79ESF8FM"
         };
 
         const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
@@ -2400,7 +2402,7 @@
             link.click();
         };
     </script>
-       <!-- SCRIPT MÓDULOS HATO, SANIDAD, PESAJES/GDP, MANGA RFID Y SIMULADOR -->
+    <!-- SCRIPT MÓDULOS HATO, SANIDAD, PESAJES/GDP, MANGA RFID Y SIMULADOR -->
     <script type="module">
         const {
             db, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc,
@@ -4191,4 +4193,4 @@
         };
     </script>
 </body>
-</html>                 
+</html>
