@@ -3369,7 +3369,6 @@
                 ? (dosisMl > 0 ? `Dosis pendiente: ${(faltantes.length * dosisMl).toFixed(1)} ml` : `${faltantes.length} animales por pasar`)
                 : 'Selecciona un lote para auditar';
 
-            // Desgloses
             const porCat = {};
             const porLote = {};
             proc.forEach(p => {
@@ -3383,7 +3382,6 @@
                 ? Object.entries(porLote).map(([k, v]) => `<div>• ${k}: <strong>${v}</strong></div>`).join('')
                 : '<em>Sin lecturas aún.</em>';
 
-            // Panel rezago vivo
             const panelRez = document.getElementById('manga-panel-rezago-vivo');
             if (sesionManga.loteEsperado && faltantes.length) {
                 panelRez.style.display = 'block';
@@ -3393,7 +3391,6 @@
                 panelRez.style.display = 'none';
             }
 
-            // Tabla procesados
             const tbody = document.getElementById('manga-tabla-faena-body');
             tbody.innerHTML = proc.length
                 ? proc.map((p, i) => `
@@ -3450,33 +3447,30 @@
         };
 
         window.copiarRezagadosWhatsApp = () => {
-            const falt = window._ultimosRezagadosManga || [];
-            if (!falt.length) {
-                window.mostrarToast('No hay animales rezagados para copiar.', 'info');
-                return;
-            }
-            const texto = `📋 *REZAGADOS EN MANGA (${sesionManga.loteEsperado || 'General'})*\nFaltantes (${falt.length}): ` + falt.map(f => `#${f.arete}`).join(', ');
-            navigator.clipboard?.writeText(texto);
+            const lista = window._ultimosRezagadosManga || [];
+            const txt = `📋 *REPORTE REZAGADOS MANGA - AGROPECUARIA ELBALUI*\nFinca: ${window.fincaActual}\nLote: ${sesionManga.loteEsperado || 'General'}\nFaltantes (${lista.length}): ${lista.map(x => '#' + x.arete).join(', ') || 'Ninguno'}`;
+            navigator.clipboard?.writeText(txt);
             window.mostrarToast('Lista de rezagados copiada para WhatsApp.');
         };
 
         window.guardarJornadaManga = async (estadoJornada) => {
-            const faltantes = window._ultimosRezagadosManga || [];
+            const listaFalt = window._ultimosRezagadosManga || [];
             const nota = document.getElementById('cierre-manga-nota').value.trim();
-            const vac = document.getElementById('manga-vacuna-rafaga')?.value || 'Control Manga';
+            const vacuna = document.getElementById('manga-vacuna-rafaga')?.value || 'Control Manga';
+
             const payload = {
                 fecha: window.hoyISO(),
                 finca: window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual,
                 lote: sesionManga.loteEsperado || 'General',
-                tratamiento: vac,
+                tratamiento: vacuna,
                 procesadosCount: sesionManga.procesados.length,
                 procesadosIds: sesionManga.procesados.map(p => p.id),
-                faltantesCount: faltantes.length,
-                faltantesAretes: faltantes.map(f => f.arete),
+                faltantesCount: listaFalt.length,
+                faltantesAretes: listaFalt.map(f => f.arete),
                 estado: estadoJornada,
                 nota,
                 isTest: window.modoTestActivo,
-                creadoEn: serverTimestamp()
+                actualizadoEn: serverTimestamp()
             };
 
             if (sesionManga.jornadaDocId) {
@@ -3484,11 +3478,12 @@
             } else {
                 await addDoc(collection(db, 'jornadas_manga'), payload);
             }
-            await window.registrarBitacora('Manga', `Jornada ${estadoJornada} (${payload.lote}): ${payload.procesadosCount} procesados, ${payload.faltantesCount} faltantes.`);
+
+            await window.registrarBitacora('Manga', `Faena Manga (${estadoJornada}) • Lote ${payload.lote} • Procesados: ${payload.procesadosCount}, Faltantes: ${payload.faltantesCount}`);
             document.getElementById('modal-cierre-manga').style.display = 'none';
             window.reiniciarSesionManga();
             window.cargarJornadasMangaPendientes();
-            window.mostrarToast(`Jornada marcada como ${estadoJornada}.`);
+            window.mostrarToast(`Jornada guardada como "${estadoJornada}".`);
         };
 
         window.reiniciarSesionManga = () => {
@@ -3502,247 +3497,229 @@
             if (!tbody) return;
             try {
                 const snap = await getDocs(collection(db, 'jornadas_manga'));
-                const rows = [];
-                snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-                rows.sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-                if (!rows.length) {
-                    tbody.innerHTML = `<tr><td colspan="6" style="padding:12px; text-align:center; color:#94a3b8;">Sin jornadas registradas.</td></tr>`;
+                const filas = [];
+                snap.forEach(d => {
+                    const data = d.data();
+                    if (data.estado === 'En Pausa' || Number(data.faltantesCount || 0) > 0) {
+                        filas.push({ id: d.id, ...data });
+                    }
+                });
+                if (!filas.length) {
+                    tbody.innerHTML = `<tr><td colspan="6" style="padding:12px; text-align:center; color:#94a3b8;">Sin jornadas pendientes registradas.</td></tr>`;
                     return;
                 }
-                tbody.innerHTML = rows.slice(0, 12).map(r => `
+                tbody.innerHTML = filas.map(j => `
                     <tr>
-                        <td style="padding:8px;">${r.fecha || '--'}</td>
-                        <td style="padding:8px;"><strong>${r.lote || 'General'}</strong> <span style="font-size:0.75rem; color:#64748b;">(${r.finca || 'Agua Clara'})</span></td>
-                        <td style="padding:8px;">${r.tratamiento || '--'}</td>
-                        <td style="padding:8px;">${r.procesadosCount || 0} proc. (${r.estado || 'Cerrada'})</td>
-                        <td style="padding:8px; color:${(r.faltantesCount || 0) > 0 ? '#dc2626' : '#15803d'}; font-weight:700;">${r.faltantesCount || 0} faltantes</td>
+                        <td style="padding:8px;">${j.fecha || '--'}</td>
+                        <td style="padding:8px;"><strong>${j.lote || 'General'}</strong> <span style="font-size:0.75rem; color:#64748b;">(${j.finca || 'Agua Clara'})</span></td>
+                        <td style="padding:8px;">${j.tratamiento || '--'}</td>
+                        <td style="padding:8px; color:#15803d; font-weight:700;">${j.procesadosCount || 0}</td>
+                        <td style="padding:8px; color:#dc2626; font-weight:700;">${j.faltantesCount || 0} (${(j.faltantesAretes || []).slice(0, 6).join(', ')})</td>
                         <td style="padding:8px; text-align:center;">
-                            ${(r.faltantesCount || 0) > 0 ? `<button type="button" onclick="window.reabrirJornadaManga('${r.id}')" style="background:#f59e0b; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:0.76rem; font-weight:700;">🔄 Reabrir</button>` : '✅'}
+                            <button type="button" onclick="window.reabrirJornadaManga('${j.id}')" style="background:#f59e0b; color:white; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:0.76rem; font-weight:700;">🔄 Reabrir</button>
                         </td>
                     </tr>
                 `).join('');
-            } catch (err) {
-                console.warn('Error cargando jornadas manga:', err);
+            } catch (e) {
+                console.warn('Error cargando jornadas manga:', e);
             }
         };
 
-        window.reabrirJornadaManga = async (docId) => {
-            const snap = await getDoc(doc(db, 'jornadas_manga', docId));
+        window.reabrirJornadaManga = async (id) => {
+            const snap = await getDoc(doc(db, 'jornadas_manga', id));
             if (!snap.exists()) return;
-            const data = snap.data();
-            const procPrevios = (data.procesadosIds || []).map(id => {
-                const an = window.inventarioCache.find(x => x.id === id);
-                return an ? { id: an.id, arete: an.arete, categoria: an.categoria, lote: an.lote || 'General', accion: 'Ya procesado' } : null;
+            const j = snap.data();
+            const procPrevios = (j.procesadosIds || []).map(pid => {
+                const a = window.inventarioCache.find(x => x.id === pid);
+                return a ? { id: a.id, arete: a.arete, categoria: a.categoria, lote: a.lote || 'General', accion: 'Ya procesado antes' } : null;
             }).filter(Boolean);
 
             sesionManga = {
-                loteEsperado: data.lote && data.lote !== 'General' ? data.lote : '',
+                loteEsperado: j.lote && j.lote !== 'General' ? j.lote : '',
                 procesados: procPrevios,
-                jornadaDocId: docId,
-                reaperturaTitulo: `${data.lote || 'General'} (${data.fecha})`
+                jornadaDocId: id,
+                reaperturaTitulo: `${j.lote || 'General'} (${j.fecha})`
             };
             document.getElementById('manga-lote-esperado').value = sesionManga.loteEsperado;
-            document.getElementById('manga-banner-reapertura').style.display = 'flex';
             document.getElementById('manga-reapertura-titulo').textContent = sesionManga.reaperturaTitulo;
-            document.getElementById('manga-reapertura-detalle').textContent = `Faltaban ${data.faltantesCount || 0} animales. Escanea sus chips o aretes ahora.`;
+            document.getElementById('manga-reapertura-detalle').textContent = `Faltan ${j.faltantesCount || 0} animales por escanear.`;
+            document.getElementById('manga-banner-reapertura').style.display = 'flex';
             window.actualizarContadoresManga();
+            window.mostrarToast('Jornada reabierta para completar rezagados.');
         };
 
-        // SIMULADOR DE MOVIMIENTO DE REBAÑO (PLANIFICACIÓN BOVINA)
+        // SIMULADOR DE MOVIMIENTO DE REBAÑO (3 AÑOS)
         window.cargarVacasReales = () => {
-            const lista = filtrarPorFinca(window.inventarioCache).filter(a => !(a.estado || '').includes('Baja'));
-            const hembrasAdultas = lista.filter(a => ['Vaca Ordeño', 'Vaca Seca / Escampa', 'Novilla'].includes(a.categoria)).length;
-            if (hembrasAdultas > 0) {
-                document.getElementById('sim-vacas-ini').value = hembrasAdultas;
+            const vacas = filtrarPorFinca(window.inventarioCache).filter(a => !(a.estado || '').includes('Baja') && ['Vaca Ordeño', 'Vaca Seca / Escampa', 'Novilla'].includes(a.categoria));
+            if (vacas.length) {
+                document.getElementById('sim-vacas-ini').value = vacas.length;
                 window.calcularMovimientoRebano();
-                window.mostrarToast(`Cargadas ${hembrasAdultas} hembras adultas/novillas del inventario real.`);
+                window.mostrarToast(`Cargadas ${vacas.length} hembras activas al simulador.`);
             } else {
-                window.mostrarToast('No hay hembras adultas registradas en la finca actual; usando valor base.', 'info');
+                window.mostrarToast('No hay hembras registradas en la finca actual; usando valor base.', 'warning');
             }
         };
 
         window.calcularMovimientoRebano = () => {
-            const tbodyMatriz = document.getElementById('tbody-matriz-rebano');
-            const tbodyComp = document.getElementById('tbody-composicion-rebano');
-            if (!tbodyMatriz || !tbodyComp) return;
+            const prop = document.getElementById('sim-proposito').value;
+            let vacasH = parseInt(document.getElementById('sim-vacas-ini').value) || 130;
+            const relHM = Math.max(1, parseInt(document.getElementById('sim-rel-hm').value) || 25);
+            const pNat = (parseFloat(document.getElementById('sim-p-nat').value) || 80) / 100;
+            const pMortA = (parseFloat(document.getElementById('sim-p-morta').value) || 5) / 100;
+            const pMortC = (parseFloat(document.getElementById('sim-p-mortc').value) || 12) / 100;
+            const pSelH = (parseFloat(document.getElementById('sim-p-selh').value) || 60) / 100;
+            const pElim = (parseFloat(document.getElementById('sim-p-elim').value) || 10) / 100;
 
-            let vacas = Math.max(1, parseInt(document.getElementById('sim-vacas-ini')?.value, 10) || 130);
-            const relHM = Math.max(5, parseInt(document.getElementById('sim-rel-hm')?.value, 10) || 25);
-            const pNat = (parseFloat(document.getElementById('sim-p-nat')?.value) || 80) / 100;
-            const pMortA = (parseFloat(document.getElementById('sim-p-morta')?.value) || 5) / 100;
-            const pMortC = (parseFloat(document.getElementById('sim-p-mortc')?.value) || 12) / 100;
-            const pSelH = (parseFloat(document.getElementById('sim-p-selh')?.value) || 60) / 100;
-            const pElim = (parseFloat(document.getElementById('sim-p-elim')?.value) || 10) / 100;
+            let torosM = Math.max(1, Math.round(vacasH / relHM));
+            let criasH = Math.round((vacasH * pNat) * 0.5);
+            let criasM = Math.round((vacasH * pNat) * 0.5);
 
-            let toros = Math.max(1, Math.round(vacas / relHM));
-            let mautasLevante = Math.round(vacas * 0.25);
-            let mautesLevante = Math.round(vacas * 0.20);
-            let totalInicio = vacas + toros + mautasLevante + mautesLevante;
-
-            let htmlMatriz = `
-                <tr style="background:#f8fafc; font-weight:700;">
-                    <td style="border:1px solid #cbd5e1; padding:6px;">Inicio</td>
-                    <td style="border:1px solid #cbd5e1;">${vacas}</td>
-                    <td style="border:1px solid #cbd5e1;">${toros}</td>
-                    <td style="border:1px solid #cbd5e1;">${mautasLevante}</td>
-                    <td style="border:1px solid #cbd5e1;">${mautesLevante}</td>
-                    <td style="border:1px solid #cbd5e1;">0</td>
-                    <td style="border:1px solid #cbd5e1;">0</td>
-                    <td style="border:1px solid #cbd5e1;">0</td>
-                    <td style="border:1px solid #cbd5e1;">0</td>
-                    <td style="border:1px solid #cbd5e1;">0</td>
-                    <td style="border:1px solid #cbd5e1;">0</td>
-                    <td style="border:1px solid #cbd5e1;">0</td>
-                    <td style="border:1px solid #cbd5e1; background:#ecfdf5; color:#065f46;">${totalInicio}</td>
-                </tr>
-            `;
-
-            const saldosTotales = [totalInicio];
-            const saldosVacas = [vacas];
+            const filas = [];
+            const proyeccionVacas = [vacasH];
 
             for (let anio = 1; anio <= 3; anio++) {
-                const criasNacidas = Math.round(vacas * pNat);
-                const criasH = Math.round(criasNacidas / 2);
-                const criasM = criasNacidas - criasH;
+                const mortH = Math.round(vacasH * pMortA);
+                const mortM = Math.round(torosM * pMortA);
+                const elimH = Math.round(vacasH * pElim);
+                const cebaM = Math.max(0, criasM - Math.round(criasM * pMortC));
+                const selHembras = Math.round(criasH * (1 - pMortC) * pSelH);
+                const ventaH = Math.max(0, Math.round(criasH * (1 - pMortC)) - selHembras);
+                const mataderoH = elimH;
+                const mataderoM = Math.max(0, Math.round(torosM * pElim));
 
-                const mortCriaH = Math.round(criasH * pMortC);
-                const mortCriaM = Math.round(criasM * pMortC);
-                const vivosCriaH = Math.max(0, criasH - mortCriaH);
-                const vivosCriaM = Math.max(0, criasM - mortCriaM);
+                vacasH = Math.max(1, vacasH - mortH - elimH + selHembras);
+                torosM = Math.max(1, torosM - mortM - mataderoM + Math.max(1, Math.round(cebaM * 0.1)));
+                criasH = Math.round((vacasH * pNat) * 0.5);
+                criasM = Math.round((vacasH * pNat) * 0.5);
 
-                const selH = Math.round(vivosCriaH * pSelH);
-                const ventaCriaH = Math.max(0, vivosCriaH - selH);
-                const ventaCriaM = vivosCriaM;
+                const totalRebano = vacasH + torosM + criasH + criasM + cebaM;
+                proyeccionVacas.push(vacasH);
 
-                const elimVacas = Math.round(vacas * pElim);
-                const mortAdultos = Math.round((vacas + toros) * pMortA);
-
-                vacas = Math.max(1, vacas + selH - elimVacas - Math.round(mortAdultos * 0.8));
-                toros = Math.max(1, Math.round(vacas / relHM));
-                mautasLevante = selH;
-                mautesLevante = ventaCriaM;
-                const saldoRebano = vacas + toros + mautasLevante + mautesLevante;
-                saldosTotales.push(saldoRebano);
-                saldosVacas.push(vacas);
-
-                htmlMatriz += `
+                filas.push(`
                     <tr>
                         <td style="border:1px solid #cbd5e1; padding:6px; font-weight:700;">Año ${anio}</td>
-                        <td style="border:1px solid #cbd5e1;">${vacas}</td>
-                        <td style="border:1px solid #cbd5e1;">${toros}</td>
-                        <td style="border:1px solid #cbd5e1;">${criasH}</td>
-                        <td style="border:1px solid #cbd5e1;">${criasM}</td>
-                        <td style="border:1px solid #cbd5e1; color:#dc2626;">${mortAdultos}</td>
-                        <td style="border:1px solid #cbd5e1; color:#dc2626;">${mortCriaH + mortCriaM}</td>
-                        <td style="border:1px solid #cbd5e1;">${ventaCriaM}</td>
-                        <td style="border:1px solid #cbd5e1;">${ventaCriaH}</td>
-                        <td style="border:1px solid #cbd5e1;">${ventaCriaM}</td>
-                        <td style="border:1px solid #cbd5e1;">${elimVacas}</td>
-                        <td style="border:1px solid #cbd5e1;">0</td>
-                        <td style="border:1px solid #cbd5e1; font-weight:800; background:#f0fdf4; color:#15803d;">${saldoRebano}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px;">${vacasH}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px;">${torosM}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px;">${criasH}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px;">${criasM}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px; color:#dc2626;">${mortH + mortM}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px; color:#dc2626;">${Math.round((criasH + criasM) * pMortC)}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px;">${cebaM}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px; color:#15803d;">${ventaH}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px; color:#15803d;">${Math.max(0, cebaM - Math.round(cebaM * 0.1))}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px;">${mataderoH}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px;">${mataderoM}</td>
+                        <td style="border:1px solid #cbd5e1; padding:6px; font-weight:800; background:#f0fdf4;">${totalRebano}</td>
                     </tr>
-                `;
+                `);
             }
 
-            tbodyMatriz.innerHTML = htmlMatriz;
+            document.getElementById('tbody-matriz-rebano').innerHTML = filas.join('');
 
-            const filasComp = [
-                { grupo: 'Vacas (Ordeño + Escampa)', pct: '52%', vals: saldosVacas },
-                { grupo: 'Mautas / Novillas Reemplazo', pct: '20%', vals: saldosTotales.map(t => Math.round(t * 0.20)) },
-                { grupo: 'Mautes / Levante', pct: '18%', vals: saldosTotales.map(t => Math.round(t * 0.18)) },
-                { grupo: 'Becerros / Crías', pct: '7%', vals: saldosTotales.map(t => Math.round(t * 0.07)) },
-                { grupo: 'Toros Reproductores', pct: '3%', vals: saldosTotales.map(t => Math.max(1, Math.round(t * 0.03))) },
-                { grupo: 'Total Rebaño Proyectado', pct: '100%', vals: saldosTotales, bold: true }
+            const titComp = document.getElementById('titulo-composicion');
+            if (titComp) {
+                titComp.textContent = prop === 'leche' ? '🥛 Composición del Rebaño (Lechería Especializada)'
+                    : prop === 'cria' ? '🐂 Composición del Rebaño (Cría y Levante)'
+                    : '🐄 Composición del Rebaño (Doble Propósito)';
+            }
+
+            const grupos = [
+                { nombre: 'Vacas Paridas / Ordeño', pct: 0.45 },
+                { nombre: 'Vacas Secas / Escampa', pct: 0.15 },
+                { nombre: 'Novillas de Vientre', pct: 0.15 },
+                { nombre: 'Mautes / Levante', pct: 0.15 },
+                { nombre: 'Becerros / Crías', pct: 0.10 }
             ];
 
-            tbodyComp.innerHTML = filasComp.map(f => `
-                <tr style="${f.bold ? 'background:#ecfdf5; font-weight:800;' : ''}">
-                    <td style="padding:8px; border:1px solid #cbd5e1; text-align:left;">${f.grupo}</td>
-                    <td style="padding:8px; border:1px solid #cbd5e1;">${f.pct}</td>
-                    <td style="padding:8px; border:1px solid #cbd5e1;">${f.vals[0]}</td>
-                    <td style="padding:8px; border:1px solid #cbd5e1;">${f.vals[1]}</td>
-                    <td style="padding:8px; border:1px solid #cbd5e1;">${f.vals[2]}</td>
-                    <td style="padding:8px; border:1px solid #cbd5e1;">${f.vals[3]}</td>
-                </tr>
-            `).join('');
+            document.getElementById('tbody-composicion-rebano').innerHTML = grupos.map(g => {
+                const baseTotal = Math.round(proyeccionVacas[0] / 0.60);
+                return `
+                    <tr>
+                        <td style="padding:7px; border:1px solid #cbd5e1; text-align:left; font-weight:600;">${g.nombre}</td>
+                        <td style="padding:7px; border:1px solid #cbd5e1;">${Math.round(g.pct * 100)}%</td>
+                        <td style="padding:7px; border:1px solid #cbd5e1;">${Math.round(baseTotal * g.pct)}</td>
+                        <td style="padding:7px; border:1px solid #cbd5e1;">${Math.round(proyeccionVacas[1] * (g.pct / 0.60))}</td>
+                        <td style="padding:7px; border:1px solid #cbd5e1;">${Math.round(proyeccionVacas[2] * (g.pct / 0.60))}</td>
+                        <td style="padding:7px; border:1px solid #cbd5e1;">${Math.round(proyeccionVacas[3] * (g.pct / 0.60))}</td>
+                    </tr>
+                `;
+            }).join('');
         };
     </script>
 
-    <!-- SCRIPT MÓDULOS LECHERÍA, INVOICES, ALIMENTACIÓN, AGRONOMÍA, OPERACIONES, FINANZAS, DOCUMENTOS Y BITÁCORA -->
+    <!-- SCRIPT MÓDULOS LECHERÍA + INVOICES + PROYECCIÓN 5 AÑOS, ALIMENTACIÓN, PALMA, OPERACIONES, FINANZAS, DOCUMENTOS & BITÁCORA -->
     <script type="module">
         const {
-            db, storage, collection, doc, addDoc, getDocs, deleteDoc, setDoc,
+            db, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc,
             serverTimestamp, ref, uploadBytesResumable, getDownloadURL, deleteObject
         } = window.__GC_FB;
 
-        const filtraFinca = (lista) => {
-            if (window.fincaActual === 'Global') return lista;
-            return lista.filter(x => (x.finca || 'Agua Clara') === window.fincaActual);
+        let invoiceActualPreview = null;
+
+        const perteneceFinca = (item) => {
+            if (window.fincaActual === 'Global') return true;
+            return (item.finca || 'Agua Clara') === window.fincaActual;
         };
 
-        // SUBPESTAÑAS LECHERÍA
+        // LECHERÍA + PROYECCIÓN 5 AÑOS
         window.cambiarSubtabLecheria = (sub) => {
             const diario = document.getElementById('lech-subtab-diario');
             const proy = document.getElementById('lech-subtab-proyeccion');
-            const bDiario = document.getElementById('btn-lech-subtab-diario');
-            const bProy = document.getElementById('btn-lech-subtab-proyeccion');
-            if (sub === 'proyeccion') {
-                diario.style.display = 'none';
-                proy.style.display = 'block';
-                bDiario.classList.remove('active');
-                bProy.classList.add('active');
-                window.renderizarProyeccionLeche5Anos();
-            } else {
-                diario.style.display = 'block';
-                proy.style.display = 'none';
-                bDiario.classList.add('active');
-                bProy.classList.remove('active');
-            }
+            const btnD = document.getElementById('btn-lech-subtab-diario');
+            const btnP = document.getElementById('btn-lech-subtab-proyeccion');
+            if (diario) diario.style.display = sub === 'diario' ? 'block' : 'none';
+            if (proy) proy.style.display = sub === 'proyeccion' ? 'block' : 'none';
+            if (btnD) btnD.classList.toggle('active', sub === 'diario');
+            if (btnP) btnP.classList.toggle('active', sub === 'proyeccion');
+            if (sub === 'proyeccion') window.cargarProyeccionLeche();
         };
 
-        // CARGAR LECHERÍA Y INVOICES
         window.cargarLecheria = async () => {
+            const tbody = document.getElementById('tbody-lecheria');
+            if (!tbody) return;
             try {
-                const snap = await getDocs(collection(db, 'ordenos_leche'));
-                let rows = [];
-                snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-                rows = filtraFinca(rows).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+                const snap = await getDocs(collection(db, 'ordenos'));
+                const registros = [];
+                snap.forEach(d => registros.push({ id: d.id, ...d.data() }));
+                registros.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
 
-                const hoy = window.hoyISO();
-                const ordenosHoy = rows.filter(r => r.fecha === hoy);
-                const baseCalculo = ordenosHoy.length ? ordenosHoy : rows.slice(0, 5);
-                const litrosHoy = baseCalculo.reduce((s, r) => s + (Number(r.litros) || 0), 0);
-                const vacasCalc = baseCalculo.reduce((s, r) => Math.max(s, Number(r.vacas) || 0), 0);
-                const promVaca = vacasCalc > 0 ? (litrosHoy / vacasCalc).toFixed(1) : '0.0';
-                const ingresoHoy = baseCalculo.reduce((s, r) => s + ((Number(r.litros) || 0) * (Number(r.precio) || 0.68)), 0);
-                const costoRacionHoy = baseCalculo.reduce((s, r) => s + (Number(r.costoRacion) || 0), 0);
-                const margenIOFC = ingresoHoy - costoRacionHoy;
+                const filtrados = registros.filter(perteneceFinca);
+                const hoyStr = window.hoyISO();
+                const regsHoy = filtrados.filter(r => r.fecha === hoyStr);
+                const baseCalc = regsHoy.length ? regsHoy : filtrados.slice(0, 1);
 
-                document.getElementById('kpi-leche-hoy').textContent = `${litrosHoy.toFixed(1)} L`;
+                const litrosBase = baseCalc.reduce((s, r) => s + (Number(r.litros) || 0), 0);
+                const vacasBase = baseCalc.reduce((s, r) => s + (Number(r.vacas) || 0), 0);
+                const ingresoBase = baseCalc.reduce((s, r) => s + ((Number(r.litros) || 0) * (Number(r.precio) || 0.68)), 0);
+                const costoRacionBase = baseCalc.reduce((s, r) => s + (Number(r.costoRacion) || 0), 0);
+                const promVaca = vacasBase > 0 ? (litrosBase / vacasBase).toFixed(1) : '0.0';
+                const margenIOFC = ingresoBase - costoRacionBase;
+
+                document.getElementById('kpi-leche-hoy').textContent = `${litrosBase.toFixed(1)} L`;
                 document.getElementById('kpi-leche-promedio').textContent = `${promVaca} L`;
-                document.getElementById('kpi-leche-ingreso').textContent = window.formatearMoneda(ingresoHoy);
+                document.getElementById('kpi-leche-ingreso').textContent = window.formatearMoneda(ingresoBase);
                 document.getElementById('kpi-leche-margen').textContent = window.formatearMoneda(margenIOFC);
 
-                const tbody = document.getElementById('tbody-lecheria');
-                tbody.innerHTML = rows.length
-                    ? rows.map(r => {
-                        const lit = Number(r.litros) || 0;
-                        const pr = Number(r.precio) || 0.68;
-                        const ing = lit * pr;
-                        const marg = ing - (Number(r.costoRacion) || 0);
-                        const pVac = Number(r.vacas) > 0 ? (lit / Number(r.vacas)).toFixed(1) + ' L' : '--';
+                tbody.innerHTML = filtrados.length
+                    ? filtrados.map(r => {
+                        const l = Number(r.litros) || 0;
+                        const v = Number(r.vacas) || 0;
+                        const p = Number(r.precio) || 0.68;
+                        const cR = Number(r.costoRacion) || 0;
+                        const ing = l * p;
+                        const marg = ing - cR;
                         return `
                             <tr>
                                 <td>${r.fecha || '--'}</td>
-                                <td>${r.finca || 'Agua Clara'} • ${r.turno || 'Mañana'}</td>
-                                <td>${r.vacas || '--'}</td>
-                                <td><strong>${lit.toFixed(1)} L</strong></td>
-                                <td>${pVac}</td>
+                                <td><strong>${r.finca || 'Agua Clara'}</strong> • ${r.turno || 'Mañana'}</td>
+                                <td>${v || '--'}</td>
+                                <td><strong>${l.toFixed(1)} L</strong></td>
+                                <td>${v > 0 ? (l / v).toFixed(1) + ' L' : '--'}</td>
                                 <td>${r.destino || 'Venta'}</td>
                                 <td>${r.racion || '--'}</td>
                                 <td style="color:#15803d; font-weight:700;">${window.formatearMoneda(ing)}</td>
-                                <td>${window.formatearMoneda(marg)}</td>
-                                <td><button type="button" onclick="window.eliminarDocColeccion('ordenos_leche', '${r.id}', window.cargarLecheria)" class="erp-btn-del">🗑️</button></td>
+                                <td style="font-weight:700; color:${marg >= 0 ? '#065f46' : '#991b1b'};">${window.formatearMoneda(marg)}</td>
+                                <td><button type="button" onclick="window.borrarDocColeccion('ordenos', '${r.id}', window.cargarLecheria)" class="erp-btn-del">Borrar</button></td>
                             </tr>
                         `;
                     }).join('')
@@ -3754,87 +3731,94 @@
             }
         };
 
-        const formLecheria = document.getElementById('form-lecheria');
-        if (formLecheria) {
-            formLecheria.addEventListener('submit', async (e) => {
+        const formLech = document.getElementById('form-lecheria');
+        if (formLech) {
+            formLech.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const fecha = document.getElementById('lech-fecha').value;
                 const turno = document.getElementById('lech-turno').value;
-                const vacas = parseInt(document.getElementById('lech-vacas').value, 10) || 0;
+                const vacas = parseInt(document.getElementById('lech-vacas').value) || 0;
                 const litros = parseFloat(document.getElementById('lech-litros').value) || 0;
                 const precio = parseFloat(document.getElementById('lech-precio').value) || 0.68;
                 const destino = document.getElementById('lech-destino').value;
                 const racion = document.getElementById('lech-racion').value;
                 const costoRacion = parseFloat(document.getElementById('lech-costo-racion').value) || 0;
                 const syncFin = document.getElementById('lech-sync-finanzas').checked;
-                const finca = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
+                const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
-                await addDoc(collection(db, 'ordenos_leche'), {
-                    fecha, finca, turno, vacas, litros, precio, destino, racion, costoRacion,
-                    isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                await addDoc(collection(db, 'ordenos'), {
+                    fecha, turno, vacas, litros, precio, destino, racion, costoRacion,
+                    finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
                 });
 
-                if (syncFin && destino === 'Venta' && litros > 0) {
+                if (syncFin && destino === 'Venta' && litros * precio > 0) {
                     await addDoc(collection(db, 'finanzas_movimientos'), {
-                        fecha, finca, tipo: 'Ingreso', centro: 'Lechería',
+                        fecha, finca: fincaDoc, tipo: 'Ingreso', centro: 'Lechería',
                         concepto: `Venta Leche (${turno}) - ${litros.toFixed(1)} L @ $${precio.toFixed(2)}`,
                         monto: Number((litros * precio).toFixed(2)),
                         isTest: window.modoTestActivo, creadoEn: serverTimestamp()
                     });
                 }
 
-                await window.registrarBitacora('Inventario', `Ordeño ${finca} (${turno}): ${litros.toFixed(1)} L • Ración: ${racion}`);
-                document.getElementById('lech-litros').value = '';
-                document.getElementById('lech-costo-racion').value = '0';
-                window.mostrarToast('Registro de ordeño guardado.');
+                await window.registrarBitacora('Inventario', `Ordeño ${turno} (${fincaDoc}): ${litros.toFixed(1)} L • Ración: ${racion}`);
+                formLech.reset();
+                document.getElementById('lech-fecha').value = window.hoyISO();
+                document.getElementById('lech-precio').value = '0.68';
                 window.cargarLecheria();
+                window.cargarFinanzas();
+                window.mostrarToast('Ordeño guardado.');
             });
         }
 
-        // INVOICES / NOTAS DE DESPACHO DE LECHE
-        const recalcInvoicePreview = () => {
-            const lit = parseFloat(document.getElementById('inv-litros')?.value) || 0;
-            const pr = parseFloat(document.getElementById('inv-precio')?.value) || 0;
-            const el = document.getElementById('inv-total-preview');
-            if (el) el.value = window.formatearMoneda(lit * pr);
+        // INVOICES DE LECHE
+        const actualizarPreviewInvoice = () => {
+            const l = parseFloat(document.getElementById('inv-litros')?.value) || 0;
+            const p = parseFloat(document.getElementById('inv-precio')?.value) || 0;
+            const out = document.getElementById('inv-total-preview');
+            if (out) out.value = window.formatearMoneda(l * p);
         };
-        document.getElementById('inv-litros')?.addEventListener('input', recalcInvoicePreview);
-        document.getElementById('inv-precio')?.addEventListener('input', recalcInvoicePreview);
+        document.getElementById('inv-litros')?.addEventListener('input', actualizarPreviewInvoice);
+        document.getElementById('inv-precio')?.addEventListener('input', actualizarPreviewInvoice);
 
-        let ultimoInvoiceVisto = null;
         window.cargarInvoicesLeche = async () => {
             const tbody = document.getElementById('tbody-invoices-leche');
             if (!tbody) return;
-            const snap = await getDocs(collection(db, 'invoices_leche'));
-            let invs = [];
-            snap.forEach(d => invs.push({ id: d.id, ...d.data() }));
-            invs = filtraFinca(invs).sort((a, b) => (b.numero || '').localeCompare(a.numero || ''));
+            try {
+                const snap = await getDocs(collection(db, 'invoices_leche'));
+                const lista = [];
+                snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
+                lista.sort((a, b) => String(b.numero || '').localeCompare(String(a.numero || '')));
 
-            const sigNum = String(invs.length + 1).padStart(4, '0');
-            const prevBadge = document.getElementById('inv-correlativo-preview');
-            if (prevBadge) prevBadge.textContent = `N° INV-${sigNum}`;
+                const nextNum = 'INV-' + String(lista.length + 1).padStart(4, '0');
+                const prevBadge = document.getElementById('inv-correlativo-preview');
+                if (prevBadge) prevBadge.textContent = `N° ${nextNum}`;
 
-            const totalFact = invs.reduce((s, x) => s + (Number(x.total) || 0), 0);
-            const totalLit = invs.reduce((s, x) => s + (Number(x.litros) || 0), 0);
-            document.getElementById('kpi-lech-facturado').textContent = window.formatearMoneda(totalFact);
-            document.getElementById('kpi-lech-litros-inv').textContent = `${totalLit.toFixed(1)} L`;
+                const filtrados = lista.filter(perteneceFinca);
+                const totalFact = filtrados.reduce((s, x) => s + (Number(x.total) || 0), 0);
+                const totalLit = filtrados.reduce((s, x) => s + (Number(x.litros) || 0), 0);
 
-            tbody.innerHTML = invs.length
-                ? invs.map(inv => `
-                    <tr>
-                        <td style="padding:8px; border-bottom:1px solid #e2e8f0;"><strong>${inv.numero || 'INV'}</strong></td>
-                        <td style="padding:8px; border-bottom:1px solid #e2e8f0;">${inv.fecha || '--'}</td>
-                        <td style="padding:8px; border-bottom:1px solid #e2e8f0;">${inv.cliente || '--'}</td>
-                        <td style="padding:8px; border-bottom:1px solid #e2e8f0;">${Number(inv.litros || 0).toFixed(1)} L</td>
-                        <td style="padding:8px; border-bottom:1px solid #e2e8f0;">${window.formatearMoneda(inv.precio || 0)}</td>
-                        <td style="padding:8px; border-bottom:1px solid #e2e8f0; font-weight:800; color:#065f46;">${window.formatearMoneda(inv.total || 0)}</td>
-                        <td style="padding:8px; border-bottom:1px solid #e2e8f0; text-align:center;">
-                            <button type="button" onclick='window.abrirVistaInvoice(${JSON.stringify(inv).replace(/'/g, "&#39;")})' style="background:#e0f2fe; color:#0369a1; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem; font-weight:700;">🧾 Ver / Imprimir</button>
-                            <button type="button" onclick="window.eliminarDocColeccion('invoices_leche', '${inv.id}', window.cargarLecheria)" class="erp-btn-del">🗑️</button>
-                        </td>
-                    </tr>
-                `).join('')
-                : `<tr><td colspan="7" style="text-align:center; padding:1rem; color:#64748b;">Aún no se han emitido invoices de leche.</td></tr>`;
+                document.getElementById('kpi-lech-facturado').textContent = window.formatearMoneda(totalFact);
+                document.getElementById('kpi-lech-litros-inv').textContent = `${totalLit.toFixed(1)} L`;
+
+                tbody.innerHTML = filtrados.length
+                    ? filtrados.map(inv => `
+                        <tr>
+                            <td style="padding:8px;"><strong>${inv.numero || 'INV'}</strong></td>
+                            <td style="padding:8px;">${inv.fecha || '--'}</td>
+                            <td style="padding:8px;">${inv.cliente || '--'}</td>
+                            <td style="padding:8px;">${(Number(inv.litros) || 0).toFixed(1)} L</td>
+                            <td style="padding:8px;">${window.formatearMoneda(inv.precio || 0)}</td>
+                            <td style="padding:8px; font-weight:700; color:#065f46;">${window.formatearMoneda(inv.total || 0)}</td>
+                            <td style="padding:8px; text-align:center; white-space:nowrap;">
+                                <button type="button" onclick='window.abrirVistaInvoice(${JSON.stringify(inv).replace(/'/g, "'")})' style="background:#e0f2fe; color:#0369a1; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem; font-weight:700;">👁️ Ver / Imprimir</button>
+                                <button type="button" onclick="window.borrarDocColeccion('invoices_leche', '${inv.id}', window.cargarLecheria)" class="erp-btn-del">×</button>
+                            </td>
+                        </tr>
+                    `).join('')
+                    : `<tr><td colspan="7" style="text-align:center; padding:14px; color:#64748b;">Aún no hay invoices emitidos.</td></tr>`;
+            } catch (err) {
+                console.warn('Error cargando invoices:', err);
+            }
         };
 
         const formInv = document.getElementById('form-invoice-leche');
@@ -3848,177 +3832,200 @@
                 const notas = document.getElementById('inv-notas').value.trim();
                 const syncFin = document.getElementById('inv-sync-finanzas').checked;
                 const total = Number((litros * precio).toFixed(2));
-                const finca = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
-                const numero = (document.getElementById('inv-correlativo-preview')?.textContent || 'INV-0001').replace('N° ', '');
+                const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
-                const nuevoInv = {
-                    numero, fecha, finca, cliente, litros, precio, total, notas,
-                    isTest: window.modoTestActivo, creadoEn: serverTimestamp()
-                };
-                await addDoc(collection(db, 'invoices_leche'), nuevoInv);
+                const snap = await getDocs(collection(db, 'invoices_leche'));
+                const numero = 'INV-' + String(snap.size + 1).padStart(4, '0');
+
+                const docData = { numero, fecha, cliente, litros, precio, total, notas, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp() };
+                await addDoc(collection(db, 'invoices_leche'), docData);
 
                 if (syncFin && total > 0) {
                     await addDoc(collection(db, 'finanzas_movimientos'), {
-                        fecha, finca, tipo: 'Ingreso', centro: 'Lechería',
-                        concepto: `Invoice ${numero} • Cliente: ${cliente} (${litros.toFixed(1)} L)`,
+                        fecha, finca: fincaDoc, tipo: 'Ingreso', centro: 'Lechería',
+                        concepto: `Invoice ${numero} - ${cliente} (${litros.toFixed(1)} L)`,
                         monto: total, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
                     });
                 }
 
+                await window.registrarBitacora('Inventario', `Emitido Invoice ${numero} a ${cliente}: ${litros.toFixed(1)} L (${window.formatearMoneda(total)})`);
                 formInv.reset();
                 document.getElementById('inv-fecha').value = window.hoyISO();
                 document.getElementById('inv-precio').value = '0.68';
-                recalcInvoicePreview();
-                window.abrirVistaInvoice(nuevoInv);
+                actualizarPreviewInvoice();
                 window.cargarLecheria();
+                window.cargarFinanzas();
+                window.abrirVistaInvoice(docData);
             });
         }
 
         window.abrirVistaInvoice = (inv) => {
-            ultimoInvoiceVisto = inv;
+            invoiceActualPreview = inv;
             document.getElementById('prev-inv-finca').textContent = `Finca ${inv.finca || 'Agua Clara'} • Maturín, Monagas`;
             document.getElementById('prev-inv-numero').textContent = inv.numero || 'INV-0001';
             document.getElementById('prev-inv-fecha').textContent = inv.fecha || window.hoyISO();
-            document.getElementById('prev-inv-cliente').textContent = inv.cliente || '--';
-            document.getElementById('prev-inv-litros').textContent = `${Number(inv.litros || 0).toFixed(1)} L`;
-            document.getElementById('prev-inv-precio').textContent = window.formatearMoneda(inv.precio || 0);
-            document.getElementById('prev-inv-subtotal').textContent = window.formatearMoneda(inv.total || 0);
+            document.getElementById('prev-inv-cliente').textContent = inv.cliente || '-';
+            const l = Number(inv.litros) || 0;
+            const p = Number(inv.precio) || 0;
+            const t = Number(inv.total) || (l * p);
+            document.getElementById('prev-inv-litros').textContent = `${l.toFixed(1)} L`;
+            document.getElementById('prev-inv-precio').textContent = window.formatearMoneda(p);
+            document.getElementById('prev-inv-subtotal').textContent = window.formatearMoneda(t);
+            document.getElementById('prev-inv-total').textContent = window.formatearMoneda(t);
             document.getElementById('prev-inv-notas').textContent = inv.notas ? `Nota: ${inv.notas}` : '';
-            document.getElementById('prev-inv-total').textContent = window.formatearMoneda(inv.total || 0);
             document.getElementById('modal-invoice-vista').style.display = 'flex';
         };
 
         window.copiarTextoInvoice = () => {
-            if (!ultimoInvoiceVisto) return;
-            const i = ultimoInvoiceVisto;
-            const txt = `🧾 *INVOICE ${i.numero}* - Agropecuaria ElbaLui (${i.finca || 'Agua Clara'})\n📅 Fecha: ${i.fecha}\n👤 Cliente: ${i.cliente}\n🥛 Leche: ${Number(i.litros).toFixed(1)} L @ ${window.formatearMoneda(i.precio)}/L\n💵 *Total a Pagar: ${window.formatearMoneda(i.total)}*`;
+            if (!invoiceActualPreview) return;
+            const inv = invoiceActualPreview;
+            const txt = `🧾 *AGROPECUARIA ELBALUI - ${inv.numero}*\nFecha: ${inv.fecha}\nCliente: ${inv.cliente}\nCantidad: ${(Number(inv.litros) || 0).toFixed(1)} L\nPrecio/L: ${window.formatearMoneda(inv.precio)}\n*Total a Pagar: ${window.formatearMoneda(inv.total)}*`;
             navigator.clipboard?.writeText(txt);
-            window.mostrarToast('Invoice copiado para enviar por WhatsApp.');
+            window.mostrarToast('Comprobante copiado para WhatsApp.');
         };
 
         window.imprimirInvoiceActual = () => {
-            const area = document.getElementById('invoice-printable-area')?.innerHTML;
+            const area = document.getElementById('invoice-printable-area');
             if (!area) return;
-            const w = window.open('', '_blank', 'width=700,height=600');
-            w.document.write(`<html><head><title>Invoice</title></head><body style="font-family:Inter,sans-serif; padding:24px;">${area}<script>window.print();</script></body></html>`);
+            const w = window.open('', '_blank');
+            w.document.write(`<html><head><title>Invoice</title></head><body style="font-family:Inter,sans-serif; padding:24px;">${area.outerHTML}<script>window.print();window.close();<\/script></body></html>`);
             w.document.close();
         };
 
         // PROYECCIÓN VENTA DE LECHE (5 AÑOS)
-        let proyLecheData = [
-            { anio: 'Año 1', vacas: 25, dias: 240, lDia: 4.0, precio: 0.68 },
-            { anio: 'Año 2', vacas: 35, dias: 250, lDia: 5.0, precio: 0.70 },
-            { anio: 'Año 3', vacas: 45, dias: 260, lDia: 6.0, precio: 0.72 },
-            { anio: 'Año 4', vacas: 55, dias: 265, lDia: 6.5, precio: 0.75 },
-            { anio: 'Año 5', vacas: 65, dias: 270, lDia: 7.0, precio: 0.78 }
+        const modeloBase5Anos = [
+            { anio: 'Año 1', vacas: 25, dias: 240, promDia: 3.0, precio: 0.68 },
+            { anio: 'Año 2', vacas: 32, dias: 250, promDia: 5.0, precio: 0.68 },
+            { anio: 'Año 3', vacas: 40, dias: 260, promDia: 6.0, precio: 0.70 },
+            { anio: 'Año 4', vacas: 48, dias: 265, promDia: 6.5, precio: 0.72 },
+            { anio: 'Año 5', vacas: 55, dias: 270, promDia: 7.0, precio: 0.75 }
         ];
+        let proyLecheData = JSON.parse(JSON.stringify(modeloBase5Anos));
 
-        window.renderizarProyeccionLeche5Anos = () => {
+        window.cargarProyeccionLeche = async () => {
+            try {
+                const snap = await getDoc(doc(db, 'configuracion', `proyeccion_leche_${window.fincaActual}`));
+                if (snap.exists() && Array.isArray(snap.data().filas) && snap.data().filas.length === 5) {
+                    proyLecheData = snap.data().filas;
+                }
+            } catch (_) {}
+            window.renderizarTablaProyeccionLeche();
+        };
+
+        window.renderizarTablaProyeccionLeche = () => {
             const tbody = document.getElementById('tbody-proyeccion-leche');
             if (!tbody) return;
-            tbody.innerHTML = proyLecheData.map((row, idx) => {
-                const prodCiclo = row.dias * row.lDia;
-                const totalLeche = row.vacas * prodCiclo;
-                const ingresoAnual = totalLeche * row.precio;
-                const ingresoMes = ingresoAnual / 12;
+            tbody.innerHTML = proyLecheData.map((r, idx) => {
+                const prodCiclo = (Number(r.dias) || 0) * (Number(r.promDia) || 0);
+                const totalL = (Number(r.vacas) || 0) * prodCiclo;
+                const ingTotal = totalL * (Number(r.precio) || 0);
+                const ingMes = ingTotal / 12;
                 return `
                     <tr>
-                        <td><strong>${row.anio}</strong></td>
-                        <td><input type="number" class="lech-proy-input" value="${row.vacas}" min="0" onchange="window.actualizarFilaProyLeche(${idx}, 'vacas', this.value)"></td>
-                        <td><input type="number" class="lech-proy-input" value="${row.dias}" min="1" max="365" onchange="window.actualizarFilaProyLeche(${idx}, 'dias', this.value)"></td>
-                        <td><input type="number" class="lech-proy-input" step="0.1" value="${row.lDia}" min="0" onchange="window.actualizarFilaProyLeche(${idx}, 'lDia', this.value)"></td>
+                        <td><strong>${r.anio}</strong></td>
+                        <td><input type="number" class="lech-proy-input" value="${r.vacas}" min="0" onchange="window.actualizarFilaProyLeche(${idx}, 'vacas', this.value)"></td>
+                        <td><input type="number" class="lech-proy-input" value="${r.dias}" min="1" onchange="window.actualizarFilaProyLeche(${idx}, 'dias', this.value)"></td>
+                        <td><input type="number" class="lech-proy-input" step="0.1" value="${r.promDia}" min="0" onchange="window.actualizarFilaProyLeche(${idx}, 'promDia', this.value)"></td>
                         <td>${prodCiclo.toFixed(0)} L</td>
-                        <td><strong>${totalLeche.toLocaleString('en-US', { maximumFractionDigits: 0 })} L</strong></td>
-                        <td><input type="number" class="lech-proy-input" step="0.01" value="${row.precio}" min="0" onchange="window.actualizarFilaProyLeche(${idx}, 'precio', this.value)"></td>
-                        <td style="color:#15803d; font-weight:800;">${window.formatearMoneda(ingresoAnual)}</td>
-                        <td>${window.formatearMoneda(ingresoMes)}</td>
+                        <td><strong>${totalL.toLocaleString('en-US', { maximumFractionDigits: 0 })} L</strong></td>
+                        <td><input type="number" class="lech-proy-input" step="0.01" value="${r.precio}" min="0" onchange="window.actualizarFilaProyLeche(${idx}, 'precio', this.value)"></td>
+                        <td style="color:#15803d; font-weight:700;">${window.formatearMoneda(ingTotal)}</td>
+                        <td style="color:#0369a1; font-weight:700;">${window.formatearMoneda(ingMes)}</td>
                     </tr>
                 `;
             }).join('');
         };
 
-        window.actualizarFilaProyLeche = (idx, campo, valor) => {
-            proyLecheData[idx][campo] = parseFloat(valor) || 0;
-            window.renderizarProyeccionLeche5Anos();
+        window.actualizarFilaProyLeche = (idx, campo, val) => {
+            proyLecheData[idx][campo] = parseFloat(val) || 0;
+            window.renderizarTablaProyeccionLeche();
         };
 
-        document.getElementById('btn-lech-cargar-vacas')?.addEventListener('click', () => {
-            const vacasAct = filtraFinca(window.inventarioCache).filter(a => !(a.estado || '').includes('Baja') && a.categoria === 'Vaca Ordeño').length;
-            const base = vacasAct > 0 ? vacasAct : 35;
-            proyLecheData.forEach((r, i) => { r.vacas = Math.round(base * (1 + i * 0.2)); });
-            window.renderizarProyeccionLeche5Anos();
-            window.mostrarToast(`Proyección ajustada desde ${base} vacas en ordeño.`);
+        document.getElementById('btn-lech-restaurar-base')?.addEventListener('click', () => {
+            proyLecheData = JSON.parse(JSON.stringify(modeloBase5Anos));
+            window.renderizarTablaProyeccionLeche();
         });
 
-        document.getElementById('btn-lech-restaurar-base')?.addEventListener('click', () => {
-            proyLecheData = [
-                { anio: 'Año 1', vacas: 25, dias: 240, lDia: 3.0, precio: 0.68 },
-                { anio: 'Año 2', vacas: 35, dias: 250, lDia: 5.0, precio: 0.70 },
-                { anio: 'Año 3', vacas: 45, dias: 260, lDia: 6.0, precio: 0.72 },
-                { anio: 'Año 4', vacas: 55, dias: 265, lDia: 6.5, precio: 0.75 },
-                { anio: 'Año 5', vacas: 65, dias: 270, lDia: 7.0, precio: 0.78 }
-            ];
-            window.renderizarProyeccionLeche5Anos();
+        document.getElementById('btn-lech-cargar-vacas')?.addEventListener('click', () => {
+            const vacasOrdeno = filtrarPorFinca(window.inventarioCache).filter(a => !(a.estado || '').includes('Baja') && a.categoria === 'Vaca Ordeño').length;
+            if (vacasOrdeno > 0) {
+                proyLecheData[0].vacas = vacasOrdeno;
+                window.renderizarTablaProyeccionLeche();
+                window.mostrarToast(`Año 1 actualizado con ${vacasOrdeno} vacas en ordeño.`);
+            }
         });
 
         document.getElementById('btn-lech-guardar-proy')?.addEventListener('click', async () => {
-            await setDoc(doc(db, 'configuracion', `proyeccion_leche_${window.fincaActual}`), { filas: proyLecheData, actualizado: window.hoyISO() });
-            window.mostrarToast('Proyección de 5 años guardada en la nube.');
+            await setDoc(doc(db, 'configuracion', `proyeccion_leche_${window.fincaActual}`), { filas: proyLecheData }, { merge: true });
+            window.mostrarToast('Proyección de 5 años guardada.');
         });
 
         // ALIMENTACIÓN & SUPLEMENTACIÓN POR LOTE
-        const recalcAlimPreview = () => {
+        const actPreviewAlim = () => {
             const sacos = parseFloat(document.getElementById('alim-sacos')?.value) || 0;
             const kgSaco = parseFloat(document.getElementById('alim-kg-saco')?.value) || 40;
+            const fIni = document.getElementById('alim-fecha-inicio')?.value;
+            const fFin = document.getElementById('alim-fecha-fin')?.value;
+            const anim = parseFloat(document.getElementById('alim-animales')?.value) || 0;
+            const totalKg = sacos * kgSaco;
+            let dias = 1;
+            if (fIni && fFin) dias = Math.max(1, Math.round((new Date(fFin) - new Date(fIni)) / 86400000) + 1);
+            const gAnimalDia = anim > 0 ? ((totalKg * 1000) / anim / dias).toFixed(0) : '--';
             const el = document.getElementById('alim-preview-calculo');
-            if (el) el.textContent = `Total calculado: ${(sacos * kgSaco).toFixed(1)} kg (${sacos} sacos × ${kgSaco} kg)`;
+            if (el) el.textContent = `Total: ${totalKg.toFixed(1)} kg en ${dias} días${anim > 0 ? ` • Estimado: ${gAnimalDia} g/animal/día` : ''}`;
         };
-        document.getElementById('alim-sacos')?.addEventListener('input', recalcAlimPreview);
-        document.getElementById('alim-kg-saco')?.addEventListener('input', recalcAlimPreview);
+        ['alim-sacos', 'alim-kg-saco', 'alim-fecha-inicio', 'alim-fecha-fin', 'alim-animales'].forEach(id => {
+            document.getElementById(id)?.addEventListener('input', actPreviewAlim);
+        });
 
         window.cargarAlimentacion = async () => {
             const tbody = document.getElementById('tbody-alimentacion');
             if (!tbody) return;
-            const snap = await getDocs(collection(db, 'alimentacion_lotes'));
-            let rows = [];
-            snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-            rows = filtraFinca(rows).sort((a, b) => (b.fechaInicio || '').localeCompare(a.fechaInicio || ''));
+            try {
+                const snap = await getDocs(collection(db, 'alimentacion_lotes'));
+                const lista = [];
+                snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
+                let filtrados = lista.filter(perteneceFinca);
 
-            const hoy = window.hoyISO();
-            const totalGasto = rows.reduce((s, r) => s + (Number(r.costo) || 0), 0);
-            const activas = rows.filter(r => (r.fechaFin || '9999-12-31') >= hoy).length;
-            const gastoLev = rows.filter(r => (r.lote || '').includes('Levante') || (r.lote || '').includes('Maute')).reduce((s, r) => s + (Number(r.costo) || 0), 0);
-            const gastoBec = rows.filter(r => (r.lote || '').includes('Becerro')).reduce((s, r) => s + (Number(r.costo) || 0), 0);
+                const fGrupo = document.getElementById('filtro-alim-grupo')?.value || 'Todos';
+                const fEstado = document.getElementById('filtro-alim-estado')?.value || 'Todos';
+                const hoy = window.hoyISO();
 
-            document.getElementById('kpi-alim-total').textContent = window.formatearMoneda(totalGasto);
-            document.getElementById('kpi-alim-activas').textContent = activas;
-            document.getElementById('kpi-alim-levante').textContent = window.formatearMoneda(gastoLev);
-            document.getElementById('kpi-alim-becerros').textContent = window.formatearMoneda(gastoBec);
+                if (fGrupo !== 'Todos') filtrados = filtrados.filter(x => x.lote === fGrupo);
+                if (fEstado === 'Activa') filtrados = filtrados.filter(x => (x.fechaFin || hoy) >= hoy);
+                if (fEstado === 'Finalizada') filtrados = filtrados.filter(x => (x.fechaFin || hoy) < hoy);
 
-            const fGrupo = document.getElementById('filtro-alim-grupo')?.value || 'Todos';
-            const fEstado = document.getElementById('filtro-alim-estado')?.value || 'Todos';
-            if (fGrupo !== 'Todos') rows = rows.filter(r => r.lote === fGrupo);
-            if (fEstado === 'Activa') rows = rows.filter(r => (r.fechaFin || '9999-12-31') >= hoy);
-            if (fEstado === 'Finalizada') rows = rows.filter(r => (r.fechaFin || '') < hoy);
+                const totalGasto = filtrados.reduce((s, x) => s + (Number(x.costo) || 0), 0);
+                const activas = filtrados.filter(x => (x.fechaFin || hoy) >= hoy).length;
+                const gastoLev = filtrados.filter(x => (x.lote || '').toLowerCase().includes('levante') || (x.lote || '').toLowerCase().includes('maute')).reduce((s, x) => s + (Number(x.costo) || 0), 0);
+                const gastoBec = filtrados.filter(x => (x.lote || '').toLowerCase().includes('becerr')).reduce((s, x) => s + (Number(x.costo) || 0), 0);
 
-            tbody.innerHTML = rows.length
-                ? rows.map(r => {
-                    const enCurso = (r.fechaFin || '9999-12-31') >= hoy;
-                    const racionAn = Number(r.animales) > 0 ? ((Number(r.totalKg) || 0) / Number(r.animales)).toFixed(1) + ' kg/an' : '--';
-                    return `
-                        <tr>
-                            <td><strong>${r.lote || '--'}</strong></td>
-                            <td>${r.producto || '--'}</td>
-                            <td>${Number(r.totalKg || 0).toFixed(1)} kg (${r.sacos || 0} sacos)</td>
-                            <td>${r.fechaInicio || '--'} → ${r.fechaFin || '--'}</td>
-                            <td>${racionAn}</td>
-                            <td style="font-weight:700;">${window.formatearMoneda(r.costo || 0)}</td>
-                            <td>${enCurso ? '<span style="color:#15803d; font-weight:700;">🟢 Activa</span>' : '<span style="color:#64748b;">Finalizada</span>'}</td>
-                            <td><button type="button" onclick="window.eliminarDocColeccion('alimentacion_lotes', '${r.id}', window.cargarAlimentacion)" class="erp-btn-del">🗑️</button></td>
-                        </tr>
-                    `;
-                }).join('')
-                : `<tr><td colspan="8" style="text-align:center; padding:16px; color:#64748b;">Sin asignaciones de alimento registradas.</td></tr>`;
+                document.getElementById('kpi-alim-total').textContent = window.formatearMoneda(totalGasto);
+                document.getElementById('kpi-alim-activas').textContent = activas;
+                document.getElementById('kpi-alim-levante').textContent = window.formatearMoneda(gastoLev);
+                document.getElementById('kpi-alim-becerros').textContent = window.formatearMoneda(gastoBec);
+
+                tbody.innerHTML = filtrados.length
+                    ? filtrados.map(x => {
+                        const activa = (x.fechaFin || hoy) >= hoy;
+                        const kgTot = (Number(x.sacos) || 0) * (Number(x.kgSaco) || 40);
+                        return `
+                            <tr>
+                                <td><strong>${x.lote || '--'}</strong></td>
+                                <td>${x.producto || '--'}</td>
+                                <td>${x.sacos} sacos (${kgTot.toFixed(0)} kg)</td>
+                                <td>${x.fechaInicio || '--'} → ${x.fechaFin || '--'}</td>
+                                <td>${x.animales ? `${x.animales} cab.` : '--'}</td>
+                                <td>${window.formatearMoneda(x.costo || 0)}</td>
+                                <td><span style="background:${activa ? '#dcfce7' : '#f1f5f9'}; color:${activa ? '#166534' : '#475569'}; padding:2px 8px; border-radius:12px; font-size:0.75rem; font-weight:700;">${activa ? 'Activa' : 'Finalizada'}</span></td>
+                                <td><button type="button" onclick="window.borrarDocColeccion('alimentacion_lotes', '${x.id}', window.cargarAlimentacion)" class="erp-btn-del">Borrar</button></td>
+                            </tr>
+                        `;
+                    }).join('')
+                    : `<tr><td colspan="8" style="text-align:center; padding:16px; color:#64748b;">Sin asignaciones de alimento registradas.</td></tr>`;
+            } catch (err) {
+                console.warn('Error cargando alimentación:', err);
+            }
         };
 
         const formAlim = document.getElementById('form-alimentacion');
@@ -4029,33 +4036,34 @@
                 const producto = document.getElementById('alim-producto').value.trim();
                 const sacos = parseFloat(document.getElementById('alim-sacos').value) || 0;
                 const kgSaco = parseFloat(document.getElementById('alim-kg-saco').value) || 40;
-                const totalKg = sacos * kgSaco;
                 const fechaInicio = document.getElementById('alim-fecha-inicio').value;
                 const fechaFin = document.getElementById('alim-fecha-fin').value;
-                const animales = parseInt(document.getElementById('alim-animales').value, 10) || 0;
+                const animales = parseInt(document.getElementById('alim-animales').value) || 0;
                 const costo = parseFloat(document.getElementById('alim-costo').value) || 0;
                 const obs = document.getElementById('alim-obs').value.trim();
                 const syncFin = document.getElementById('alim-sync-finanzas').checked;
-                const finca = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
+                const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
                 await addDoc(collection(db, 'alimentacion_lotes'), {
-                    finca, lote, producto, sacos, kgSaco, totalKg, fechaInicio, fechaFin, animales, costo, obs,
-                    isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                    lote, producto, sacos, kgSaco, fechaInicio, fechaFin, animales, costo, obs,
+                    finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
                 });
 
                 if (syncFin && costo > 0) {
                     await addDoc(collection(db, 'finanzas_movimientos'), {
-                        fecha: fechaInicio, finca, tipo: 'Egreso', centro: 'Ganadería / Hato',
-                        concepto: `Alimento ${producto} (${sacos} sacos / ${totalKg} kg) - ${lote}`,
+                        fecha: fechaInicio, finca: fincaDoc, tipo: 'Egreso', centro: 'Ganadería / Hato',
+                        concepto: `Suplementación ${producto} (${sacos} sacos) - ${lote}`,
                         monto: costo, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
                     });
                 }
 
+                await window.registrarBitacora('Inventario', `Alimentación asignada a ${lote}: ${sacos} sacos de ${producto} (${window.formatearMoneda(costo)})`);
                 formAlim.reset();
                 window.inicializarFechasPorDefecto();
-                recalcAlimPreview();
-                window.mostrarToast('Asignación de alimento guardada.');
+                actPreviewAlim();
                 window.cargarAlimentacion();
+                window.cargarFinanzas();
+                window.mostrarToast('Suplementación asignada.');
             });
         }
 
@@ -4063,23 +4071,26 @@
         window.cargarAgronomia = async () => {
             const tbody = document.getElementById('tbody-agronomia');
             if (!tbody) return;
-            const snap = await getDocs(collection(db, 'agronomia_labores'));
-            let rows = [];
-            snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-            rows = filtraFinca(rows).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-
-            tbody.innerHTML = rows.length
-                ? rows.map(r => `
-                    <tr>
-                        <td>${r.fecha || '--'}</td>
-                        <td><strong>${r.cultivo || '--'}</strong></td>
-                        <td>${r.lote || '--'}</td>
-                        <td>${r.labor || '--'}</td>
-                        <td><strong>${r.cantidad || 0}</strong></td>
-                        <td><button type="button" onclick="window.eliminarDocColeccion('agronomia_labores', '${r.id}', window.cargarAgronomia)" class="erp-btn-del">🗑️</button></td>
-                    </tr>
-                `).join('')
-                : `<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">Sin labores agrícolas registradas.</td></tr>`;
+            try {
+                const snap = await getDocs(collection(db, 'agronomia_labores'));
+                const lista = [];
+                snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
+                const filtrados = lista.filter(perteneceFinca);
+                tbody.innerHTML = filtrados.length
+                    ? filtrados.map(x => `
+                        <tr>
+                            <td>${x.fecha || '--'}</td>
+                            <td><strong>${x.cultivo || '--'}</strong></td>
+                            <td>${x.lote || '--'}</td>
+                            <td>${x.labor || '--'}</td>
+                            <td><strong>${x.cantidad || 0}</strong></td>
+                            <td><button type="button" onclick="window.borrarDocColeccion('agronomia_labores', '${x.id}', window.cargarAgronomia)" class="erp-btn-del">Borrar</button></td>
+                        </tr>
+                    `).join('')
+                    : `<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">Sin labores agronómicas registradas.</td></tr>`;
+            } catch (err) {
+                console.warn('Error cargando agronomía:', err);
+            }
         };
 
         document.getElementById('form-agronomia')?.addEventListener('submit', async (e) => {
@@ -4089,42 +4100,45 @@
             const labor = document.getElementById('agro-labor').value;
             const lote = document.getElementById('agro-lote').value;
             const cantidad = parseFloat(document.getElementById('agro-cantidad').value) || 0;
-            const finca = window.fincaActual === 'Global' ? 'El Sur' : window.fincaActual;
+            const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
             await addDoc(collection(db, 'agronomia_labores'), {
-                fecha, finca, cultivo, labor, lote, cantidad, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                fecha, cultivo, labor, lote, cantidad, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
             });
             await window.registrarBitacora('Agronomia', `${labor} en ${cultivo} (${lote}): ${cantidad}`);
             e.target.reset();
             window.inicializarFechasPorDefecto();
-            window.mostrarToast('Labor agrícola registrada.');
             window.cargarAgronomia();
+            window.mostrarToast('Labor agronómica registrada.');
         });
 
         // OPERACIONES & MAQUINARIA
         window.cargarOperaciones = async () => {
             const tbody = document.getElementById('tbody-operaciones');
             if (!tbody) return;
-            const snap = await getDocs(collection(db, 'operaciones_maquinaria'));
-            let rows = [];
-            snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-            rows = filtraFinca(rows).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
-
-            tbody.innerHTML = rows.length
-                ? rows.map(r => {
-                    const hrs = Math.max(0, (Number(r.horoFin) || 0) - (Number(r.horoIni) || 0)).toFixed(1);
-                    return `
-                        <tr>
-                            <td>${r.fecha || '--'}</td>
-                            <td><strong>${r.equipo || '--'}</strong></td>
-                            <td>${r.horoIni || 0} → ${r.horoFin || 0}</td>
-                            <td><strong>${hrs} h</strong></td>
-                            <td>${Number(r.gasoil || 0).toFixed(1)} L</td>
-                            <td><button type="button" onclick="window.eliminarDocColeccion('operaciones_maquinaria', '${r.id}', window.cargarOperaciones)" class="erp-btn-del">🗑️</button></td>
-                        </tr>
-                    `;
-                }).join('')
-                : `<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">Sin registros de maquinaria o gasoil.</td></tr>`;
+            try {
+                const snap = await getDocs(collection(db, 'operaciones_maquinaria'));
+                const lista = [];
+                snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
+                const filtrados = lista.filter(perteneceFinca);
+                tbody.innerHTML = filtrados.length
+                    ? filtrados.map(x => {
+                        const horas = Math.max(0, (Number(x.horoFin) || 0) - (Number(x.horoIni) || 0));
+                        return `
+                            <tr>
+                                <td>${x.fecha || '--'}</td>
+                                <td><strong>${x.equipo || '--'}</strong></td>
+                                <td>${x.horoIni || 0} → ${x.horoFin || 0}</td>
+                                <td><strong>${horas.toFixed(1)} h</strong></td>
+                                <td>${(Number(x.gasoil) || 0).toFixed(1)} L</td>
+                                <td><button type="button" onclick="window.borrarDocColeccion('operaciones_maquinaria', '${x.id}', window.cargarOperaciones)" class="erp-btn-del">Borrar</button></td>
+                            </tr>
+                        `;
+                    }).join('')
+                    : `<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">Sin registros de maquinaria o gasoil.</td></tr>`;
+            } catch (err) {
+                console.warn('Error cargando operaciones:', err);
+            }
         };
 
         document.getElementById('form-operaciones')?.addEventListener('submit', async (e) => {
@@ -4134,59 +4148,62 @@
             const horoIni = parseFloat(document.getElementById('op-horo-ini').value) || 0;
             const horoFin = parseFloat(document.getElementById('op-horo-fin').value) || 0;
             const gasoil = parseFloat(document.getElementById('op-gasoil').value) || 0;
-            const finca = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
+            const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
             await addDoc(collection(db, 'operaciones_maquinaria'), {
-                fecha, finca, equipo, horoIni, horoFin, gasoil, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                fecha, equipo, horoIni, horoFin, gasoil, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
             });
-            await window.registrarBitacora('Maquinaria', `${equipo} (${horoIni}→${horoFin} h) • Gasoil: ${gasoil} L`);
+            await window.registrarBitacora('Maquinaria', `${equipo}: horómetro ${horoIni}→${horoFin}, gasoil ${gasoil} L`);
             e.target.reset();
             window.inicializarFechasPorDefecto();
-            window.mostrarToast('Uso de equipo y combustible guardado.');
             window.cargarOperaciones();
+            window.mostrarToast('Uso de equipo guardado.');
         });
 
         // FINANZAS & COSTOS
         window.cargarFinanzas = async () => {
             const tbody = document.getElementById('tbody-finanzas');
             if (!tbody) return;
-            const snap = await getDocs(collection(db, 'finanzas_movimientos'));
-            let rows = [];
-            snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-            rows = filtraFinca(rows).sort((a, b) => (b.fecha || '').localeCompare(a.fecha || ''));
+            try {
+                const snap = await getDocs(collection(db, 'finanzas_movimientos'));
+                const lista = [];
+                snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
+                lista.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
 
-            const ingresos = rows.filter(r => r.tipo === 'Ingreso').reduce((s, r) => s + (Number(r.monto) || 0), 0);
-            const egresos = rows.filter(r => r.tipo === 'Egreso').reduce((s, r) => s + (Number(r.monto) || 0), 0);
-            const balance = ingresos - egresos;
-            const margen = ingresos > 0 ? ((balance / ingresos) * 100).toFixed(1) : '0.0';
+                const porFinca = lista.filter(perteneceFinca);
+                const ingresosTot = porFinca.filter(x => x.tipo === 'Ingreso').reduce((s, x) => s + (Number(x.monto) || 0), 0);
+                const egresosTot = porFinca.filter(x => x.tipo === 'Egreso').reduce((s, x) => s + (Number(x.monto) || 0), 0);
+                const balance = ingresosTot - egresosTot;
+                const margen = ingresosTot > 0 ? ((balance / ingresosTot) * 100).toFixed(1) : '0.0';
 
-            document.getElementById('kpi-fin-ingresos').textContent = window.formatearMoneda(ingresos);
-            document.getElementById('kpi-fin-egresos').textContent = window.formatearMoneda(egresos);
-            document.getElementById('kpi-fin-balance').textContent = window.formatearMoneda(balance);
-            document.getElementById('kpi-fin-margen').textContent = `${margen}%`;
-            const dashMargen = document.getElementById('kpi-dash-margen-fin');
-            if (dashMargen) dashMargen.textContent = `${margen}%`;
+                document.getElementById('kpi-fin-ingresos').textContent = window.formatearMoneda(ingresosTot);
+                document.getElementById('kpi-fin-egresos').textContent = window.formatearMoneda(egresosTot);
+                document.getElementById('kpi-fin-balance').textContent = window.formatearMoneda(balance);
+                document.getElementById('kpi-fin-margen').textContent = `${margen}%`;
+                const kpiDashMargen = document.getElementById('kpi-dash-margen-fin');
+                if (kpiDashMargen) kpiDashMargen.textContent = `${margen}%`;
 
-            const fTipo = document.getElementById('filtro-fin-tipo')?.value || 'Todos';
-            const fCentro = document.getElementById('filtro-fin-centro')?.value || 'Todos';
-            if (fTipo !== 'Todos') rows = rows.filter(r => r.tipo === fTipo);
-            if (fCentro !== 'Todos') rows = rows.filter(r => r.centro === fCentro);
+                const fTipo = document.getElementById('filtro-fin-tipo')?.value || 'Todos';
+                const fCentro = document.getElementById('filtro-fin-centro')?.value || 'Todos';
+                let mostrados = porFinca;
+                if (fTipo !== 'Todos') mostrados = mostrados.filter(x => x.tipo === fTipo);
+                if (fCentro !== 'Todos') mostrados = mostrados.filter(x => x.centro === fCentro);
 
-            tbody.innerHTML = rows.length
-                ? rows.map(r => {
-                    const esIng = r.tipo === 'Ingreso';
-                    return `
+                tbody.innerHTML = mostrados.length
+                    ? mostrados.map(x => `
                         <tr>
-                            <td>${r.fecha || '--'}</td>
-                            <td><strong style="color:${esIng ? '#15803d' : '#dc2626'};">${esIng ? 'Ingreso (+)' : 'Egreso (-)'}</strong></td>
-                            <td>${r.centro || '--'}</td>
-                            <td>${r.concepto || '--'}</td>
-                            <td style="font-weight:800; color:${esIng ? '#15803d' : '#dc2626'};">${esIng ? '+' : '-'}${window.formatearMoneda(r.monto || 0)}</td>
-                            <td><button type="button" onclick="window.eliminarDocColeccion('finanzas_movimientos', '${r.id}', window.cargarFinanzas)" class="erp-btn-del">🗑️</button></td>
+                            <td>${x.fecha || '--'}</td>
+                            <td><span style="color:${x.tipo === 'Ingreso' ? '#15803d' : '#dc2626'}; font-weight:700;">${x.tipo}</span></td>
+                            <td>${x.centro || '--'}</td>
+                            <td>${x.concepto || '--'}</td>
+                            <td style="font-weight:700; color:${x.tipo === 'Ingreso' ? '#15803d' : '#dc2626'};">${x.tipo === 'Ingreso' ? '+' : '-'}${window.formatearMoneda(x.monto || 0)}</td>
+                            <td><button type="button" onclick="window.borrarDocColeccion('finanzas_movimientos', '${x.id}', window.cargarFinanzas)" class="erp-btn-del">Borrar</button></td>
                         </tr>
-                    `;
-                }).join('')
-                : `<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">Sin movimientos financieros registrados.</td></tr>`;
+                    `).join('')
+                    : `<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">Sin movimientos financieros registrados.</td></tr>`;
+            } catch (err) {
+                console.warn('Error cargando finanzas:', err);
+            }
         };
 
         document.getElementById('form-finanzas')?.addEventListener('submit', async (e) => {
@@ -4196,50 +4213,37 @@
             const centro = document.getElementById('fin-centro').value;
             const concepto = document.getElementById('fin-concepto').value.trim();
             const monto = parseFloat(document.getElementById('fin-monto').value) || 0;
-            const finca = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
+            const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
             await addDoc(collection(db, 'finanzas_movimientos'), {
-                fecha, finca, tipo, centro, concepto, monto, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                fecha, tipo, centro, concepto, monto, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
             });
             e.target.reset();
             window.inicializarFechasPorDefecto();
-            window.mostrarToast('Movimiento financiero registrado.');
             window.cargarFinanzas();
+            window.mostrarToast('Movimiento financiero guardado.');
         });
 
         // DOCUMENTOS & PLANILLAS IMPRIMIBLES
         window.imprimirPlanillaCampo = (tipo) => {
-            const finca = window.fincaActual === 'Global' ? 'Agua Clara / El Sur' : window.fincaActual;
-            const hoy = window.hoyISO();
-            let titulo = 'Planilla de Campo';
-            let headers = ['Arete / Item', 'Lote / Equipo', 'Dato / Lectura', 'Observación'];
-            if (tipo === 'gasoil') {
-                titulo = 'Control Diario de Gasoil & Horómetro';
-                headers = ['Fecha', 'Equipo', 'Horómetro Ini / Fin', 'Litros Gasoil'];
-            } else if (tipo === 'mortalidad') {
-                titulo = 'Acta de Mortalidad / Baja de Animal';
-                headers = ['Arete', 'Categoría', 'Causa / Diagnóstico', 'Disposición'];
-            } else if (tipo === 'ordeno') {
-                titulo = 'Planilla Semanal de Ordeño';
-                headers = ['Día', 'Vacas Ordeño', 'Litros Mañana / Tarde', 'Total Litros'];
-            }
-
-            const filasBlanco = Array.from({ length: 18 }, (_, i) => `
-                <tr>${headers.map((_, idx) => `<td style="border:1px solid #94a3b8; padding:8px; height:26px;">${idx === 0 ? (i + 1) : ''}</td>`).join('')}</tr>
-            `).join('');
-
-            const w = window.open('', '_blank', 'width=800,height=650');
+            const titulos = {
+                inventario: 'PLANILLA CONTROL DE MANGA / PESAJE - AGROPECUARIA ELBALUI',
+                gasoil: 'CONTROL DIARIO DE GASOIL Y HORÓMETRO - AGROPECUARIA ELBALUI',
+                mortalidad: 'ACTA DE MORTALIDAD / BAJA ANIMAL - AGROPECUARIA ELBALUI',
+                ordeno: 'PLANILLA SEMANAL DE ORDEÑO - AGROPECUARIA ELBALUI'
+            };
+            const titulo = titulos[tipo] || 'PLANILLA DE CAMPO - AGROPECUARIA ELBALUI';
+            const rows = Array.from({ length: 18 }, (_, i) => `<tr><td style="border:1px solid #334155; padding:8px;">${i + 1}</td><td style="border:1px solid #334155; padding:8px;"></td><td style="border:1px solid #334155; padding:8px;"></td><td style="border:1px solid #334155; padding:8px;"></td><td style="border:1px solid #334155; padding:8px;"></td></tr>`).join('');
+            const w = window.open('', '_blank');
             w.document.write(`
-                <html><head><title>${titulo}</title></head>
-                <body style="font-family:Inter,sans-serif; padding:24px; color:#0f172a;">
-                    <h2 style="margin:0; color:#064e3b;">AGROPECUARIA ELBALUI — ${titulo}</h2>
-                    <p style="margin:4px 0 16px 0; font-size:0.9rem;"><strong>Finca:</strong> ${finca} &nbsp;|&nbsp; <strong>Fecha:</strong> ${hoy} &nbsp;|&nbsp; <strong>Encargado:</strong> ___________________</p>
-                    <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
-                        <thead><tr style="background:#f1f5f9;">${headers.map(h => `<th style="border:1px solid #94a3b8; padding:8px; text-align:left;">${h}</th>`).join('')}</tr></thead>
-                        <tbody>${filasBlanco}</tbody>
-                    </table>
-                    <script>window.print();</script>
-                </body></html>
+                <html><head><title>${titulo}</title></head><body style="font-family:Inter,sans-serif; padding:24px;">
+                <h2 style="margin:0 0 6px 0; color:#064e3b;">${titulo}</h2>
+                <p style="margin:0 0 16px 0; font-size:0.9rem;">Finca: <strong>${window.fincaActual}</strong> • Fecha: _______________________ • Encargado: _______________________</p>
+                <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
+                    <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #334155; padding:8px;">#</th><th style="border:1px solid #334155; padding:8px;">Arete / Equipo</th><th style="border:1px solid #334155; padding:8px;">Dato / Peso / Litros</th><th style="border:1px solid #334155; padding:8px;">Tratamiento / Observación</th><th style="border:1px solid #334155; padding:8px;">Firma</th></tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>
+                <script>window.print();window.close();<\/script></body></html>
             `);
             w.document.close();
         };
@@ -4247,54 +4251,50 @@
         window.cargarDocumentos = async () => {
             const cont = document.getElementById('contenedor-documentos');
             if (!cont) return;
-            const snap = await getDocs(collection(db, 'documentos_erp'));
-            const docs = [];
-            snap.forEach(d => docs.push({ id: d.id, ...d.data() }));
-
-            if (!docs.length) {
-                cont.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:24px; color:#64748b;">No hay documentos subidos aún. Usa "⬆️ Subir Nuevo Documento".</div>`;
-                return;
+            try {
+                const snap = await getDocs(collection(db, 'documentos_erp'));
+                const docs = [];
+                snap.forEach(d => docs.push({ id: d.id, ...d.data() }));
+                if (!docs.length) {
+                    cont.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:24px; color:#64748b;">No hay documentos subidos aún.</div>`;
+                    return;
+                }
+                cont.innerHTML = docs.map(d => `
+                    <div style="border:1px solid #cbd5e1; border-radius:10px; padding:14px; background:#f8fafc; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+                        <div>
+                            <strong style="color:#0369a1; font-size:0.95rem;">📄 ${d.titulo || 'Documento'}</strong>
+                            <p style="margin:4px 0 0 0; font-size:0.8rem; color:#475569;">${d.descripcion || d.nombreArchivo || ''}</p>
+                        </div>
+                        <div style="display:flex; gap:8px; justify-content:space-between; align-items:center;">
+                            <a href="${d.url}" target="_blank" style="background:#0284c7; color:white; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:0.8rem; font-weight:700;">Abrir / Descargar</a>
+                            <button type="button" onclick="window.eliminarDocumentoERP('${d.id}', '${(d.storagePath || '').replace(/'/g, "\\'")}')" class="erp-btn-del">Eliminar</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                console.warn('Error cargando documentos:', err);
             }
-
-            cont.innerHTML = docs.map(d => `
-                <div style="border:1px solid #cbd5e1; border-radius:10px; padding:16px; background:#f8fafc; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
-                    <div>
-                        <div style="font-size:0.72rem; font-weight:700; color:#0369a1; text-transform:uppercase;">${d.finca || 'General'} • ${d.fecha || ''}</div>
-                        <h4 style="margin:4px 0; color:#0f172a;">📄 ${d.titulo}</h4>
-                        <p style="margin:0; font-size:0.82rem; color:#475569;">${d.descripcion || 'Documento de respaldo'}</p>
-                    </div>
-                    <div style="display:flex; gap:8px; justify-content:space-between; align-items:center;">
-                        <a href="${d.url}" target="_blank" style="background:#0284c7; color:white; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:0.8rem; font-weight:700;">Abrir / Descargar</a>
-                        <button type="button" onclick="window.eliminarDocumentoERP('${d.id}', '${encodeURIComponent(d.storagePath || '')}')" class="erp-btn-del">🗑️</button>
-                    </div>
-                </div>
-            `).join('');
         };
 
-        document.getElementById('form-subir-doc')?.addEventListener('submit', (e) => {
+        document.getElementById('form-subir-doc')?.addEventListener('submit', async (e) => {
             e.preventDefault();
-            const fileInput = document.getElementById('doc-archivo');
-            const file = fileInput.files[0];
-            if (!file) return;
-
             const titulo = document.getElementById('doc-titulo').value.trim();
             const desc = document.getElementById('doc-desc').value.trim();
-            const finca = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
+            const file = document.getElementById('doc-archivo').files[0];
+            if (!file) return;
+
             const storagePath = `documentos_elbalui/${Date.now()}_${file.name}`;
-            const storageRef = ref(storage, storagePath);
+            const sRef = ref(storage, storagePath);
+            const task = uploadBytesResumable(sRef, file);
 
-            const progWrap = document.getElementById('barra-progreso-container');
-            const progBar = document.getElementById('barra-progreso');
-            const progTxt = document.getElementById('texto-progreso');
-            progWrap.style.display = 'block';
-            progTxt.style.display = 'block';
+            document.getElementById('barra-progreso-container').style.display = 'block';
+            document.getElementById('texto-progreso').style.display = 'block';
 
-            const task = uploadBytesResumable(storageRef, file);
             task.on('state_changed',
                 (snap) => {
                     const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
-                    progBar.style.width = pct + '%';
-                    progTxt.textContent = `Subiendo... ${pct}%`;
+                    document.getElementById('barra-progreso').style.width = pct + '%';
+                    document.getElementById('texto-progreso').textContent = `Subiendo... ${pct}%`;
                 },
                 (err) => {
                     window.mostrarToast('Error subiendo archivo: ' + err.message, 'error');
@@ -4302,79 +4302,85 @@
                 async () => {
                     const url = await getDownloadURL(task.snapshot.ref);
                     await addDoc(collection(db, 'documentos_erp'), {
-                        titulo, descripcion: desc, finca, url, storagePath,
-                        fecha: window.hoyISO(), isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                        titulo, descripcion: desc, nombreArchivo: file.name, storagePath, url,
+                        isTest: window.modoTestActivo, creadoEn: serverTimestamp()
                     });
                     e.target.reset();
-                    progWrap.style.display = 'none';
-                    progTxt.style.display = 'none';
                     document.getElementById('modal-subir-doc').style.display = 'none';
-                    window.mostrarToast('Documento guardado en la nube.');
+                    document.getElementById('barra-progreso-container').style.display = 'none';
+                    document.getElementById('texto-progreso').style.display = 'none';
                     window.cargarDocumentos();
+                    window.mostrarToast('Documento subido a la nube.');
                 }
             );
         });
 
-        window.eliminarDocumentoERP = async (docId, encodedPath) => {
+        window.eliminarDocumentoERP = async (id, storagePath) => {
             if (!confirm('¿Eliminar este documento?')) return;
-            const path = decodeURIComponent(encodedPath || '');
-            if (path) {
-                try { await deleteObject(ref(storage, path)); } catch (_) {}
+            try {
+                if (storagePath) await deleteObject(ref(storage, storagePath)).catch(() => {});
+                await deleteDoc(doc(db, 'documentos_erp', id));
+                window.cargarDocumentos();
+                window.mostrarToast('Documento eliminado.');
+            } catch (e) {
+                window.mostrarToast('No se pudo eliminar el documento.', 'error');
             }
-            await deleteDoc(doc(db, 'documentos_erp', docId));
-            window.mostrarToast('Documento eliminado.');
-            window.cargarDocumentos();
         };
 
         // BITÁCORA GENERAL
         window.cargarBitacoraGeneral = async () => {
             const tbody = document.getElementById('tabla-bitacora-body');
             if (!tbody) return;
-            const snap = await getDocs(collection(db, 'bitacora_operaciones'));
-            let rows = [];
-            snap.forEach(d => rows.push({ id: d.id, ...d.data() }));
-            rows = filtraFinca(rows).sort((a, b) => (b.fechaTexto || b.fecha || '').localeCompare(a.fechaTexto || a.fecha || ''));
+            try {
+                const snap = await getDocs(collection(db, 'bitacora_operaciones'));
+                const lista = [];
+                snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
+                lista.sort((a, b) => String(b.fechaTexto || b.fecha || '').localeCompare(String(a.fechaTexto || a.fecha || '')));
 
-            const filtro = document.getElementById('filtro-bitacora-tipo')?.value || 'Todos';
-            if (filtro !== 'Todos') rows = rows.filter(r => r.categoria === filtro);
+                const fTipo = document.getElementById('filtro-bitacora-tipo')?.value || 'Todos';
+                let filtrados = lista.filter(perteneceFinca);
+                if (fTipo !== 'Todos') filtrados = filtrados.filter(x => x.categoria === fTipo);
 
-            tbody.innerHTML = rows.length
-                ? rows.slice(0, 60).map(r => `
-                    <tr>
-                        <td style="padding:10px; border-bottom:1px solid #e2e8f0;">${r.fechaTexto || r.fecha || '--'}</td>
-                        <td style="padding:10px; border-bottom:1px solid #e2e8f0;">${r.finca || 'Agua Clara'}</td>
-                        <td style="padding:10px; border-bottom:1px solid #e2e8f0;"><strong>${r.categoria || '--'}</strong></td>
-                        <td style="padding:10px; border-bottom:1px solid #e2e8f0;">${r.descripcion || '--'}</td>
-                        <td style="padding:10px; border-bottom:1px solid #e2e8f0;">${r.usuario || '--'}</td>
-                        <td style="padding:10px; border-bottom:1px solid #e2e8f0; text-align:center;"><button type="button" onclick="window.eliminarDocColeccion('bitacora_operaciones', '${r.id}', window.cargarBitacoraGeneral)" class="erp-btn-del">🗑️</button></td>
-                    </tr>
-                `).join('')
-                : `<tr><td colspan="6" style="padding:18px; text-align:center; color:#64748b;">Sin eventos en la bitácora.</td></tr>`;
+                tbody.innerHTML = filtrados.length
+                    ? filtrados.slice(0, 120).map(x => `
+                        <tr>
+                            <td style="padding:9px; border-bottom:1px solid #e2e8f0;">${x.fechaTexto || x.fecha || '--'}</td>
+                            <td style="padding:9px; border-bottom:1px solid #e2e8f0;"><strong>${x.finca || 'Agua Clara'}</strong></td>
+                            <td style="padding:9px; border-bottom:1px solid #e2e8f0;">${x.categoria || '--'}</td>
+                            <td style="padding:9px; border-bottom:1px solid #e2e8f0;">${x.descripcion || '--'}</td>
+                            <td style="padding:9px; border-bottom:1px solid #e2e8f0;">${x.usuario || '--'}</td>
+                            <td style="padding:9px; border-bottom:1px solid #e2e8f0; text-align:center;"><button type="button" onclick="window.borrarDocColeccion('bitacora_operaciones', '${x.id}', window.cargarBitacoraGeneral)" class="erp-btn-del">×</button></td>
+                        </tr>
+                    `).join('')
+                    : `<tr><td colspan="6" style="padding:18px; text-align:center; color:#64748b;">Sin entradas en la bitácora.</td></tr>`;
+            } catch (err) {
+                console.warn('Error cargando bitácora:', err);
+            }
         };
 
-        // PURGAR DATOS TEST Y ELIMINACIÓN GENÉRICA
+        window.borrarDocColeccion = async (col, id, callback) => {
+            if (!confirm('¿Eliminar este registro?')) return;
+            await deleteDoc(doc(db, col, id));
+            if (callback) callback();
+            window.mostrarToast('Registro eliminado.');
+        };
+
+        // PURGAR DATOS TEST
         window.purgarDatosTest = async () => {
-            if (!confirm('¿Eliminar todos los registros marcados como TEST en las colecciones principales?')) return;
-            const cols = ['animales', 'ordenos_leche', 'invoices_leche', 'alimentacion_lotes', 'agronomia_labores', 'operaciones_maquinaria', 'finanzas_movimientos', 'bitacora_operaciones', 'jornadas_manga'];
-            let borrados = 0;
-            for (const c of cols) {
-                const snap = await getDocs(collection(db, c));
+            if (!confirm('¿Eliminar todos los registros marcados como TEST en las colecciones del ERP?')) return;
+            const colecciones = ['animales', 'ordenos', 'invoices_leche', 'alimentacion_lotes', 'agronomia_labores', 'operaciones_maquinaria', 'finanzas_movimientos', 'bitacora_operaciones', 'jornadas_manga'];
+            let eliminados = 0;
+            for (const col of colecciones) {
+                const snap = await getDocs(collection(db, col));
                 for (const d of snap.docs) {
                     if (d.data().isTest === true) {
-                        await deleteDoc(doc(db, c, d.id));
-                        borrados++;
+                        await deleteDoc(doc(db, col, d.id));
+                        eliminados++;
                     }
                 }
             }
-            window.mostrarToast(`Se purgaron ${borrados} registros de prueba (TEST).`);
             window.refrescarTodoElSistema();
-        };
-
-        window.eliminarDocColeccion = async (colName, docId, callback) => {
-            if (!confirm('¿Eliminar este registro?')) return;
-            await deleteDoc(doc(db, colName, docId));
-            window.mostrarToast('Registro eliminado.');
-            if (typeof callback === 'function') callback();
+            window.mostrarToast(`Purga completada: ${eliminados} registros TEST eliminados.`);
         };
     </script>
 </body>
