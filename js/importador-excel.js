@@ -1,5 +1,5 @@
-// importador-excel.js — Lector e Importador Inteligente de Excel (.xlsx / .xls / .csv) para GanadoControl ERP
-// No requiere modificar index.html: intercepta el botón "Importar" y carga SheetJS dinámicamente.
+// importador-excel.js — Lector Excel/CSV (.xlsx, .xls, .csv) + Muerte Masiva para GanadoControl ERP
+// Funciona como módulo externo sin modificar index.html.
 
 (function () {
     const SHEETJS_CDN = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
@@ -49,7 +49,6 @@
         let filaHeaderIdx = -1;
         let mapaCols = {};
 
-        // 1. Buscar dinámicamente la fila de encabezados (soporta columnas vacías a la izquierda)
         for (let r = 0; r < Math.min(matriz.length, 15); r++) {
             const fila = matriz[r] || [];
             const tempMap = {};
@@ -76,7 +75,6 @@
             throw new Error("No se encontraron las columnas 'Arete' y 'ChipRFID' en el archivo Excel.");
         }
 
-        // 2. Detectar notas globales colocadas en columnas sueltas fuera de la tabla (ej. columna I en chip control 1.xlsx)
         const maxColTabla = Math.max(...Object.values(mapaCols));
         const notasGlobales = [];
         for (let r = filaHeaderIdx + 1; r < matriz.length; r++) {
@@ -89,7 +87,6 @@
             }
         }
 
-        // 3. Extraer animales fila por fila
         const animales = [];
         for (let r = filaHeaderIdx + 1; r < matriz.length; r++) {
             const fila = matriz[r] || [];
@@ -106,16 +103,7 @@
             const lote = mapaCols.lote !== undefined && fila[mapaCols.lote] ? String(fila[mapaCols.lote]).trim() : "General";
             const finca = mapaCols.finca !== undefined && fila[mapaCols.finca] ? String(fila[mapaCols.finca]).trim() : "";
 
-            animales.push({
-                arete,
-                categoria,
-                chipRfid,
-                peso,
-                color,
-                comentario,
-                lote,
-                finca
-            });
+            animales.push({ arete, categoria, chipRfid, peso, color, comentario, lote, finca });
         }
 
         return { animales, notasGlobales };
@@ -153,13 +141,11 @@
 
             for (const item of animales) {
                 const fincaFinal = item.finca || fincaDefecto;
-                // Buscar si ya existe por ChipRFID o por Arete en el caché activo para actualizar sin duplicar
                 const existente = (window.inventarioCache || []).find(a =>
                     (item.chipRfid && a.chipRfid === item.chipRfid) ||
                     (a.arete && String(a.arete).trim() === item.arete && (a.finca || "Agua Clara") === fincaFinal)
                 );
 
-                // Determinar si la nota global aplica a esta categoría (ej. Minerfun y Desparasitante a Maute y Mauta)
                 let aplicaNotaGlobal = false;
                 if (notaGlobalTexto) {
                     const normNota = normalizarTexto(notaGlobalTexto);
@@ -237,28 +223,171 @@
         }
     }
 
-    function engancharInputImportacion() {
-        const input = document.getElementById("input-importar-csv");
-        if (!input) return;
+    // =========================================================================
+    // MUERTE MASIVA DE ANIMALES SELECCIONADOS (EN MODAL ⚡ ACCIÓN MASIVA)
+    // =========================================================================
+    function configurarMuerteMasiva() {
+        const selectTipo = document.getElementById("m-tipo");
+        const formMasivo = document.getElementById("form-masivo");
+        const btnSubmit = document.getElementById("btn-submit-masivo");
+        if (!selectTipo || !formMasivo || !btnSubmit) return;
 
-        // Aceptar .xlsx, .xls y .csv
-        input.setAttribute("accept", ".xlsx,.xls,.csv");
-
-        // Actualizar texto del botón sin modificar index.html
-        const btn = input.nextElementSibling;
-        if (btn && btn.tagName === "BUTTON") {
-            btn.textContent = "⬆️ Importar Excel / CSV";
-            btn.title = "Importar planilla Excel (.xlsx, .xls) o CSV del lector RFID";
+        // 1. Añadir opción "Muerte" al selector de Acción Masiva si no existe
+        if (!Array.from(selectTipo.options).some(o => o.value === "Muerte")) {
+            const opt = document.createElement("option");
+            opt.value = "Muerte";
+            opt.textContent = "☠️ Registrar Muerte Masiva (Mortalidad)";
+            selectTipo.appendChild(opt);
         }
 
-        // Reemplazar listener inline por el procesador universal Excel + CSV
-        input.removeAttribute("onchange");
-        input.addEventListener("change", procesarArchivoExcelOCSV);
+        // 2. Crear contenedor de campos para Muerte Masiva dentro del modal
+        let divMuerte = document.getElementById("m-div-muerte");
+        if (!divMuerte) {
+            divMuerte = document.createElement("div");
+            divMuerte.id = "m-div-muerte";
+            divMuerte.className = "form-field";
+            divMuerte.style.cssText = "display:none; background:#fef2f2; border:1px solid #fecaca; padding:12px; border-radius:8px; margin-top:10px;";
+            const hoy = window.hoyISO ? window.hoyISO() : new Date().toISOString().split("T")[0];
+            divMuerte.innerHTML = `
+                <div style="margin-bottom:10px;">
+                    <label style="color:#991b1b; font-weight:700; display:block; margin-bottom:4px;">📅 Fecha de Muerte</label>
+                    <input type="date" id="m-muerte-fecha" value="${hoy}" style="width:100%; padding:8px; border-radius:6px; border:1px solid #fca5a5;">
+                </div>
+                <div style="margin-bottom:8px;">
+                    <label style="color:#991b1b; font-weight:700; display:block; margin-bottom:4px;">☠️ Causa / Motivo de Muerte</label>
+                    <input type="text" id="m-muerte-causa" list="lista-causas-muerte" placeholder="Ej. Timpanismo, Picadura de culebra, Clostridiosis..." style="width:100%; padding:8px; border-radius:6px; border:1px solid #fca5a5;">
+                    <datalist id="lista-causas-muerte">
+                        <option value="Timpanismo / Empaste">
+                        <option value="Picadura de culebra">
+                        <option value="Clostridiosis / Carbón">
+                        <option value="Hemoparásitos (Anaplasma / Babesia)">
+                        <option value="Parto distócico / Post-parto">
+                        <option value="Accidente / Fractura">
+                        <option value="Causa desconocida en potrero">
+                    </datalist>
+                </div>
+                <div>
+                    <label style="color:#7f1d1d; font-size:0.8rem; font-weight:600; display:block; margin-bottom:4px;">Nota adicional (Opcional)</label>
+                    <input type="text" id="m-muerte-nota" placeholder="Ej. Potrero 2, hallados en ronda de la mañana" style="width:100%; padding:7px; border-radius:6px; border:1px solid #fca5a5;">
+                </div>
+            `;
+            btnSubmit.parentNode.insertBefore(divMuerte, btnSubmit);
+        }
+
+        // 3. Controlar visibilidad de paneles al cambiar el selector
+        selectTipo.removeAttribute("onchange");
+        selectTipo.addEventListener("change", () => {
+            const val = selectTipo.value;
+            const divVac = document.getElementById("m-div-vacuna");
+            const divDes = document.getElementById("m-div-destete");
+            const divLot = document.getElementById("m-div-lote");
+
+            if (divVac) divVac.style.display = val === "Sanidad" ? "block" : "none";
+            if (divDes) divDes.style.display = val === "Destete" ? "block" : "none";
+            if (divLot) divLot.style.display = val === "MoverLote" ? "block" : "none";
+            divMuerte.style.display = val === "Muerte" ? "block" : "none";
+
+            if (val === "Muerte") {
+                btnSubmit.style.background = "#dc2626";
+                btnSubmit.textContent = "☠️ Confirmar Muerte de Seleccionados";
+            } else {
+                btnSubmit.style.background = "#eab308";
+                btnSubmit.textContent = "Ejecutar Acción a Todos";
+            }
+        });
+
+        // 4. Interceptar submit en fase de captura cuando Tipo === "Muerte"
+        formMasivo.addEventListener("submit", async (e) => {
+            if (selectTipo.value !== "Muerte") return;
+
+            e.preventDefault();
+            e.stopImmediatePropagation();
+
+            const ids = Array.from(document.querySelectorAll(".chk-animal:checked")).map(c => c.value);
+            if (!ids.length) {
+                window.mostrarToast && window.mostrarToast("Selecciona al menos un animal en la tabla.", "warning");
+                return;
+            }
+
+            const fechaSalida = document.getElementById("m-muerte-fecha").value || (window.hoyISO ? window.hoyISO() : new Date().toISOString().split("T")[0]);
+            const causa = document.getElementById("m-muerte-causa").value.trim() || "Muerte registrada en lote";
+            const nota = document.getElementById("m-muerte-nota").value.trim();
+
+            if (!confirm(`⚠️ ¿Confirmas registrar como MUERTOS a ${ids.length} animales seleccionados?\nCausa: ${causa}\nFecha: ${fechaSalida}`)) {
+                return;
+            }
+
+            try {
+                const { db, doc, updateDoc } = window.__GC_FB;
+                const aretesProcesados = [];
+
+                for (const id of ids) {
+                    const animal = (window.inventarioCache || []).find(x => x.id === id);
+                    if (!animal) continue;
+
+                    const historialRepro = [
+                        ...(animal.historialRepro || []),
+                        { tipo: "Muerte", fecha: fechaSalida, detalle: `${causa}${nota ? " • " + nota : ""}` }
+                    ];
+
+                    await updateDoc(doc(db, "animales", id), {
+                        estado: "Baja (Vendido/Muerto)",
+                        tipoSalida: "Muerte",
+                        fechaSalida,
+                        pesoVivoSalida: 0,
+                        pesoCanalSalida: 0,
+                        rendimientoCanal: 0,
+                        precioKgSalida: 0,
+                        montoVenta: 0,
+                        motivoBaja: causa,
+                        notaSalida: nota,
+                        historialRepro
+                    });
+
+                    aretesProcesados.push(`#${animal.arete}`);
+                }
+
+                if (window.registrarBitacora) {
+                    await window.registrarBitacora(
+                        "Ventas y Bajas",
+                        `Muerte masiva (${ids.length} animales): ${aretesProcesados.join(", ")} • Causa: ${causa}`
+                    );
+                }
+
+                const chkAll = document.getElementById("chk-all");
+                if (chkAll) chkAll.checked = false;
+
+                document.getElementById("modal-masivo").style.display = "none";
+                selectTipo.value = "Sanidad";
+                selectTipo.dispatchEvent(new Event("change"));
+
+                window.mostrarToast && window.mostrarToast(`☠️ ${ids.length} animales registrados en mortalidad.`, "warning");
+            } catch (err) {
+                console.error("Error en muerte masiva:", err);
+                window.mostrarToast && window.mostrarToast(`❌ Error al registrar muertes: ${err.message}`, "error");
+            }
+        }, true);
+    }
+
+    function inicializarModuloExterno() {
+        const input = document.getElementById("input-importar-csv");
+        if (input) {
+            input.setAttribute("accept", ".xlsx,.xls,.csv");
+            const btn = input.nextElementSibling;
+            if (btn && btn.tagName === "BUTTON") {
+                btn.textContent = "⬆️ Importar Excel / CSV";
+                btn.title = "Importar planilla Excel (.xlsx, .xls) o CSV del lector RFID";
+            }
+            input.removeAttribute("onchange");
+            input.addEventListener("change", procesarArchivoExcelOCSV);
+        }
+
+        configurarMuerteMasiva();
     }
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", engancharInputImportacion);
+        document.addEventListener("DOMContentLoaded", inicializarModuloExterno);
     } else {
-        engancharInputImportacion();
+        inicializarModuloExterno();
     }
 })();
