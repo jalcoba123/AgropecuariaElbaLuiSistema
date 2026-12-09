@@ -403,7 +403,7 @@
 
     <!-- BANNER DE MODO PRUEBA (TEST) -->
     <div id="test-mode-banner">
-        🧪 MODO PRUEBA ACTIVO: Los registros que crees se marcarán como TEST para no contaminar la producción.
+        🧪 Estás en Pruebas. Los registros de esta finca son de práctica.
         <button type="button" onclick="window.purgarDatosTest()">🗑️ Purgar datos TEST</button>
     </div>
 
@@ -444,9 +444,10 @@
                 <button class="finca-btn active" onclick="setFinca('Agua Clara')">💧 Agua Clara</button>
                 <button class="finca-btn" onclick="setFinca('El Sur')">☀️ El Sur</button>
                 <button class="finca-btn" onclick="setFinca('Global')">🌎 Consolidado</button>
+                <button class="finca-btn" onclick="setFinca('Pruebas')">🧪 Pruebas</button>
             </div>
             <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-                <button type="button" id="btn-toggle-test" class="header-util-btn" onclick="window.toggleModoTest()" title="Activar o desactivar modo de pruebas">🧪 TEST: OFF</button>
+
                 <button type="button" id="btn-toggle-dark" class="header-util-btn" onclick="window.toggleModoOscuro()" title="Cambiar entre modo claro y oscuro">🌙 Oscuro</button>
                 <button id="btn-logout" style="background: transparent; border: 1px solid white; color: white; padding: 5px 10px; border-radius: 6px; cursor: pointer;">Salir</button>
             </div>
@@ -643,7 +644,7 @@
                                     <option value="Vacas">Solo Vacas</option>
                                     <option value="Gestantes">Solo Gestantes</option>
                                     <option value="Bajas">☠️ Ver Bajas/Muertes</option>
-                                    <option value="Pruebas">🧪 Solo Registros TEST</option>
+
                                 </select>
 
                                 <div style="display: flex; gap: 5px; border-left: 2px solid #e2e8f0; padding-left: 10px;">
@@ -2204,8 +2205,17 @@
         window.__GC_FB = { app, auth, db, storage, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc, query, orderBy, where, serverTimestamp, onSnapshot, ref, uploadBytesResumable, getDownloadURL, deleteObject };
 
         // ESTADO GLOBAL DEL ERP
-        window.fincaActual = localStorage.getItem('gc_finca_activa') || 'Agua Clara';
-        window.modoTestActivo = localStorage.getItem('gc_modo_test') === 'true';
+        window.fincaActual = localStorage.getItem('gc_modo_test') === 'true'
+            ? 'Pruebas' : localStorage.getItem('gc_finca_activa') || 'Agua Clara';
+        localStorage.setItem('gc_finca_activa', window.fincaActual);
+        localStorage.removeItem('gc_modo_test');
+        window.modoTestActivo = window.fincaActual === 'Pruebas';
+        window.esRegistroPrueba = item => item.isTest === true || item.finca === 'Pruebas';
+        window.registroDeFinca = (item, finca = window.fincaActual) => {
+            if (window.esRegistroPrueba(item)) return finca === 'Pruebas';
+            const origen = item.finca || 'Agua Clara';
+            return finca === 'Global' ? ['Agua Clara', 'El Sur'].includes(origen) : finca === origen;
+        };
         window.inventarioCache = [];
         window.lotesCache = ['General', 'Potrero 1', 'Potrero 2', 'Ordeño Mañana', 'Mautes Ceba', 'Becerros'];
         window.vacunasCache = ['Fiebre Aftosa', 'Rabia Bovina', 'Clostridiosis (8 vías)', 'Ivermectina 3.15%', 'Complejo B + AD3E', 'Desparasitante Oral'];
@@ -2255,19 +2265,7 @@
         // MODO TEST Y MODO OSCURO
         window.aplicarUIModoTest = () => {
             const banner = document.getElementById('test-mode-banner');
-            const btn = document.getElementById('btn-toggle-test');
             if (banner) banner.style.display = window.modoTestActivo ? 'block' : 'none';
-            if (btn) {
-                btn.textContent = window.modoTestActivo ? '🧪 TEST: ON' : '🧪 TEST: OFF';
-                btn.classList.toggle('test-on', window.modoTestActivo);
-            }
-        };
-
-        window.toggleModoTest = () => {
-            window.modoTestActivo = !window.modoTestActivo;
-            localStorage.setItem('gc_modo_test', window.modoTestActivo ? 'true' : 'false');
-            window.aplicarUIModoTest();
-            window.mostrarToast(window.modoTestActivo ? 'Modo TEST activado.' : 'Modo TEST desactivado.', window.modoTestActivo ? 'warning' : 'info');
         };
 
         window.toggleModoOscuro = () => {
@@ -2308,6 +2306,21 @@
         };
 
         window.setFinca = (finca) => {
+            if ((finca === 'Pruebas') !== window.modoTestActivo) {
+                localStorage.setItem('gc_finca_activa', finca);
+                window.location.reload();
+                return;
+            }
+            const selectorAnimal = document.getElementById('a-finca-select');
+            if (selectorAnimal) {
+                selectorAnimal.disabled = finca !== 'Global';
+                const destino = finca === 'Global' ? 'Agua Clara' : finca;
+                if (finca === 'Pruebas' && !selectorAnimal.querySelector('[value="Pruebas"]')) {
+                    selectorAnimal.add(new Option('Pruebas', 'Pruebas'));
+                }
+                for (const opcion of selectorAnimal.options) opcion.defaultSelected = opcion.value === destino;
+                selectorAnimal.value = destino;
+            }
             window.fincaActual = finca;
             localStorage.setItem('gc_finca_activa', finca);
 
@@ -2328,6 +2341,10 @@
                 if (tag) tag.textContent = 'FINCA ACTIVA: EL SUR';
                 if (title) title.textContent = 'Finca El Sur';
                 if (desc) desc.textContent = 'Cría extensiva, levante/engorde de mautes y 25 ha de Palma Aceitera (Themba / Avalanche).';
+            } else if (finca === 'Pruebas') {
+                if (tag) tag.textContent = 'FINCA DE PRUEBAS';
+                if (title) title.textContent = 'Pruebas';
+                if (desc) desc.textContent = 'Práctica de operaciones de campo.';
             } else {
                 if (tag) tag.textContent = 'VISTA CONSOLIDADA: AGROPECUARIA ELBALUI';
                 if (title) title.textContent = 'Consolidado Global (Agua Clara + El Sur)';
@@ -2496,7 +2513,7 @@
                     const pesoNum = idxPeso >= 0 ? parseFloat(cols[idxPeso]) : NaN;
                     const pesoVal = !isNaN(pesoNum) ? pesoNum : 0;
                     await addDoc(collection(db, 'animales'), {
-                        finca: (idxFinca >= 0 && cols[idxFinca]) ? cols[idxFinca] : fincaDefecto,
+                        finca: window.modoTestActivo ? 'Pruebas' : (idxFinca >= 0 && cols[idxFinca]) ? cols[idxFinca] : fincaDefecto,
                         arete,
                         categoria: (idxCat >= 0 && cols[idxCat]) ? cols[idxCat] : 'Maute',
                         color: idxColor >= 0 ? cols[idxColor] : '',
@@ -2540,8 +2557,7 @@
         };
 
         const filtrarPorFinca = (lista) => {
-            if (window.fincaActual === 'Global') return lista;
-            return lista.filter(item => (item.finca || 'Agua Clara') === window.fincaActual);
+            return lista.filter(item => window.registroDeFinca(item));
         };
 
         window.iniciarSuscripcionesHato = () => {
@@ -2552,14 +2568,14 @@
                 const arr = [];
                 snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
                 arr.sort((a, b) => String(a.arete || '').localeCompare(String(b.arete || ''), undefined, { numeric: true }));
-                window.inventarioCache = arr;
+                window.inventarioCache = arr.filter(item => window.esRegistroPrueba(item) === window.modoTestActivo);
                 window.aplicarFiltroHato();
                 window.renderizarTablaBajas();
                 window.actualizarKPIsDashboard();
                 window.actualizarContadoresManga();
             });
 
-            unsubConfig = onSnapshot(doc(db, 'configuracion', 'hato_parametros'), (snap) => {
+            unsubConfig = onSnapshot(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), (snap) => {
                 if (snap.exists()) {
                     const data = snap.data();
                     if (Array.isArray(data.lotes) && data.lotes.length) window.lotesCache = data.lotes;
@@ -2629,7 +2645,7 @@
             if (!val) return;
             if (!window.lotesCache.includes(val)) {
                 const nuevos = [...window.lotesCache, val];
-                await setDoc(doc(db, 'configuracion', 'hato_parametros'), { lotes: nuevos, vacunas: window.vacunasCache }, { merge: true });
+                await setDoc(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), { lotes: nuevos, vacunas: window.vacunasCache }, { merge: true });
                 inp.value = '';
                 window.mostrarToast(`Lote "${val}" agregado.`);
             }
@@ -2637,7 +2653,7 @@
 
         window.eliminarLoteConfig = async (nombre) => {
             const nuevos = window.lotesCache.filter(l => l !== nombre);
-            await setDoc(doc(db, 'configuracion', 'hato_parametros'), { lotes: nuevos, vacunas: window.vacunasCache }, { merge: true });
+            await setDoc(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), { lotes: nuevos, vacunas: window.vacunasCache }, { merge: true });
             window.mostrarToast(`Lote "${nombre}" eliminado.`);
         };
 
@@ -2649,7 +2665,7 @@
                 if (!val) return;
                 if (!window.vacunasCache.includes(val)) {
                     const nuevas = [...window.vacunasCache, val];
-                    await setDoc(doc(db, 'configuracion', 'hato_parametros'), { lotes: window.lotesCache, vacunas: nuevas }, { merge: true });
+                    await setDoc(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), { lotes: window.lotesCache, vacunas: nuevas }, { merge: true });
                     inp.value = '';
                     window.mostrarToast(`Tratamiento "${val}" añadido.`);
                 }
@@ -2658,7 +2674,7 @@
 
         window.eliminarVacunaConfig = async (nombre) => {
             const nuevas = window.vacunasCache.filter(v => v !== nombre);
-            await setDoc(doc(db, 'configuracion', 'hato_parametros'), { lotes: window.lotesCache, vacunas: nuevas }, { merge: true });
+            await setDoc(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), { lotes: window.lotesCache, vacunas: nuevas }, { merge: true });
             window.mostrarToast(`Tratamiento "${nombre}" eliminado.`);
         };
 
@@ -3034,7 +3050,7 @@
                         detalle = `Parto - Cría #${criaArete} (${criaSexo}, ${criaPeso} kg)`;
                         await addDoc(collection(db, 'animales'), {
                             arete: criaArete,
-                            finca: animalFichaActual.finca || 'Agua Clara',
+                            finca: window.modoTestActivo ? 'Pruebas' : animalFichaActual.finca || 'Agua Clara',
                             lote: animalFichaActual.lote || 'General',
                             categoria: criaSexo,
                             color: animalFichaActual.color || '',
@@ -3213,7 +3229,7 @@
                 if (tipoSalida.startsWith('Venta') && syncFin && montoVenta > 0) {
                     await addDoc(collection(db, 'finanzas_movimientos'), {
                         fecha: fechaSalida,
-                        finca: an.finca || 'Agua Clara',
+                        finca: window.modoTestActivo ? 'Pruebas' : an.finca || 'Agua Clara',
                         tipo: 'Ingreso',
                         centro: 'Ganadería / Hato',
                         concepto: `${tipoSalida} Arete #${an.arete} (${contraparte})`,
@@ -3504,6 +3520,7 @@
                 const filas = [];
                 snap.forEach(d => {
                     const data = d.data();
+                    if (!window.registroDeFinca(data)) return;
                     if (data.estado === 'En Pausa' || Number(data.faltantesCount || 0) > 0) {
                         filas.push({ id: d.id, ...data });
                     }
@@ -3533,6 +3550,7 @@
             const snap = await getDoc(doc(db, 'jornadas_manga', id));
             if (!snap.exists()) return;
             const j = snap.data();
+            if (!window.registroDeFinca(j)) return;
             const procPrevios = (j.procesadosIds || []).map(pid => {
                 const a = window.inventarioCache.find(x => x.id === pid);
                 return a ? { id: a.id, arete: a.arete, categoria: a.categoria, lote: a.lote || 'General', accion: 'Ya procesado antes' } : null;
@@ -3659,10 +3677,18 @@
         } = window.__GC_FB;
 
         let invoiceActualPreview = null;
+        function siguienteNumeroInvoice(facturas) {
+            const prefijo = window.modoTestActivo ? 'TEST-INV-' : 'INV-';
+            const mayor = facturas.reduce((max, factura) => {
+                const numero = String(factura.numero || '');
+                if (!numero.startsWith(prefijo)) return max;
+                return Math.max(max, Number(numero.slice(prefijo.length)) || 0);
+            }, 0);
+            return prefijo + String(mayor + 1).padStart(4, '0');
+        }
 
         const perteneceFinca = (item) => {
-            if (window.fincaActual === 'Global') return true;
-            return (item.finca || 'Agua Clara') === window.fincaActual;
+            return window.registroDeFinca(item);
         };
 
         // LECHERÍA + PROYECCIÓN 5 AÑOS
@@ -3793,7 +3819,7 @@
                 snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
                 lista.sort((a, b) => String(b.numero || '').localeCompare(String(a.numero || '')));
 
-                const nextNum = 'INV-' + String(lista.length + 1).padStart(4, '0');
+                const nextNum = siguienteNumeroInvoice(lista);
                 const prevBadge = document.getElementById('inv-correlativo-preview');
                 if (prevBadge) prevBadge.textContent = `N° ${nextNum}`;
 
@@ -3845,7 +3871,7 @@
                 const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
                 const snap = await getDocs(collection(db, 'invoices_leche'));
-                const numero = 'INV-' + String(snap.size + 1).padStart(4, '0');
+                const numero = siguienteNumeroInvoice(snap.docs.map(d => d.data()));
 
                 const docData = { numero, fecha, cliente, litros, precio, total, notas, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp() };
                 await addDoc(collection(db, 'invoices_leche'), docData);
@@ -3957,7 +3983,7 @@
         });
 
         document.getElementById('btn-lech-cargar-vacas')?.addEventListener('click', () => {
-            const vacasOrdeno = filtrarPorFinca(window.inventarioCache).filter(a => !(a.estado || '').includes('Baja') && a.categoria === 'Vaca Ordeño').length;
+            const vacasOrdeno = window.inventarioCache.filter(perteneceFinca).filter(a => !(a.estado || '').includes('Baja') && a.categoria === 'Vaca Ordeño').length;
             if (vacasOrdeno > 0) {
                 proyLecheData[0].vacas = vacasOrdeno;
                 window.renderizarTablaProyeccionLeche();
@@ -4264,7 +4290,10 @@
             try {
                 const snap = await getDocs(collection(db, 'documentos_erp'));
                 const docs = [];
-                snap.forEach(d => docs.push({ id: d.id, ...d.data() }));
+                snap.forEach(d => {
+                    const item = d.data();
+                    if (window.esRegistroPrueba(item) === window.modoTestActivo) docs.push({ id: d.id, ...item });
+                });
                 if (!docs.length) {
                     cont.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:24px; color:#64748b;">No hay documentos subidos aún.</div>`;
                     return;
@@ -4377,7 +4406,7 @@
 
         // PURGAR DATOS TEST
         window.purgarDatosTest = async () => {
-            if (!confirm('¿Eliminar todos los registros marcados como TEST en las colecciones del ERP?')) return;
+            if (!window.modoTestActivo || !confirm('¿Eliminar todos los registros marcados como TEST en las colecciones del ERP?')) return;
             const colecciones = ['animales', 'ordenos', 'invoices_leche', 'alimentacion_lotes', 'agronomia_labores', 'operaciones_maquinaria', 'finanzas_movimientos', 'bitacora_operaciones', 'jornadas_manga'];
             let eliminados = 0;
             for (const col of colecciones) {
