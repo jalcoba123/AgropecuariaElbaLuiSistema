@@ -1,21 +1,25 @@
 {
-  "name": "GanadoControl ERP - ElbaLui",
+  "name": "GanadoControl ERP - Agropecuaria ElbaLui",
   "short_name": "GanadoControl",
+  "description": "Sistema de gestión ganadera y producción lechera offline/online",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#15803d",
+  "orientation": "portrait",
+  "background_color": "#064e3b",
+  "theme_color": "#064e3b",
   "icons": [
     {
-      "src": "./logo.jpg",
+      "src": "./logo.png",
       "sizes": "192x192",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "./logo.jpg",
+      "src": "./logo.png",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
