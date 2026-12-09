@@ -2,16 +2,17 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#064e3b">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="GanadoControl">
-    <meta name="theme-color" content="#064e3b">
-    <link rel="apple-touch-icon" href="logo.jpg">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/png" href="./logo.png">
+    <link rel="apple-touch-icon" href="./logo.png">
     <title>GanadoControl ERP - Agropecuaria ElbaLui</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css">
-    <link rel="manifest" href="manifest.json">
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 
     <style>
@@ -27,6 +28,10 @@
 
         * {
             box-sizing: border-box;
+        }
+
+        .status-bar, #connection-status, #offline-status-bar {
+            padding-top: max(8px, env(safe-area-inset-top)) !important;
         }
 
         body {
@@ -392,7 +397,7 @@
 <body>
 
     <!-- BARRA DE ESTADO OFFLINE / ONLINE -->
-    <div id="offline-status-bar" style="background: #10b981; color: white; text-align: center; padding: 6px 12px; font-size: 0.85rem; font-weight: bold; transition: background 0.3s ease;">
+    <div id="offline-status-bar" style="background: #10b981; color: white; text-align: center; padding: max(8px, env(safe-area-inset-top)) 12px 6px 12px; font-size: 0.85rem; font-weight: bold; transition: background 0.3s ease;">
         🟢 Conectado - Sincronizado en Nube (Starlink / Datos)
     </div>
 
@@ -2134,7 +2139,6 @@
                 </div>
                 <button type="submit" class="btn-action" style="width: 100%; margin-top: 8px;">Actualizar Categoría y Color</button>
             </form>
-
             <!-- FORMULARIO DESTETE INDIVIDUAL -->
             <form id="form-destete" style="display: none; background: #fefce8; padding: 12px; border-radius: 8px; border: 1px solid #fde047; margin-bottom: 15px;">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -3801,7 +3805,12 @@
                 document.getElementById('kpi-lech-litros-inv').textContent = `${totalLit.toFixed(1)} L`;
 
                 tbody.innerHTML = filtrados.length
-                    ? filtrados.map(inv => `
+                    ? filtrados.map(inv => {
+                        const invJsonSeguro = JSON.stringify(inv)
+                            .replace(/\\/g, '\\\\')
+                            .replace(/'/g, "\\'")
+                            .replace(/"/g, '"');
+                        return `
                         <tr>
                             <td style="padding:8px;"><strong>${inv.numero || 'INV'}</strong></td>
                             <td style="padding:8px;">${inv.fecha || '--'}</td>
@@ -3810,11 +3819,12 @@
                             <td style="padding:8px;">${window.formatearMoneda(inv.precio || 0)}</td>
                             <td style="padding:8px; font-weight:700; color:#065f46;">${window.formatearMoneda(inv.total || 0)}</td>
                             <td style="padding:8px; text-align:center; white-space:nowrap;">
-                                <button type="button" onclick='window.abrirVistaInvoice(${JSON.stringify(inv).replace(/'/g, "'")})' style="background:#e0f2fe; color:#0369a1; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem; font-weight:700;">👁️ Ver / Imprimir</button>
+                                <button type="button" onclick="window.abrirVistaInvoice(JSON.parse(this.dataset.inv))" data-inv="${invJsonSeguro}" style="background:#e0f2fe; color:#0369a1; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem; font-weight:700;">👁️ Ver / Imprimir</button>
                                 <button type="button" onclick="window.borrarDocColeccion('invoices_leche', '${inv.id}', window.cargarLecheria)" class="erp-btn-del">×</button>
                             </td>
                         </tr>
-                    `).join('')
+                    `;
+                    }).join('')
                     : `<tr><td colspan="7" style="text-align:center; padding:14px; color:#64748b;">Aún no hay invoices emitidos.</td></tr>`;
             } catch (err) {
                 console.warn('Error cargando invoices:', err);
@@ -4382,6 +4392,15 @@
             window.refrescarTodoElSistema();
             window.mostrarToast(`Purga completada: ${eliminados} registros TEST eliminados.`);
         };
+
+        // REGISTRO DE SERVICE WORKER PARA MODO OFFLINE / PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('SW registrado:', reg.scope))
+                    .catch(err => console.warn('Error registrando SW:', err));
+            });
+        }
     </script>
 </body>
 </html>
