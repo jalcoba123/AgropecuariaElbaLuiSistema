@@ -9,7 +9,7 @@ module.exports = async function max(req,res) {
     if (typeof question !== 'string' || !question.trim() || question.length > 500) return res.status(400).end();
     const idToken = (req.headers.authorization || '').match(/^Bearer ([\w.-]+)$/)?.[1];
     if (!idToken || idToken.length > 6000) return res.status(401).end();
-    const gateway = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+    const gateway = process.env.AI_GATEWAY_API_KEY;
     if (!gateway) return res.status(503).json({modo:'local'});
     try {
         const check = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:lookup?key='+publicFirebaseKey, {
