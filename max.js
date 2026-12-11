@@ -138,8 +138,8 @@
         }
     }
     const dialog=$('max-dialog'),reply=$('max-reply'),input=$('max-text');
-    let generation=0,recognition=null;
-    const reset=()=>{generation++;recognition?.abort();recognition=null;reply.replaceChildren();input.value='';};
+    let generation=0,recognition=null,pendingMilk=null;
+    const reset=()=>{pendingMilk=null;generation++;recognition?.abort();recognition=null;reply.replaceChildren();input.value='';};
     window.cerrarMax=()=>{if(dialog.open)dialog.close();reset();};
     dialog.addEventListener('close',reset);
     $('max-open').onclick=()=>{
@@ -148,6 +148,7 @@
     };
     async function ask(question,shortcut){
         const fb=window.__GC_FB,user=fb.auth.currentUser;if(!user)return;
+        pendingMilk=null;
         const token=++generation,scope=window.fincaActual;
         const active=()=>token===generation&&dialog.open&&user.uid===fb.auth.currentUser?.uid&&scope===window.fincaActual;
         const planLocal=shortcut?{tema:shortcut,finca:'',categoria:'',lote:''}:localPlan(question);
@@ -180,26 +181,78 @@
     for(const [key,v] of Object.entries(catalog)){
         const b=node('button',v[3]);b.type='button';b.onclick=()=>ask(v[3],key);$('max-shortcuts').append(b);
     }
-    $('max-question').onsubmit=e=>{e.preventDefault();ask(input.value.trim());};
+    $('max-question').onsubmit=e=>{e.preventDefault();if(!handleMilk(input.value))ask(input.value.trim());};
     const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
     $('max-voice').onclick=()=>{
         if(!Speech){reply.textContent='Usa el micrófono del teclado del teléfono para dictar en el cuadro de texto.';input.focus();return;}
         recognition?.abort();recognition=new Speech();recognition.lang='es-VE';
-        recognition.onresult=e=>{input.value=e.results[0][0].transcript;reply.textContent='Revisa el texto y elige Preguntar o Preparar borrador.';};
+        recognition.onresult=e=>{input.value=e.results[0][0].transcript;if(handleMilk(input.value))return;reply.textContent='Revisa el texto y elige Preguntar o Preparar borrador.';};
         recognition.onerror=()=>{if(dialog.open)reply.textContent='No se pudo usar el micrófono. Puedes escribir o usar el dictado del teclado.';};
         try{recognition.start();reply.textContent='Escuchando…';}catch{input.focus();}
     };
-    $('max-draft').onclick=()=>{
-        const text=clean(input.value), lit=text.match(/(\d+(?:[.,]\d+)?)\s*(?:litros?|l\b)/),vacas=text.match(/(\d+)\s*vacas?/);
-        if(!lit||!vacas){reply.textContent='Escribe o dicta, por ejemplo: «Agua Clara, turno de la mañana, 320 litros de 40 vacas».';return;}
-        const turno=text.includes('manana')?'Mañana':text.includes('tarde')?'Tarde':text.includes('dia completo')?'Día completo':'';
-        const finca=localPlan(text).finca||window.fincaActual;
-        if(finca==='Global'||(finca!==window.fincaActual&&window.fincaActual!=='Global')||(finca==='Pruebas'&&window.fincaActual!=='Pruebas')||!turno||/ayer|anoche|\d{4}-\d{2}|\d+\/\d+/.test(text)){
-            reply.textContent='Selecciona la finca de destino e indica el turno de hoy (mañana, tarde o día completo).';return;
+    const numbers = new Map();
+    const units = 'cero uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece catorce quince dieciseis diecisiete dieciocho diecinueve veinte veintiuno veintidos veintitres veinticuatro veinticinco veintiseis veintisiete veintiocho veintinueve'.split(' ');
+    const tens = 'treinta cuarenta cincuenta sesenta setenta ochenta noventa'.split(' ');
+    const hundreds = 'ciento doscientos trescientos cuatrocientos quinientos seiscientos setecientos ochocientos novecientos'.split(' ');
+    function numberName(n){
+        if(n<30)return units[n];
+        if(n<100)return tens[Math.floor(n/10)-3]+(n%10?' y '+units[n%10]:'');
+        return n===100?'cien':hundreds[Math.floor(n/100)-1]+(n%100?' '+numberName(n%100):'');
+    }
+    for(let n=0;n<1000;n++)numbers.set(numberName(n),n);
+    function quantity(text,unit){
+        const match=text.match(new RegExp('\\b('+unit+')\\b'));
+        if(!match)return null;
+        const before=text.slice(0,match.index).trimEnd();
+        const digits=before.match(/(?:^|[\s:])(\d+(?:[.,]\d+)?)$/);
+        if(digits)return digits[1].replace(',','.');
+        const words=before.split(/\s+/);
+        for(let i=Math.max(0,words.length-7);i<words.length;i++){
+            const name=words.slice(i).join(' ');
+            if(numbers.has(name) && !['mil','coma','menos','punto'].includes(words[i-1]))return String(numbers.get(name));
         }
-        if($('lech-litros').value||$('lech-vacas').value){reply.textContent='Hay un ordeño en edición. Termínalo o limpia sus cantidades antes de preparar otro.';return;}
-        dialog.close();if(finca!==window.fincaActual)window.setFinca(finca);window.switchTab('lecheria');window.cambiarSubtabLecheria('diario');
-        $('lech-fecha').value=today();$('lech-turno').value=turno;$('lech-litros').value=lit[1].replace(',','.');$('lech-vacas').value=vacas[1];
-        $('lech-litros').focus();window.mostrarToast('Borrador de ordeño listo. Revisa los datos y guarda cuando corresponda.');
-    };
+        return null;
+    }
+    function milkShift(text){
+        if(/\b(dia completo|todo el dia|total del dia|ambos turnos)\b/.test(text))return 'Día completo';
+        if(/\bmanana\b/.test(text)&&!/\btarde\b/.test(text))return 'Mañana';
+        if(/\btarde\b/.test(text)&&!/\bmanana\b/.test(text))return 'Tarde';
+        return '';
+    }
+    function finishMilk(draft,shift){
+        if(draft.scope!==window.fincaActual||draft.date!==today()){pendingMilk=null;reply.textContent='Cambió la finca o la fecha. Repite el ordeño para confirmar sus datos.';return;}
+        if($('lech-litros').value||$('lech-vacas').value){pendingMilk=null;reply.textContent='Hay un ordeño en edición. Termínalo o limpia sus cantidades antes de preparar otro.';return;}
+        pendingMilk=null;
+        dialog.close();
+        if(draft.farm!==window.fincaActual)window.setFinca(draft.farm);
+        window.switchTab('lecheria');window.cambiarSubtabLecheria('diario');
+        $('lech-fecha').value=draft.date;$('lech-turno').value=shift;
+        $('lech-litros').value=draft.liters;$('lech-vacas').value=draft.cows??'';
+        $('lech-litros').focus();window.mostrarToast('Borrador de ordeño listo. Revisa los datos y pulsa Guardar.');
+    }
+    function handleMilk(raw,explicit=false){
+        const text=clean(raw).replace(/[.!?]+$/,'').trim();
+        if(pendingMilk && /^(?:(?:fue |es |turno |el turno |en |por |de |la |el )*(?:manana|tarde|dia completo|todo el dia|total del dia|ambos turnos))$/.test(text)){
+            finishMilk(pendingMilk,milkShift(text));return true;
+        }
+        if(!explicit && (/[¿?]/.test(raw)||/\b(cuant[oa]s?|como|compara|hubo mas|fueron mas)\b/.test(text)||!/\b(salieron|produjimos|produjeron|sacamos|ordenamos|registra|anota|registre)\b/.test(text)||!/\b(litros?|leche)\b/.test(text)))return false;
+        generation++;pendingMilk=null;
+        const liters=quantity(text,'litros?|l'),cows=quantity(text,'vacas?');
+        if(liters===null||(/\bvacas?\b/.test(text)&&(cows===null||!Number.isInteger(Number(cows))))){reply.textContent='Indica la cantidad en cifras, por ejemplo «Hoy en Agua Clara salieron 80 litros». Las vacas son opcionales.';return true;}
+        if(/ayer|anoche|pasado|^\s*manana\b|\bpara manana\b|\d{4}-\d{2}|\d+\/\d+/.test(text)){reply.textContent='Este borrador es para hoy. Para otra fecha, usa el formulario de Lechería.';return true;}
+        const finca=localPlan(text).finca||window.fincaActual;
+        if(finca==='Global'||(finca!==window.fincaActual&&!(window.fincaActual==='Global'&&['Agua Clara','El Sur'].includes(finca)))){reply.textContent='Selecciona la finca de destino y repite el ordeño.';return true;}
+        const draft={scope:window.fincaActual,farm:finca,date:today(),liters,cows};
+        const shift=milkShift(text);
+        if(shift){finishMilk(draft,shift);return true;}
+        pendingMilk=draft;input.value='';
+        reply.replaceChildren(node('strong',finca+' · '+liters+' L · '+draft.date),node('p','¿Fue en la mañana, en la tarde o es el total del día?'));
+        const actions=node('div');actions.className='max-actions';
+        for(const label of ['Mañana','Tarde','Día completo']){
+            const button=node('button',label);button.type='button';
+            button.onclick=()=>{if(pendingMilk===draft)finishMilk(draft,label);};actions.append(button);
+        }
+        reply.append(actions);return true;
+    }
+    $('max-draft').onclick=()=>handleMilk(input.value,true);
 })();
