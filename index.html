@@ -404,13 +404,15 @@
             table { border: 1px solid #ccc !important; width: 100% !important; }
             th, td { padding: 6px !important; font-size: 9pt !important; border-bottom: 1px solid #ddd !important; }
         }
-            .kpi-settings { margin: 0 0 1rem; padding: .7rem 1rem; border: 1px solid var(--border-light); border-radius: 8px; }
-        .kpi-settings summary { cursor: pointer; font-weight: 700; }
-        .kpi-options { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .75rem; }
-        .kpi-settings label { display: inline-flex; align-items: center; gap: .5rem; cursor: pointer; min-height: 36px; }
-        .kpi-settings input { width: auto; margin: 0; }
+        #kpi-settings { width: min(26rem, 90vw); max-height: 80vh; overflow: auto; box-sizing: border-box; padding: 1.2rem; border: 1px solid var(--border-light); border-radius: 12px; color: inherit; }
+        #kpi-settings::backdrop { background: rgba(15,23,42,.5); }
+        body.modo-oscuro #kpi-settings { background: #111827; color: #e2e8f0; }
+        .kpi-options label { display: flex; align-items: center; gap: .6rem; cursor: pointer; min-height: 40px; }
+        .kpi-options input { width: auto; margin: 0; }
+        #kpi-eye svg { display: block; }
+        #kpi-eye[aria-pressed="true"] .eye-slash { display: none; }
         [data-kpi-hidden] { display: none !important; }
-        @media print { .kpi-settings { display: none; } }
+        @media print { #kpi-settings, #kpi-eye, #kpi-choose { display: none; } }
     </style>
 </head>
 <body>
@@ -467,10 +469,17 @@
             </div>
             <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
 
+                <button type="button" id="kpi-eye" class="header-util-btn" aria-label="Mostrar KPIs del módulo" aria-pressed="true" title="Ocultar KPIs del módulo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button>
+                <button type="button" id="kpi-choose" class="header-util-btn" aria-haspopup="dialog">Elegir KPIs</button>
                 <button type="button" id="btn-toggle-dark" class="header-util-btn" onclick="window.toggleModoOscuro()" title="Cambiar entre modo claro y oscuro">🌙 Oscuro</button>
                 <button id="btn-logout" style="background: transparent; border: 1px solid white; color: white; padding: 5px 10px; border-radius: 6px; cursor: pointer;">Salir</button>
             </div>
         </header>
+        <dialog id="kpi-settings" aria-labelledby="kpi-settings-title">
+            <h2 id="kpi-settings-title">Elegir KPIs</h2>
+            <div class="kpi-options"></div>
+            <form method="dialog"><button type="submit" class="btn-action">Listo</button></form>
+        </dialog>
 
         <!-- BARRA DE NAVEGACIÓN PRINCIPAL DE MÓDULOS -->
         <nav class="category-nav">
@@ -2356,6 +2365,7 @@
             document.querySelectorAll('.section-view').forEach(s => s.classList.remove('active'));
             const target = document.getElementById('tab-' + tabName);
             if (target) target.classList.add('active');
+            window.refrescarOjoKpi?.();
 
             document.querySelectorAll('.cat-chip').forEach(c => c.classList.remove('active'));
             if (btnEl) {
@@ -2479,41 +2489,64 @@
         }
 
         function prepararSelectoresKpi(uid) {
+            const dialogo = document.getElementById('kpi-settings');
+            const opciones = dialogo.querySelector('.kpi-options');
+            const ojo = document.getElementById('kpi-eye');
+            const estados = new Map();
+            if (dialogo.open) dialogo.close();
             for (const modulo of document.querySelectorAll('.section-view[id^="tab-"]')) {
-                modulo.querySelector('.kpi-settings')?.remove();
                 const clave = 'gc-kpis:' + uid + ':' + modulo.id;
                 let prefs = {};
                 try { prefs = JSON.parse(localStorage.getItem(clave) || '{}') || {}; } catch {}
-                const panel = document.createElement('details');
-                panel.className = 'kpi-settings';
-                panel.innerHTML = '<summary>Configurar KPIs</summary><div class="kpi-options"></div>';
-                const opciones = panel.lastElementChild;
-                const tarjetas = [...modulo.querySelectorAll('.erp-kpi-card')];
-                function opcion(nombre, marcado, cambiar) {
+                const tarjetas = [...modulo.querySelectorAll('.erp-kpi-card')].map(elemento => ({
+                    elemento,
+                    id: elemento.querySelector('.erp-kpi-val, .erp-kpi-label[id]').id,
+                    nombre: elemento.querySelector('.erp-kpi-label').textContent
+                }));
+                function aplicar() {
+                    for (const {elemento, id} of tarjetas) elemento.toggleAttribute('data-kpi-hidden', prefs.ocultar || prefs[id] === false);
+                    for (const grupo of modulo.querySelectorAll('.erp-kpi-grid')) grupo.toggleAttribute('data-kpi-hidden', !grupo.querySelector('.erp-kpi-card:not([data-kpi-hidden])'));
+                }
+                function guardar() {
+                    aplicar();
+                    try { localStorage.setItem(clave, JSON.stringify(prefs)); } catch {}
+                }
+                estados.set(modulo.id, {prefs, tarjetas, guardar});
+                aplicar();
+            }
+            const actual = () => estados.get(document.querySelector('.section-view.active')?.id);
+            window.refrescarOjoKpi = () => {
+                const visible = !actual()?.prefs.ocultar;
+                ojo.setAttribute('aria-pressed', String(visible));
+                ojo.title = visible ? 'Ocultar KPIs del módulo' : 'Mostrar KPIs del módulo';
+            };
+            window.refrescarOjoKpi();
+            ojo.onclick = () => {
+                const estado = actual();
+                if (!estado) return;
+                estado.prefs.ocultar = !estado.prefs.ocultar;
+                estado.guardar();
+                window.refrescarOjoKpi();
+            };
+            document.getElementById('kpi-choose').onclick = () => {
+                const estado = actual();
+                if (!estado) return;
+                dialogo.querySelector('h2').textContent = 'KPIs · ' + document.querySelector('.cat-chip.active').textContent.trim();
+                opciones.replaceChildren();
+                for (const {id, nombre} of estado.tarjetas) {
                     const etiqueta = document.createElement('label');
                     const casilla = document.createElement('input');
                     casilla.type = 'checkbox';
-                    casilla.checked = marcado;
+                    casilla.checked = estado.prefs[id] !== false;
                     casilla.onchange = () => {
-                        cambiar(casilla.checked);
-                        aplicar();
-                        try { localStorage.setItem(clave, JSON.stringify(prefs)); } catch {}
+                        estado.prefs[id] = casilla.checked;
+                        estado.guardar();
                     };
                     etiqueta.append(casilla, nombre);
                     opciones.append(etiqueta);
                 }
-                function id(tarjeta) { return tarjeta.querySelector('.erp-kpi-val, .erp-kpi-label[id]').id; }
-                function aplicar() {
-                    for (const tarjeta of tarjetas) tarjeta.toggleAttribute('data-kpi-hidden', prefs.ocultar || prefs[id(tarjeta)] === false);
-                    for (const grupo of modulo.querySelectorAll('.erp-kpi-grid')) grupo.toggleAttribute('data-kpi-hidden', !grupo.querySelector('.erp-kpi-card:not([data-kpi-hidden])'));
-                }
-                opcion('Mostrar KPIs del módulo', !prefs.ocultar, visible => { prefs.ocultar = !visible; });
-                for (const tarjeta of tarjetas) {
-                    opcion(tarjeta.querySelector('.erp-kpi-label').textContent, prefs[id(tarjeta)] !== false, visible => { prefs[id(tarjeta)] = visible; });
-                }
-                modulo.prepend(panel);
-                aplicar();
-            }
+                dialogo.showModal();
+            };
         }
 
         onAuthStateChanged(auth, (user) => {
