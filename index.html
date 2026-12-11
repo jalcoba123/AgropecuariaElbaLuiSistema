@@ -2,15 +2,15 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#064e3b">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="GanadoControl">
     <link rel="manifest" href="./manifest.json">
-    <link rel="icon" type="image/png" href="./logo.png">
-    <link rel="apple-touch-icon" href="./logo.png">
+    <link rel="icon" type="image/png" href="./icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
     <title>GanadoControl ERP - Agropecuaria ElbaLui</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
@@ -379,6 +379,18 @@
             border: 1px solid #334155 !important;
         }
 
+        @media screen and (max-width: 600px) {
+            header { padding: 10px 12px; }
+            .finca-toggle { order: 3; width: 100%; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+            .finca-btn, .cat-chip { min-height: 44px; }
+            .category-nav { flex-wrap: nowrap; overflow-x: auto; }
+            .cat-chip { flex-shrink: 0; }
+            .container { padding: 10px; min-width: 0; }
+            .section-view, .erp-table-wrap { min-width: 0; max-width: 100%; }
+            .form-field input, .form-field select, .form-field textarea { min-width: 0; max-width: 100%; font-size: 16px; }
+            [style*="grid-template-columns: 1fr 1fr"], [style*="minmax(300px"] { grid-template-columns: minmax(0,1fr) !important; }
+            .finca-banner { flex-wrap: wrap; }
+        }
         @media print {
             body { background: white; margin: 0; padding: 0; }
             header, .category-nav, .finca-banner, .tabs-hato-container,
@@ -398,7 +410,7 @@
 
     <!-- BARRA DE ESTADO OFFLINE / ONLINE -->
     <div id="offline-status-bar" style="background: #10b981; color: white; text-align: center; padding: max(8px, env(safe-area-inset-top)) 12px 6px 12px; font-size: 0.85rem; font-weight: bold; transition: background 0.3s ease;">
-        🟢 Conectado - Sincronizado en Nube (Starlink / Datos)
+        Conectado
     </div>
 
     <!-- BANNER DE MODO PRUEBA (TEST) -->
@@ -2182,7 +2194,7 @@
     <script type="module">
         import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
-        import { getFirestore, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc, query, orderBy, where, serverTimestamp, onSnapshot, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
+        import { getFirestore, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc, query, orderBy, where, serverTimestamp, onSnapshot, enableMultiTabIndexedDbPersistence, getDocFromCache, getDocsFromCache, writeBatch, waitForPendingWrites } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
         import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-storage.js";
 
         const firebaseConfig = {
@@ -2200,9 +2212,44 @@
         const db = getFirestore(app);
         const storage = getStorage(app);
 
-        enableIndexedDbPersistence(db).catch(() => {});
+        const persistent = enableMultiTabIndexedDbPersistence(db).then(() => true, () => false);
+        let offlineError = '';
+        let pending = 0;
+        let recovering = false;
 
-        window.__GC_FB = { app, auth, db, storage, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc, query, orderBy, where, serverTimestamp, onSnapshot, ref, uploadBytesResumable, getDownloadURL, deleteObject };
+        async function saveLocally(reference, submit) {
+            if (navigator.onLine) return submit();
+            if (!await persistent) {
+                offlineError = 'Almacenamiento local no disponible. Conecta el equipo antes de guardar.';
+                actualizarEstadoConexion();
+                throw new Error(offlineError);
+            }
+            const delivery = submit();
+            pending++;
+            actualizarEstadoConexion();
+            delivery.catch(error => {
+                offlineError = 'No se pudo sincronizar el registro: ' + error.message;
+            }).finally(() => { pending--; actualizarEstadoConexion(); });
+            // Firestore serializa la lectura local después de encolar la mutación.
+            const local = await getDocFromCache(reference);
+            if (!local.metadata.hasPendingWrites) await delivery;
+        }
+
+        async function guardarNuevo(col, data) {
+            const reference = doc(col);
+            await saveLocally(reference, () => setDoc(reference, data));
+            return reference;
+        }
+
+        async function guardarOperacion(col, data, movimiento) {
+            const reference = doc(collection(db, col));
+            const batch = writeBatch(db);
+            batch.set(reference, data);
+            if (movimiento) batch.set(doc(collection(db, 'finanzas_movimientos')), movimiento);
+            await saveLocally(reference, () => batch.commit());
+        }
+
+        window.__GC_FB = { app, auth, db, storage, guardarOperacion, collection, doc, addDoc: guardarNuevo, getDoc: r => navigator.onLine ? getDoc(r) : getDocFromCache(r), getDocs: q => navigator.onLine ? getDocs(q) : getDocsFromCache(q), updateDoc: (r, data) => saveLocally(r, () => updateDoc(r, data)), deleteDoc, setDoc: (r, ...args) => saveLocally(r, () => setDoc(r, ...args)), query, orderBy, where, serverTimestamp, onSnapshot, ref, uploadBytesResumable, getDownloadURL, deleteObject };
 
         // ESTADO GLOBAL DEL ERP
         window.fincaActual = localStorage.getItem('gc_modo_test') === 'true'
@@ -2247,15 +2294,18 @@
         };
 
         // MONITOR CONEXIÓN ONLINE / OFFLINE
-        const actualizarEstadoConexion = () => {
+        function actualizarEstadoConexion() {
             const bar = document.getElementById('offline-status-bar');
             if (!bar) return;
-            if (navigator.onLine) {
+            if (offlineError || pending || recovering) {
+                bar.style.background = '#92400e';
+                bar.textContent = offlineError || (navigator.onLine ? 'Sincronizando cambios pendientes…' : 'Sin señal · Cambios pendientes en este equipo');
+            } else if (navigator.onLine) {
                 bar.style.background = '#10b981';
-                bar.textContent = '🟢 Conectado - Sincronizado en Nube (Starlink / Datos)';
+                bar.textContent = 'Conectado';
             } else {
                 bar.style.background = '#f59e0b';
-                bar.textContent = '🟠 Modo Sin Conexión (Offline) - Guardando localmente en caché para sincronizar al volver la señal';
+                bar.textContent = 'Sin señal · Datos guardados en este equipo';
             }
         };
         window.addEventListener('online', actualizarEstadoConexion);
@@ -2358,7 +2408,7 @@
         window.registrarBitacora = async (categoria, descripcion) => {
             try {
                 const userEmail = auth.currentUser ? auth.currentUser.email : 'Operador Campo';
-                await addDoc(collection(db, 'bitacora_operaciones'), {
+                await guardarNuevo(collection(db, 'bitacora_operaciones'), {
                     fecha: window.hoyISO(),
                     timestamp: serverTimestamp(),
                     fechaTexto: new Date().toLocaleString('es-VE'),
@@ -2415,6 +2465,9 @@
             if (user) {
                 if (loginScreen) loginScreen.style.display = 'none';
                 if (appContainer) appContainer.style.display = 'block';
+                recovering = true;
+                actualizarEstadoConexion();
+                waitForPendingWrites(db).finally(() => { recovering = false; actualizarEstadoConexion(); }).catch(() => {});
                 window.inicializarFechasPorDefecto();
                 if (window.iniciarSuscripcionesHato) window.iniciarSuscripcionesHato();
                 window.setFinca(window.fincaActual);
@@ -2512,7 +2565,7 @@
                     if (!arete) continue;
                     const pesoNum = idxPeso >= 0 ? parseFloat(cols[idxPeso]) : NaN;
                     const pesoVal = !isNaN(pesoNum) ? pesoNum : 0;
-                    await addDoc(collection(db, 'animales'), {
+                    await guardarNuevo(collection(db, 'animales'), {
                         finca: window.modoTestActivo ? 'Pruebas' : (idxFinca >= 0 && cols[idxFinca]) ? cols[idxFinca] : fincaDefecto,
                         arete,
                         categoria: (idxCat >= 0 && cols[idxCat]) ? cols[idxCat] : 'Maute',
@@ -3776,19 +3829,15 @@
                 const syncFin = document.getElementById('lech-sync-finanzas').checked;
                 const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
-                await addDoc(collection(db, 'ordenos'), {
+                await window.__GC_FB.guardarOperacion('ordenos', {
                     fecha, turno, vacas, litros, precio, destino, racion, costoRacion,
                     finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
-                });
-
-                if (syncFin && destino === 'Venta' && litros * precio > 0) {
-                    await addDoc(collection(db, 'finanzas_movimientos'), {
+                }, syncFin && destino === 'Venta' && litros * precio > 0 ? {
                         fecha, finca: fincaDoc, tipo: 'Ingreso', centro: 'Lechería',
                         concepto: `Venta Leche (${turno}) - ${litros.toFixed(1)} L @ $${precio.toFixed(2)}`,
                         monto: Number((litros * precio).toFixed(2)),
                         isTest: window.modoTestActivo, creadoEn: serverTimestamp()
-                    });
-                }
+                    } : null);
 
                 await window.registrarBitacora('Inventario', `Ordeño ${turno} (${fincaDoc}): ${litros.toFixed(1)} L • Ración: ${racion}`);
                 formLech.reset();
@@ -3861,6 +3910,7 @@
         if (formInv) {
             formInv.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                if (!navigator.onLine) { window.mostrarToast('Esta operación requiere conexión.', 'warning'); return; }
                 const fecha = document.getElementById('inv-fecha').value;
                 const cliente = document.getElementById('inv-cliente').value.trim();
                 const litros = parseFloat(document.getElementById('inv-litros').value) || 0;
@@ -4080,18 +4130,14 @@
                 const syncFin = document.getElementById('alim-sync-finanzas').checked;
                 const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
-                await addDoc(collection(db, 'alimentacion_lotes'), {
+                await window.__GC_FB.guardarOperacion('alimentacion_lotes', {
                     lote, producto, sacos, kgSaco, fechaInicio, fechaFin, animales, costo, obs,
                     finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
-                });
-
-                if (syncFin && costo > 0) {
-                    await addDoc(collection(db, 'finanzas_movimientos'), {
+                }, syncFin && costo > 0 ? {
                         fecha: fechaInicio, finca: fincaDoc, tipo: 'Egreso', centro: 'Ganadería / Hato',
                         concepto: `Suplementación ${producto} (${sacos} sacos) - ${lote}`,
                         monto: costo, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
-                    });
-                }
+                    } : null);
 
                 await window.registrarBitacora('Inventario', `Alimentación asignada a ${lote}: ${sacos} sacos de ${producto} (${window.formatearMoneda(costo)})`);
                 formAlim.reset();
@@ -4317,6 +4363,7 @@
 
         document.getElementById('form-subir-doc')?.addEventListener('submit', async (e) => {
             e.preventDefault();
+                if (!navigator.onLine) { window.mostrarToast('Esta operación requiere conexión.', 'warning'); return; }
             const titulo = document.getElementById('doc-titulo').value.trim();
             const desc = document.getElementById('doc-desc').value.trim();
             const file = document.getElementById('doc-archivo').files[0];
@@ -4357,6 +4404,7 @@
         window.eliminarDocumentoERP = async (id, storagePath) => {
             if (!confirm('¿Eliminar este documento?')) return;
             try {
+                if (!navigator.onLine) { window.mostrarToast('Conecta el equipo para eliminar un documento.', 'warning'); return; }
                 if (storagePath) await deleteObject(ref(storage, storagePath)).catch(() => {});
                 await deleteDoc(doc(db, 'documentos_erp', id));
                 window.cargarDocumentos();
@@ -4422,6 +4470,8 @@
             window.mostrarToast(`Purga completada: ${eliminados} registros TEST eliminados.`);
         };
 
+    </script>
+    <script>
         // REGISTRO DE SERVICE WORKER PARA MODO OFFLINE / PWA
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
