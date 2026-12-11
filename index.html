@@ -417,6 +417,8 @@
         #detalle-lotes summary {cursor:pointer}
         @media(max-width:650px){#detalle-lotes td{white-space:normal} table[aria-labelledby="kpi-lotes"] th:last-child, #detalle-lotes td:last-child{display:none}}
     </style>
+<link rel="stylesheet" href="./max.css">
+    <script defer src="./max.js"></script>
 </head>
 <body>
 
@@ -472,12 +474,17 @@
             </div>
             <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
 
+                <button type="button" id="max-open" class="header-util-btn"><span class="max-avatar" aria-hidden="true"></span> Max</button>
                 <button type="button" id="kpi-eye" class="header-util-btn" aria-label="Mostrar KPIs del módulo" aria-pressed="true" title="Ocultar KPIs del módulo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button>
                 <button type="button" id="kpi-choose" class="header-util-btn" aria-haspopup="dialog">Elegir KPIs</button>
                 <button type="button" id="btn-toggle-dark" class="header-util-btn" onclick="window.toggleModoOscuro()" title="Cambiar entre modo claro y oscuro">🌙 Oscuro</button>
                 <button id="btn-logout" style="background: transparent; border: 1px solid white; color: white; padding: 5px 10px; border-radius: 6px; cursor: pointer;">Salir</button>
             </div>
         </header>
+        <dialog id="max-dialog" aria-labelledby="max-title"><header><span class="max-avatar" role="img" aria-label="Max, un gran danés gris"></span><div><h2 id="max-title">Max</h2><small id="max-scope"></small></div><form method="dialog"><button aria-label="Cerrar Max">×</button></form></header>
+        <div class="max-body"><div class="max-actions" id="max-shortcuts"></div><div id="max-reply" role="status" aria-live="polite"></div>
+        <form id="max-question"><label for="max-text">Pregúntale a Max</label><textarea id="max-text" maxlength="500" required placeholder="¿Cuántas mautas hay en cada lote?"></textarea><div class="max-actions"><button type="submit">Preguntar</button><button type="button" id="max-voice">Dictar</button></div></form>
+        <button type="button" id="max-draft">Preparar borrador de ordeño</button></div></dialog>
         <dialog id="kpi-settings" aria-labelledby="kpi-settings-title">
             <h2 id="kpi-settings-title">Elegir KPIs</h2>
             <div class="kpi-options"></div>
@@ -1142,6 +1149,7 @@
                             </div>
                         </div>
 
+                        <section class="campo-panel" aria-labelledby="titulo-leche"><header><h3 id="titulo-leche">Últimos siete días de ordeño</h3></header><div class="campo-report" id="campo-leche">Cargando registros…</div></section>
                         <div id="lech-alertas-panel" style="margin-bottom: 1rem;"></div>
 
                         <form id="form-lecheria" class="erp-form-grid">
@@ -1343,7 +1351,8 @@
                         </div>
 
                         <details><summary>Asignaciones activas por lote</summary><div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Finca y lote</th><th>Animales</th><th>Kg asignados</th><th>Costo por cabeza</th><th>Próxima fecha de fin</th></tr></thead><tbody id="alim-resumen-lotes"></tbody></table></div></details>
-                            <form id="form-alimentacion" class="erp-form-grid">
+                            <section class="campo-panel" aria-labelledby="titulo-racion"><header><h3 id="titulo-racion">Materia seca de las tandas activas</h3></header><div class="campo-report" id="campo-racion">Cargando registros…</div></section>
+                        <form id="form-alimentacion" class="erp-form-grid">
                             <select id="alim-lote" title="Grupo o Lote destino" required></select>
                             <input type="text" id="alim-producto" list="lista-productos-alim" placeholder="Alimento (ej. Concentrado Levante, Nepe, Silo Cuba 22)" required>
                             <datalist id="lista-productos-alim">
@@ -1361,6 +1370,7 @@
                             <input type="date" id="alim-fecha-fin" title="Fecha fin estimada" required>
                             <input type="number" id="alim-animales" placeholder="N° animales en lote" min="0">
                             <input type="number" id="alim-costo" placeholder="Costo total compra ($)" step="0.01" min="0" value="0">
+                            <label>Materia seca del alimento (%) <input id="alim-ms" type="number" min="0.1" max="100" step="0.1" placeholder="Según análisis o etiqueta"></label>
                             <input type="text" id="alim-obs" placeholder="Nota opcional (ej. Compra puntual)">
                             <label style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: #334155; padding: 0.25rem 0.4rem;">
                                 <input type="checkbox" id="alim-sync-finanzas" checked style="width: auto;">
@@ -1418,6 +1428,7 @@
                     <p style="color: var(--text-muted); font-size: 0.9rem;">Gestión de 25 hectáreas de palma aceitera (variedades ASD Themba y Avalanche), fertilización y cultivos de ciclo corto (auyama y patilla).</p>
 
                     <div class="erp-module-body">
+                        <section class="campo-panel" aria-labelledby="titulo-palma"><header><h3 id="titulo-palma">Agenda agronómica y calidad de cosecha</h3></header><div class="campo-report" id="campo-palma">Cargando registros…</div></section>
                         <form id="form-agronomia" class="erp-form-grid">
                             <input type="date" id="agro-fecha" required>
                             <select id="agro-cultivo">
@@ -1436,7 +1447,9 @@
                             </select>
                             <select id="agro-lote" required><option value="">Cargando potreros...</option></select>
                             <label>Unidad <select id="agro-unidad"><option value="">Sin especificar</option><option>kg</option><option>t</option><option>racimos</option><option>unidades</option></select></label>
+                            <label>Próxima labor del mismo tipo <input id="agro-proxima" type="date"></label>
                             <label>Hectáreas productivas del lote <input id="agro-ha" type="number" min="0.01" step="0.01" placeholder="Opcional"></label>
+                            <fieldset id="campo-muestra" hidden><legend>Muestra de racimos</legend><label>Racimos evaluados <input type="number" min="1" step="1" id="agro-muestra"></label><label>Racimos maduros <input type="number" min="0" step="1" id="agro-maduros"></label></fieldset>
                             <input type="number" id="agro-cantidad" placeholder="Cantidad (kg, ton o unid.)" step="0.1" required>
                             <button type="submit" class="erp-btn-primary">Registrar Labor</button>
                         </form>
@@ -1470,6 +1483,7 @@
                     <p style="color: var(--text-muted); font-size: 0.9rem;">Mantenimiento, horómetro y control de gasoil de tractores New Holland, camiones Ford Super Duty / Fortaleza, cercas eléctricas e infraestructura Starlink.</p>
 
                     <div class="erp-module-body">
+                        <section class="campo-panel" aria-labelledby="titulo-equipo"><header><h3 id="titulo-equipo">Ficha de equipo</h3><label>Equipo <select id="campo-equipo-select"></select></label></header><div class="campo-report" id="campo-equipo">Cargando registros…</div></section>
                         <form id="form-operaciones" class="erp-form-grid">
                             <input type="date" id="op-fecha" required>
                             <input type="text" id="op-equipo" list="lista-equipos-elbalui" placeholder="Equipo / Tractor" required>
@@ -1484,6 +1498,7 @@
                             <input type="number" id="op-horo-fin" placeholder="Horómetro Fin." step="0.1" required>
                             <label>Horómetro del último mantenimiento <input type="number" id="op-servicio" min="0" step="0.1" placeholder="Opcional"></label>
                             <label>Intervalo de mantenimiento (h) <input id="op-intervalo" type="number" min="1" step="1" placeholder="Opcional"></label>
+                            <label>Superficie trabajada (ha) <input type="number" id="op-superficie" min="0.01" step="0.01" placeholder="Para labores de campo"></label>
                             <input type="number" id="op-gasoil" placeholder="Combustible (L)" step="0.1" value="0">
                             <button type="submit" class="erp-btn-dark">Registrar Uso</button>
                         </form>
@@ -2430,6 +2445,7 @@
         };
 
         window.setFinca = (finca) => {
+            window.cerrarMax?.();
             if ((finca === 'Pruebas') !== window.modoTestActivo) {
                 localStorage.setItem('gc_finca_activa', finca);
                 window.location.reload();
@@ -2600,6 +2616,7 @@
         }
 
         onAuthStateChanged(auth, (user) => {
+            window.cerrarMax?.();
             if (user) prepararSelectoresKpi(user.uid);
             const loginScreen = document.getElementById('login-screen');
             const appContainer = document.getElementById('app-container');
@@ -3953,6 +3970,7 @@
 
                 const filtrados = registros.filter(perteneceFinca);
                 const hoyStr = window.hoyISO();
+                window.campoInforme?.('leche', filtrados);
                 const regsHoy = filtrados.filter(r => r.fecha === hoyStr);
                 const suma = (arr, campo) => arr.reduce((total,r)=>total+(Number(r[campo])||0),0);
                 const litros = suma(regsHoy,'litros'), vacas = suma(regsHoy,'vacas');
@@ -4273,6 +4291,7 @@
                 if (fEstado === 'Activa') filtrados = filtrados.filter(x => x.fechaInicio <= hoy && x.fechaFin >= hoy);
                 if (fEstado === 'Finalizada') filtrados = filtrados.filter(x => (x.fechaFin || hoy) < hoy);
 
+                window.campoInforme?.('racion', filtrados);
                 const vigentes = filtrados.filter(x=>x.fechaInicio <= hoy && x.fechaFin >= hoy);
                 const finSemana = window.fechaMasDias(hoy,7);
                 window.kpiTexto('alim-fin',vigentes.filter(x=>x.fechaFin<=finSemana).length);
@@ -4344,8 +4363,9 @@
                 const syncFin = document.getElementById('alim-sync-finanzas').checked;
                 const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
+                if (fechaFin < fechaInicio) { window.mostrarToast('El fin de la tanda debe ser igual o posterior a su inicio.', 'warning'); return; }
                 await window.__GC_FB.guardarOperacion('alimentacion_lotes', {
-                    lote, producto, sacos, kgSaco, fechaInicio, fechaFin, animales, costo, obs,
+                    lote, producto, sacos, kgSaco, fechaInicio, fechaFin, animales, costo, obs, materiaSecaPct: document.getElementById("alim-ms").valueAsNumber || null,
                     finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
                 }, syncFin && costo > 0 ? {
                         fecha: fechaInicio, finca: fincaDoc, tipo: 'Egreso', centro: 'Ganadería / Hato',
@@ -4374,6 +4394,7 @@
                 snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
                 const filtrados = lista.filter(perteneceFinca);
                 document.getElementById('kpi-palma-cantidad').textContent = filtrados.length;
+                window.campoInforme?.('palma', filtrados);
                 const cosechas = filtrados.filter(x=>x.fecha?.startsWith(window.hoyISO().slice(0,7)) && x.labor?.startsWith('Cosecha'));
                 const filas = window.agruparKpi(cosechas,['finca','cultivo','lote']).map(([nombre,grupo])=>{
                     const sumas = window.agruparKpi(grupo,['unidad']).map(([unidad,items]) =>
@@ -4413,7 +4434,18 @@
             const cantidad = parseFloat(document.getElementById('agro-cantidad').value) || 0;
             const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
+            const proximaLabor = document.getElementById('agro-proxima').value;
+            if (proximaLabor && proximaLabor <= fecha) {
+                window.mostrarToast('La próxima labor debe quedar después de la fecha registrada.', 'warning'); return;
+            }
+            const muestraPalma = cultivo.includes('Palma') && labor.startsWith('Cosecha');
+            const evaluados = document.getElementById('agro-muestra').valueAsNumber;
+            const maduros = document.getElementById('agro-maduros').valueAsNumber;
+            if (muestraPalma && !(isNaN(evaluados) && isNaN(maduros)) && !(evaluados >= 1 && maduros >= 0 && maduros <= evaluados)) {
+                window.mostrarToast('Indica el total evaluado y los maduros dentro de esa muestra.', 'warning'); return;
+            }
             await addDoc(collection(db, 'agronomia_labores'), {
+                proximaLabor, muestraRacimos: muestraPalma && evaluados > 0 ? {evaluados, maduros} : null,
                 fecha, cultivo, labor, lote, cantidad, unidad: document.getElementById('agro-unidad').value, hectareas: Number(document.getElementById('agro-ha').value) || null, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
             });
             await window.registrarBitacora('Agronomia', `${labor} en ${cultivo} (${lote}): ${cantidad}`);
@@ -4434,6 +4466,7 @@
                 snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
                 const filtrados = lista.filter(perteneceFinca);
                 document.getElementById('kpi-operaciones-cantidad').textContent = filtrados.length;
+                window.campoInforme?.('equipo', filtrados);
                 const uso = [], servicios = [];
                 for (const [nombre,registros] of window.agruparKpi(filtrados,['finca','equipo'])) {
                     const mes = registros.filter(x=>x.fecha?.startsWith(window.hoyISO().slice(0,7)));
@@ -4485,7 +4518,7 @@
                 window.mostrarToast('Revisa los horómetros y completa ambos datos del mantenimiento.', 'warning'); return;
             }
             await addDoc(collection(db, 'operaciones_maquinaria'), {
-                fecha, equipo, horoIni, horoFin, gasoil, servicio, intervalo, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                fecha, equipo, horoIni, horoFin, gasoil, servicio, intervalo, superficieHa: document.getElementById("op-superficie").valueAsNumber || null, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
             });
             await window.registrarBitacora('Maquinaria', `${equipo}: horómetro ${horoIni}→${horoFin}, gasoil ${gasoil} L`);
             e.target.reset();
