@@ -419,6 +419,7 @@
     </style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js"></script>
+    <script defer src="./fin-act.js"></script>
 </head>
 <body>
 
@@ -1483,9 +1484,12 @@
                     <p style="color: var(--text-muted); font-size: 0.9rem;">Mantenimiento, horómetro y control de gasoil de tractores New Holland, camiones Ford Super Duty / Fortaleza, cercas eléctricas e infraestructura Starlink.</p>
 
                     <div class="erp-module-body">
+                        <section class="campo-panel"><h3>Activos físicos</h3><select id="activo-consulta" aria-label="Consultar activo físico"></select><p id="activo-datos"></p><p id="activo-estado" role="status"></p><div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción</th><th>Gasto ($)</th></tr></thead><tbody id="activo-historial"></tbody></table></div>
+                        <details><summary>Registrar activo</summary><form class="erp-form-grid" id="activo-alta"><label>Finca<select id="activo-finca" required></select></label><label>Código<input id="activo-codigo" required maxlength="60"></label><label>Nombre<input id="activo-nombre" required maxlength="120"></label><label>Clase<select id="activo-clase"><option>Tractor</option><option>Vehículo</option><option>Bomba</option><option>Implemento</option><option>Instalación</option><option>Otro equipo</option></select></label><label>Serie o placa<input id="activo-serie" maxlength="80"></label><button class="erp-btn-primary">Guardar activo</button></form></details></section>
                         <section class="campo-panel" aria-labelledby="titulo-equipo"><header><h3 id="titulo-equipo">Ficha de equipo</h3><label>Equipo <select id="campo-equipo-select"></select></label></header><div class="campo-report" id="campo-equipo">Cargando registros…</div></section>
                         <form id="form-operaciones" class="erp-form-grid">
                             <input type="date" id="op-fecha" required>
+                            <label>Activo del catálogo<select id="op-activo"><option value="">Equipo por nombre</option></select></label>
                             <input type="text" id="op-equipo" list="lista-equipos-elbalui" placeholder="Equipo / Tractor" required>
                             <datalist id="lista-equipos-elbalui">
                                 <option value="Tractor New Holland">
@@ -1553,9 +1557,10 @@
 
                         <form id="form-finanzas" class="erp-form-grid">
                             <input type="date" id="fin-fecha" required>
-                            <select id="fin-tipo">
+                            <label>Finca<select id="fin-finca-reg" required></select></label>
+                            <select aria-label="Tipo de movimiento" id="fin-tipo">
                                 <option value="Ingreso">Ingreso (+)</option>
-                                <option value="Egreso">Egreso (-)</option>
+                                <option value="Egreso">Gasto (-)</option>
                             </select>
                             <select id="fin-centro">
                                 <option value="Lechería">Lechería</option>
@@ -1563,14 +1568,15 @@
                                 <option value="Palma & Cultivos">Palma & Cultivos</option>
                                 <option value="Maquinaria & Nómina">Maquinaria & Nómina</option>
                             </select>
-                            <input type="text" id="fin-concepto" placeholder="Concepto / Proveedor" required>
+                            <label>Categoría<input id="fin-categoria" required maxlength="100" list="fin-cat-list"><datalist id="fin-cat-list"><option>Trabajador</option><option>Mercado</option><option>Diesel</option><option>Combustible</option><option>Gasolina</option><option>Mantenimiento</option><option>Mantenimiento finca</option><option>Sistema de Riego</option><option>Insumo</option><option>Insumo agrícola</option><option>Insumo veterinario</option><option>Equipo</option><option>Ferreteria</option><option>Transporte</option><option>Venta de Leche</option><option>Venta de mautes</option><option>Venta de res</option><option>Alquiler</option><option>Alquiler tractor</option></datalist></label><label>Activo relacionado<select id="fin-activo"><option value="">Sin activo específico</option></select></label>
+                            <input type="text" id="fin-concepto" placeholder="Descripción" required>
                             <input type="number" id="fin-monto" placeholder="Monto ($)" step="0.01" min="0.01" required>
                             <button type="submit" class="erp-btn-primary">Registrar Movimiento</button>
                         </form>
 
                         <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; justify-content: space-between;">
                             <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                                <select id="filtro-fin-tipo" onchange="window.cargarFinanzas()" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                                <select id="fin-filtro-finca" onchange="window.cargarFinanzas()" aria-label="Filtrar por finca"></select><select id="fin-filtro-categoria" onchange="window.cargarFinanzas()" aria-label="Filtrar por categoría"></select><select id="filtro-fin-tipo" onchange="window.cargarFinanzas()" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
                                     <option value="Todos">Todos (Ingresos + Egresos)</option>
                                     <option value="Ingreso">Solo Ingresos (+)</option>
                                     <option value="Egreso">Solo Egresos (-)</option>
@@ -1583,21 +1589,13 @@
                                     <option value="Maquinaria & Nómina">Maquinaria & Nómina</option>
                                 </select>
                             </div>
-                            <button type="button" onclick="window.exportarExcel('tabla-finanzas-export', 'Finanzas_ElbaLui')" style="background: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 700;">⬇️ Exportar Excel</button>
+                            <button type="button" onclick="window.finLibro.exportar()" style="background: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 700;">⬇️ Exportar Excel</button>
                         </div>
 
+                        <section class="campo-panel"><header><h3>Resumen del período seleccionado</h3><select id="fin-agrupar" aria-label="Agrupar movimientos" onchange="window.cargarFinanzas()"><option value="semana">Por semana</option><option value="finca">Por finca</option><option value="categoria">Por categoría</option><option value="ambos">Por semana y finca</option></select></header><div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Grupo</th><th>Ingresos</th><th>Gastos</th><th>Saldo</th></tr></thead><tbody id="fin-resumen-cuerpo"></tbody></table></div></section>
                         <div class="erp-table-wrap">
                             <table class="erp-table" id="tabla-finanzas-export">
-                                <thead>
-                                    <tr>
-                                        <th>Fecha</th>
-                                        <th>Tipo</th>
-                                        <th>Centro de Costo</th>
-                                        <th>Concepto</th>
-                                        <th>Monto ($)</th>
-                                        <th>Acción</th>
-                                    </tr>
-                                </thead>
+                                <thead><tr><th>Fecha</th><th>Semana</th><th>Mes</th><th>Año</th><th>Finca</th><th>Tipo</th><th>Categoría</th><th>Descripción</th><th>Monto ($)</th><th>Centro de costo</th><th>Activo</th><th>Acción</th></tr></thead>
                                 <tbody id="tbody-finanzas"></tbody>
                             </table>
                         </div>
@@ -2462,6 +2460,8 @@
                 selectorAnimal.value = destino;
             }
             window.fincaActual = finca;
+            window.finLibro.syncScope();
+            window.finLibro.cargarActivos();
             localStorage.setItem('gc_finca_activa', finca);
 
             document.querySelectorAll('.finca-btn').forEach(b => {
@@ -4466,6 +4466,7 @@
                 snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
                 const filtrados = lista.filter(perteneceFinca);
                 document.getElementById('kpi-operaciones-cantidad').textContent = filtrados.length;
+                window.finLibro.usos(lista);
                 window.campoInforme?.('equipo', filtrados);
                 const uso = [], servicios = [];
                 for (const [nombre,registros] of window.agruparKpi(filtrados,['finca','equipo'])) {
@@ -4508,7 +4509,7 @@
             const horoIni = parseFloat(document.getElementById('op-horo-ini').value) || 0;
             const horoFin = parseFloat(document.getElementById('op-horo-fin').value) || 0;
             const gasoil = parseFloat(document.getElementById('op-gasoil').value) || 0;
-            const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
+            const fincaDoc = window.fincaActual === 'Global' ? (window.finLibro.fincaEquipo() || 'Agua Clara') : window.fincaActual;
 
             const servicioTxt = document.getElementById('op-servicio').value;
             const intervaloTxt = document.getElementById('op-intervalo').value;
@@ -4518,7 +4519,7 @@
                 window.mostrarToast('Revisa los horómetros y completa ambos datos del mantenimiento.', 'warning'); return;
             }
             await addDoc(collection(db, 'operaciones_maquinaria'), {
-                fecha, equipo, horoIni, horoFin, gasoil, servicio, intervalo, superficieHa: document.getElementById("op-superficie").valueAsNumber || null, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                fecha, equipo, activoId: document.getElementById("op-activo").value || null, horoIni, horoFin, gasoil, servicio, intervalo, superficieHa: document.getElementById("op-superficie").valueAsNumber || null, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
             });
             await window.registrarBitacora('Maquinaria', `${equipo}: horómetro ${horoIni}→${horoFin}, gasoil ${gasoil} L`);
             e.target.reset();
@@ -4541,10 +4542,11 @@
                 const mesActual = window.hoyISO().slice(0,7);
                 if (!selector.value) selector.value = mesActual;
                 const mes = selector.value, mesAntes = window.fechaMasDias(mes+'-01',-1).slice(0,7);
-                const porFinca = lista.filter(perteneceFinca);
+                window.finLibro.recibir(lista);
+                const porFinca = lista.filter(x=>window.finLibro.belongs(x));
                 const fTipo = document.getElementById('filtro-fin-tipo').value;
                 const fCentro = document.getElementById('filtro-fin-centro').value;
-                const elegibles = porFinca.filter(x=>(fTipo==='Todos' || x.tipo===fTipo) && (fCentro==='Todos' || x.centro===fCentro));
+                const elegibles = porFinca.filter(window.finLibro.filtros).filter(x=>(fTipo==='Todos' || x.tipo===fTipo) && (fCentro==='Todos' || x.centro===fCentro));
                 const mostrados = elegibles.filter(x=>x.fecha?.startsWith(mes));
                 const resultado = filas => filas.reduce((n,x)=>n + (x.tipo==='Ingreso' ? 1 : x.tipo==='Egreso' ? -1 : 0)*Number(x.monto||0),0);
                 const ingreso = resultado(mostrados.filter(x=>x.tipo==='Ingreso'));
@@ -4559,18 +4561,8 @@
                 const actuales = porFinca.filter(x=>x.fecha?.startsWith(mesActual));
                 poner('kpi-dash-margen-fin',moneda(resultado(actuales)));
                 ['Agua Clara','El Sur'].forEach((f,i)=>poner('cmp-f'+i,moneda(resultado(actuales.filter(x=>(x.finca || 'Agua Clara')===f)))));
-                tbody.innerHTML = mostrados.length
-                    ? mostrados.map(x => `
-                        <tr>
-                            <td>${x.fecha || '--'}</td>
-                            <td><span style="color:${x.tipo === 'Ingreso' ? '#15803d' : '#dc2626'}; font-weight:700;">${x.tipo}</span></td>
-                            <td>${x.centro || '--'}</td>
-                            <td>${x.concepto || '--'}</td>
-                            <td style="font-weight:700; color:${x.tipo === 'Ingreso' ? '#15803d' : '#dc2626'};">${x.tipo === 'Ingreso' ? '+' : '-'}${window.formatearMoneda(x.monto || 0)}</td>
-                            <td><button type="button" onclick="window.borrarDocColeccion('finanzas_movimientos', '${x.id}', window.cargarFinanzas)" class="erp-btn-del">Borrar</button></td>
-                        </tr>
-                    `).join('')
-                    : `<tr><td colspan="6" style="text-align:center; padding:16px; color:#64748b;">Sin movimientos financieros registrados.</td></tr>`;
+                window.finLibro.resumen(mostrados);
+                window.finLibro.detalle(mostrados);
             } catch (err) {
                 console.warn('Error cargando finanzas:', err);
             }
@@ -4583,12 +4575,24 @@
             const centro = document.getElementById('fin-centro').value;
             const concepto = document.getElementById('fin-concepto').value.trim();
             const monto = parseFloat(document.getElementById('fin-monto').value) || 0;
-            const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
-
-            await addDoc(collection(db, 'finanzas_movimientos'), {
-                fecha, tipo, centro, concepto, monto, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
-            });
+            const fincaDoc = document.getElementById('fin-finca-reg').value;
+            const categoria = document.getElementById('fin-categoria').value.trim();
+            const activo = document.getElementById('fin-activo');
+            if(!fincaDoc || !categoria || !concepto || !(monto>0)) return;
+            const btn = e.target.querySelector('button[type="submit"]');
+            if(btn.disabled) return;
+            btn.disabled = true;
+            try {
+                await addDoc(collection(db, 'finanzas_movimientos'), {
+                    fecha, tipo, centro, concepto, monto, categoria, activoId: activo.value || null,
+                    activoNombre: activo.value ? activo.selectedOptions[0].textContent : null,
+                    finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                });
+            } catch {
+                window.mostrarToast('No se pudo guardar el movimiento.', 'warning');return;
+            } finally { btn.disabled=false; }
             e.target.reset();
+            window.finLibro.syncScope();
             window.inicializarFechasPorDefecto();
             window.cargarFinanzas();
             window.mostrarToast('Movimiento financiero guardado.');
