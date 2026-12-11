@@ -404,6 +404,18 @@
             table { border: 1px solid #ccc !important; width: 100% !important; }
             th, td { padding: 6px !important; font-size: 9pt !important; border-bottom: 1px solid #ddd !important; }
         }
+        #kpi-settings { width: min(26rem, 90vw); max-height: 80vh; overflow: auto; box-sizing: border-box; padding: 1.2rem; border: 1px solid var(--border-light); border-radius: 12px; color: inherit; }
+        #kpi-settings::backdrop { background: rgba(15,23,42,.5); }
+        body.modo-oscuro #kpi-settings { background: #111827; color: #e2e8f0; }
+        .kpi-options label { display: flex; align-items: center; gap: .6rem; cursor: pointer; min-height: 40px; }
+        .kpi-options input { width: auto; margin: 0; }
+        #kpi-eye svg { display: block; }
+        #kpi-eye[aria-pressed="true"] .eye-slash { display: none; }
+        [data-kpi-hidden] { display: none !important; }
+        @media print { #kpi-settings, #kpi-eye, #kpi-choose { display: none; } }
+        .erp-kpi-val.kpi-lines { white-space: pre-line; font-size: .95rem; line-height: 1.6; }
+        #detalle-lotes summary {cursor:pointer}
+        @media(max-width:650px){#detalle-lotes td{white-space:normal} table[aria-labelledby="kpi-lotes"] th:last-child, #detalle-lotes td:last-child{display:none}}
     </style>
 </head>
 <body>
@@ -460,10 +472,17 @@
             </div>
             <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
 
+                <button type="button" id="kpi-eye" class="header-util-btn" aria-label="Mostrar KPIs del módulo" aria-pressed="true" title="Ocultar KPIs del módulo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button>
+                <button type="button" id="kpi-choose" class="header-util-btn" aria-haspopup="dialog">Elegir KPIs</button>
                 <button type="button" id="btn-toggle-dark" class="header-util-btn" onclick="window.toggleModoOscuro()" title="Cambiar entre modo claro y oscuro">🌙 Oscuro</button>
                 <button id="btn-logout" style="background: transparent; border: 1px solid white; color: white; padding: 5px 10px; border-radius: 6px; cursor: pointer;">Salir</button>
             </div>
         </header>
+        <dialog id="kpi-settings" aria-labelledby="kpi-settings-title">
+            <h2 id="kpi-settings-title">Elegir KPIs</h2>
+            <div class="kpi-options"></div>
+            <form method="dialog"><button type="submit" class="btn-action">Listo</button></form>
+        </dialog>
 
         <!-- BARRA DE NAVEGACIÓN PRINCIPAL DE MÓDULOS -->
         <nav class="category-nav">
@@ -494,45 +513,45 @@
             <!-- MÓDULO 1: TORRE DE CONTROL -->
             <div id="tab-dashboard" class="section-view active">
                 <div class="erp-kpi-grid">
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Leche registrada hoy</span><div class="erp-kpi-val" id="dash-litros">—</div></div>
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Alertas de hato pendientes</span><div class="erp-kpi-val" id="dash-alertas">—</div></div>
                     <div class="erp-kpi-card green">
                         <span class="erp-kpi-label">Censo Activo en Finca</span>
                         <p id="kpi-dash-censo" class="erp-kpi-val">0</p>
                     </div>
                     <div class="erp-kpi-card red">
-                        <span class="erp-kpi-label">% Mortalidad</span>
+                        <span class="erp-kpi-label">Muertes registradas este mes</span>
                         <p id="kpi-mortalidad" class="erp-kpi-val">0.0%</p>
                     </div>
                     <div class="erp-kpi-card green">
-                        <span class="erp-kpi-label">% Natalidad</span>
+                        <span class="erp-kpi-label">Partos registrados este mes</span>
                         <p id="kpi-natalidad" class="erp-kpi-val">0.0%</p>
                     </div>
                     <div class="erp-kpi-card blue">
                         <span class="erp-kpi-label">GDP Promedio Hato</span>
                         <p id="kpi-gdp-promedio" class="erp-kpi-val">0.000 kg/d</p>
                     </div>
-                    <div class="erp-kpi-card red">
-                        <span class="erp-kpi-label">% Animales que Abortaron</span>
-                        <p id="kpi-dash-animales-aborto" class="erp-kpi-val">0.0%</p>
-                    </div>
+                    
                     <div class="erp-kpi-card amber">
-                        <span class="erp-kpi-label">Tasa de Abortos</span>
+                        <span class="erp-kpi-label">Abortos registrados este mes</span>
                         <p id="kpi-dash-tasa-abortos" class="erp-kpi-val">0.0%</p>
                     </div>
                     <div class="erp-kpi-card green">
-                        <span class="erp-kpi-label">% Preñez / Gestación</span>
+                        <span class="erp-kpi-label">Vientres actualmente gestantes</span>
                         <p id="kpi-dash-prenez" class="erp-kpi-val">0.0%</p>
                     </div>
                     <div class="erp-kpi-card blue">
-                        <span class="erp-kpi-label">Margen Neto Finanzas</span>
+                        <span class="erp-kpi-label">Resultado de movimientos del mes</span>
                         <p id="kpi-dash-margen-fin" class="erp-kpi-val">0.0%</p>
                     </div>
                 </div>
 
+                <div id="comparacion-fincas" hidden class="erp-table-wrap"><table class="erp-table"><caption>Comparación de fincas</caption><thead><tr><th>Finca</th><th>Activos</th><th>Leche hoy</th><th>Resultado del mes</th></tr></thead><tbody><tr><th>Agua Clara</th><td id="cmp-h0">—</td><td id="cmp-l0">—</td><td id="cmp-f0">—</td></tr><tr><th>El Sur</th><td id="cmp-h1">—</td><td id="cmp-l1">—</td><td id="cmp-f1">—</td></tr></tbody></table></div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
                     <div style="display: flex; flex-direction: column; gap: 20px;">
                         <div style="background: white; border-radius: 12px; border: 1px solid var(--border-light); padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
                             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #fde68a; padding-bottom: 10px; margin-bottom: 15px;">
-                                <h3 style="color: #b45309; margin: 0; font-size: 1.1rem;">🟡 Próximos Secados & Partos</h3>
+                                <h3 style="color: #b45309; margin: 0; font-size: 1.1rem;">🟡 Partos previstos en 30 días</h3>
                                 <span style="background: #fef3c7; color: #b45309; padding: 4px 12px; border-radius: 20px; font-size: 0.8rem; font-weight: bold;" id="dash-count-secado">0</span>
                             </div>
                             <div id="dash-list-secado" style="font-size: 0.85rem; max-height: 200px; overflow-y: auto;">
@@ -593,6 +612,9 @@
                 <!-- SUB-PÁGINA 1: INVENTARIO COMPLETO -->
                 <div id="subtab-inventario" class="modulo-hato" style="display: block;">
                     <div class="erp-kpi-grid">
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Animales en observación</span><div class="erp-kpi-val" id="h-observ">—</div></div>
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Partos previstos en 30 días</span><div class="erp-kpi-val" id="h-partos">—</div></div>
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Movimientos del mes</span><div class="erp-kpi-val" id="h-mov">—</div></div>
                         <div class="erp-kpi-card">
                             <span class="erp-kpi-label">Censo Total Activo</span>
                             <p id="kpi-total" class="erp-kpi-val">0</p>
@@ -622,18 +644,23 @@
                             <p id="kpi-hato-bajas" class="erp-kpi-val">0</p>
                         </div>
                         <div class="erp-kpi-card red">
-                            <span class="erp-kpi-label">Tasa Mortalidad</span>
+                            <span class="erp-kpi-label">Muertes registradas este mes</span>
                             <p id="kpi-hato-tasa-mortalidad" class="erp-kpi-val">0.0%</p>
                         </div>
-                        <div class="erp-kpi-card red">
-                            <span class="erp-kpi-label">% Animales que Abortaron</span>
-                            <p id="kpi-hato-animales-aborto" class="erp-kpi-val">0.0%</p>
-                        </div>
+                        
                         <div class="erp-kpi-card amber">
-                            <span class="erp-kpi-label">Tasa de Abortos</span>
-                            <p id="kpi-hato-tasa-abortos" class="erp-kpi-val">0.0%</p>
+                            <span class="erp-kpi-label">Abortos registrados este mes</span>
+                            <p id="kpi-hato-tasa-abortos" class="erp-kpi-val">—</p><div id="h-abortados"></div>
                         </div>
                     </div>
+
+                    <section class="erp-kpi-card" style="margin-bottom:1rem">
+                        <h3 class="erp-kpi-label" id="kpi-lotes">Animales por lote y categoría</h3>
+                        <div class="erp-table-wrap"><table class="erp-table" aria-labelledby="kpi-lotes">
+                            <thead><tr><th>Finca</th><th>Lote</th><th>Total activo</th><th>Animales por categoría</th></tr></thead>
+                            <tbody id="detalle-lotes"></tbody>
+                        </table></div>
+                    </section>
 
                     <div style="background: #fff1f2; border-radius: 12px; border: 1px solid #fecdd3; padding: 16px; margin-bottom: 20px;">
                         <h3 style="color: #be123c; margin-bottom: 10px; font-size: 0.95rem;">🏥 Animales en Observación Médica</h3>
@@ -1087,12 +1114,14 @@
                     <!-- SUBVISTA A: ORDEÑO DIARIO & RACIÓN -->
                     <div id="lech-subtab-diario" class="erp-module-body" style="margin-top: 0;">
                         <div class="erp-kpi-grid">
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Hoy frente al promedio diario previo</span><div class="erp-kpi-val" id="lech-semana">—</div></div>
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Último día de ordeño registrado</span><div class="erp-kpi-val" id="lech-ultimo">—</div></div>
                             <div class="erp-kpi-card green">
                                 <span class="erp-kpi-label">Producción Hoy</span>
                                 <p id="kpi-leche-hoy" class="erp-kpi-val">0.0 L</p>
                             </div>
                             <div class="erp-kpi-card blue">
-                                <span class="erp-kpi-label">Promedio / Vaca</span>
+                                <span class="erp-kpi-label">Litros por vaca y ordeño</span>
                                 <p id="kpi-leche-promedio" class="erp-kpi-val">0.0 L</p>
                             </div>
                             <div class="erp-kpi-card amber">
@@ -1100,7 +1129,7 @@
                                 <p id="kpi-leche-ingreso" class="erp-kpi-val">$0.00</p>
                             </div>
                             <div class="erp-kpi-card">
-                                <span class="erp-kpi-label">Margen s/ Ración (IOFC)</span>
+                                <span class="erp-kpi-label">Margen sobre ración por litro</span>
                                 <p id="kpi-leche-margen" class="erp-kpi-val">$0.00</p>
                             </div>
                             <div class="erp-kpi-card green">
@@ -1293,8 +1322,10 @@
 
                     <div class="erp-module-body">
                         <div class="erp-kpi-grid">
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Suplemento por cabeza y día · tandas activas</span><div class="erp-kpi-val" id="alim-dia">—</div></div>
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Tandas que terminan en 7 días</span><div class="erp-kpi-val" id="alim-fin">—</div></div>
                             <div class="erp-kpi-card amber">
-                                <span class="erp-kpi-label">Gasto Total Suplementación</span>
+                                <span class="erp-kpi-label">Costo de tandas iniciadas este mes</span>
                                 <p id="kpi-alim-total" class="erp-kpi-val">$0.00</p>
                             </div>
                             <div class="erp-kpi-card green">
@@ -1311,7 +1342,8 @@
                             </div>
                         </div>
 
-                        <form id="form-alimentacion" class="erp-form-grid">
+                        <details><summary>Asignaciones activas por lote</summary><div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Finca y lote</th><th>Animales</th><th>Kg asignados</th><th>Costo por cabeza</th><th>Próxima fecha de fin</th></tr></thead><tbody id="alim-resumen-lotes"></tbody></table></div></details>
+                            <form id="form-alimentacion" class="erp-form-grid">
                             <select id="alim-lote" title="Grupo o Lote destino" required></select>
                             <input type="text" id="alim-producto" list="lista-productos-alim" placeholder="Alimento (ej. Concentrado Levante, Nepe, Silo Cuba 22)" required>
                             <datalist id="lista-productos-alim">
@@ -1379,6 +1411,8 @@
 
             <!-- MÓDULO 4: PALMA & AGRONOMÍA -->
             <div id="tab-palma" class="section-view">
+                <div class="erp-kpi-grid">
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Cosecha del mes por cultivo y lote</span><div class="erp-kpi-val" id="agro-res">—</div></div><div class="erp-kpi-card"><span class="erp-kpi-label">Labores registradas</span><p class="erp-kpi-val" id="kpi-palma-cantidad">—</p></div></div>
                 <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light);">
                     <h2 style="color: #15803d; margin-top: 0;">🌴 Palma & Agronomía (El Sur / Agua Clara)</h2>
                     <p style="color: var(--text-muted); font-size: 0.9rem;">Gestión de 25 hectáreas de palma aceitera (variedades ASD Themba y Avalanche), fertilización y cultivos de ciclo corto (auyama y patilla).</p>
@@ -1401,6 +1435,8 @@
                                 <option value="Riego / Mantenimiento">Riego / Mantenimiento</option>
                             </select>
                             <select id="agro-lote" required><option value="">Cargando potreros...</option></select>
+                            <label>Unidad <select id="agro-unidad"><option value="">Sin especificar</option><option>kg</option><option>t</option><option>racimos</option><option>unidades</option></select></label>
+                            <label>Hectáreas productivas del lote <input id="agro-ha" type="number" min="0.01" step="0.01" placeholder="Opcional"></label>
                             <input type="number" id="agro-cantidad" placeholder="Cantidad (kg, ton o unid.)" step="0.1" required>
                             <button type="submit" class="erp-btn-primary">Registrar Labor</button>
                         </form>
@@ -1426,6 +1462,9 @@
 
             <!-- MÓDULO 5: OPERACIONES & ACTIVOS -->
             <div id="tab-operaciones" class="section-view">
+                <div class="erp-kpi-grid">
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Horas y gasoil por hora · mes</span><div class="erp-kpi-val" id="op-res">—</div></div>
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Próximo mantenimiento por horómetro</span><div class="erp-kpi-val" id="op-mant">—</div></div><div class="erp-kpi-card"><span class="erp-kpi-label">Operaciones registradas</span><p class="erp-kpi-val" id="kpi-operaciones-cantidad">—</p></div></div>
                 <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light);">
                     <h2 style="color: #b45309; margin-top: 0;">🚜 Operaciones, Maquinaria & Activos</h2>
                     <p style="color: var(--text-muted); font-size: 0.9rem;">Mantenimiento, horómetro y control de gasoil de tractores New Holland, camiones Ford Super Duty / Fortaleza, cercas eléctricas e infraestructura Starlink.</p>
@@ -1443,6 +1482,8 @@
                             </datalist>
                             <input type="number" id="op-horo-ini" placeholder="Horómetro Ini." step="0.1" required>
                             <input type="number" id="op-horo-fin" placeholder="Horómetro Fin." step="0.1" required>
+                            <label>Horómetro del último mantenimiento <input type="number" id="op-servicio" min="0" step="0.1" placeholder="Opcional"></label>
+                            <label>Intervalo de mantenimiento (h) <input id="op-intervalo" type="number" min="1" step="1" placeholder="Opcional"></label>
                             <input type="number" id="op-gasoil" placeholder="Combustible (L)" step="0.1" value="0">
                             <button type="submit" class="erp-btn-dark">Registrar Uso</button>
                         </form>
@@ -1468,12 +1509,15 @@
 
             <!-- MÓDULO 6: FINANZAS & COSTOS -->
             <div id="tab-finanzas" class="section-view">
+                <label>Mes de los movimientos <input id="fin-periodo" type="month" onchange="window.cargarFinanzas()"></label>
                 <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light);">
                     <h2 style="color: #7c2d12; margin-top: 0;">💰 Finanzas & Costos Operativos</h2>
                     <p style="color: var(--text-muted); font-size: 0.9rem;">Control de flujo de caja por centro de costo: ingresos por leche/ganado/cosechas vs. egresos de insumos, nómina y maquinaria.</p>
 
                     <div class="erp-module-body">
                         <div class="erp-kpi-grid">
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Cambio del resultado frente al mes anterior</span><div class="erp-kpi-val" id="fin-ant">—</div></div>
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Resultado por finca y centro</span><div class="erp-kpi-val" id="fin-centros">—</div></div>
                             <div class="erp-kpi-card green">
                                 <span class="erp-kpi-label">Ingresos Totales</span>
                                 <p id="kpi-fin-ingresos" class="erp-kpi-val">$0.00</p>
@@ -1483,11 +1527,11 @@
                                 <p id="kpi-fin-egresos" class="erp-kpi-val">$0.00</p>
                             </div>
                             <div class="erp-kpi-card">
-                                <span class="erp-kpi-label">Balance Neto</span>
+                                <span class="erp-kpi-label">Resultado de movimientos registrados</span>
                                 <p id="kpi-fin-balance" class="erp-kpi-val">$0.00</p>
                             </div>
                             <div class="erp-kpi-card blue">
-                                <span class="erp-kpi-label">Margen Neto (%)</span>
+                                <span class="erp-kpi-label">Resultado / ingresos</span>
                                 <p id="kpi-fin-margen" class="erp-kpi-val">0.0%</p>
                             </div>
                         </div>
@@ -1548,6 +1592,8 @@
 
             <!-- MÓDULO 7: DOCUMENTOS & PLANILLAS -->
             <div id="tab-documentos" class="section-view">
+                <div class="erp-kpi-grid">
+                        <div class="erp-kpi-card"><span class="erp-kpi-label">Documentos vencidos o por vencer en 30 días</span><div class="erp-kpi-val" id="doc-vence">—</div></div></div>
                 <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #bae6fd; padding-bottom: 15px; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;">
                         <div>
@@ -1568,7 +1614,8 @@
                         </div>
                     </div>
 
-                    <div id="contenedor-documentos" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
+                    <small>Documentos: <span id="kpi-documentos-cantidad">—</span></small>
+                            <div id="contenedor-documentos" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
                         <div style="grid-column: 1 / -1; text-align: center; padding: 30px; color: var(--text-muted);">
                             <span style="font-size: 2rem;">⏳</span><br>Cargando documentos de la nube...
                         </div>
@@ -1578,6 +1625,7 @@
 
             <!-- MÓDULO 8: BITÁCORA GENERAL DE OPERACIONES -->
             <div id="tab-bitacora" class="section-view">
+                <div class="erp-kpi-grid"></div>
                 <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #bbf7d0; padding-bottom: 15px; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;">
                         <div>
@@ -1585,6 +1633,8 @@
                             <span style="font-size: 0.85rem; color: var(--text-muted);">Registro cronológico de eventos en Agua Clara y El Sur.</span>
                         </div>
                         <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                            <small>Eventos: <span id="kpi-bitacora-cantidad">—</span></small>
+                            <label>Fecha <input type="date" id="bit-fecha" onchange="window.cargarBitacoraGeneral()"></label>
                             <select id="filtro-bitacora-tipo" onchange="window.cargarBitacoraGeneral()" style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-light); font-size: 0.85rem;">
                                 <option value="Todos">Todas las Operaciones</option>
                                 <option value="Inventario">📦 Inventario / Ganado</option>
@@ -1846,6 +1896,8 @@
                 <button onclick="document.getElementById('modal-animal').style.display='none'" style="background:none; border:none; font-size:1.5rem; cursor:pointer;">×</button>
             </div>
             <form id="form-animal">
+                <label>Origen del alta <select id="a-origen"><option>Inventario inicial</option><option>Compra</option><option>Nacimiento en finca</option></select></label>
+                <label>Fecha de ingreso <input type="date" id="a-ingreso"></label>
                 <input type="hidden" id="a-doc-id" value="">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <div class="form-field"><label>Finca</label><select id="a-finca-select"><option value="Agua Clara">Agua Clara</option><option value="El Sur">El Sur</option></select></div>
@@ -1972,7 +2024,8 @@
                 </div>
                 <div class="form-field" style="margin-top: 15px; background: #f0f9ff; padding: 15px; border-radius: 8px; border: 1px dashed #0ea5e9;">
                     <label style="color: #0369a1; font-weight: bold;">Seleccionar Archivo (PDF, Word, Excel, Imagen)</label>
-                    <input type="file" id="doc-archivo" required style="width: 100%; margin-top: 10px; font-size: 0.9rem;">
+                    <label>Vencimiento (opcional)<input type="date" id="doc-vencimiento"></label>
+                        <input type="file" id="doc-archivo" required style="width: 100%; margin-top: 10px; font-size: 0.9rem;">
                 </div>
 
                 <div id="barra-progreso-container" style="display: none; margin-top: 15px; background: #e2e8f0; border-radius: 4px; overflow: hidden; height: 10px;">
@@ -2095,6 +2148,7 @@
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <div class="form-field">
                         <label>Tipo de Evento</label>
+                        <label>Fecha prevista de parto (opcional)<input type="date" id="r-previsto"></label>
                         <select id="r-tipo" onchange="document.getElementById('div-tercio').style.display=this.value==='Palpación (+ Preñada)'?'block':'none'; document.getElementById('div-parto-cria').style.display=this.value==='Parto'?'block':'none';">
                             <option value="Palpación (+ Preñada)">Palpación (+ Preñada)</option>
                             <option value="Palpación (- Vacía)">Palpación (- Vacía)</option>
@@ -2288,6 +2342,25 @@
             return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
         };
 
+        window.agruparKpi = (filas, campos) => {
+            const grupos = new Map();
+            for (const fila of filas) {
+                const clave = JSON.stringify(campos.map(c => fila[c] || (c === 'finca' ? 'Agua Clara' : 'Sin asignar')));
+                if (!grupos.has(clave)) grupos.set(clave, []);
+                grupos.get(clave).push(fila);
+            }
+            return Array.from(grupos, ([clave, registros]) => [JSON.parse(clave).join(' · '), registros]);
+        };
+        window.kpiTexto = (id, valor) => {
+            const el = document.getElementById(id);
+            el.classList.toggle('kpi-lines', typeof valor === 'string' && (valor.length > 20 || valor.includes('\n')));
+            el.textContent = valor;
+        };
+        window.fechaMasDias = (fecha, dias) => {
+            const d = new Date(fecha + 'T12:00:00Z');
+            d.setUTCDate(d.getUTCDate() + dias);
+            return d.toISOString().slice(0,10);
+        };
         window.formatearMoneda = (val) => {
             const n = Number(val) || 0;
             return '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -2337,6 +2410,7 @@
             document.querySelectorAll('.section-view').forEach(s => s.classList.remove('active'));
             const target = document.getElementById('tab-' + tabName);
             if (target) target.classList.add('active');
+            window.refrescarOjoKpi?.();
 
             document.querySelectorAll('.cat-chip').forEach(c => c.classList.remove('active'));
             if (btnEl) {
@@ -2433,6 +2507,7 @@
             if (window.cargarOperaciones) window.cargarOperaciones();
             if (window.cargarFinanzas) window.cargarFinanzas();
             if (window.cargarBitacoraGeneral) window.cargarBitacoraGeneral();
+            if (document.getElementById('tab-documentos').classList.contains('active')) window.cargarDocumentos?.();
             if (window.cargarJornadasMangaPendientes) window.cargarJornadasMangaPendientes();
         };
 
@@ -2459,7 +2534,73 @@
             btnLogout.addEventListener('click', () => signOut(auth));
         }
 
+        function prepararSelectoresKpi(uid) {
+            const dialogo = document.getElementById('kpi-settings');
+            const opciones = dialogo.querySelector('.kpi-options');
+            const ojo = document.getElementById('kpi-eye');
+            const estados = new Map();
+            if (dialogo.open) dialogo.close();
+            for (const modulo of document.querySelectorAll('.section-view[id^="tab-"]')) {
+                const clave = 'gc-kpis:' + uid + ':' + modulo.id;
+                let prefs = {};
+                try { prefs = JSON.parse(localStorage.getItem(clave) || '{}') || {}; } catch {}
+                const tarjetas = [...modulo.querySelectorAll('.erp-kpi-card')].map(elemento => ({
+                    elemento,
+                    id: elemento.querySelector('.erp-kpi-val, .erp-kpi-label[id]').id,
+                    nombre: elemento.querySelector('.erp-kpi-label').textContent
+                }));
+                for (const id of ['kpi-natalidad', 'kpi-mortalidad', 'kpi-gdp-promedio', 'kpi-dash-prenez', 'kpi-dash-tasa-abortos', 'kpi-mautes', 'kpi-gestantes', 'kpi-hato-becerros', 'kpi-hato-ordeno', 'kpi-hato-toros', 'kpi-hato-bajas', 'kpi-hato-tasa-mortalidad', 'kpi-leche-ingreso', 'kpi-alim-activas', 'kpi-alim-levante', 'kpi-alim-becerros', 'kpi-palma-cantidad', 'kpi-operaciones-cantidad', 'kpi-fin-margen', 'kpi-lech-facturado', 'kpi-lech-litros-inv']) prefs[id] ??= false;
+                function aplicar() {
+                    for (const {elemento, id} of tarjetas) elemento.toggleAttribute('data-kpi-hidden', prefs.ocultar || prefs[id] === false);
+                    for (const grupo of modulo.querySelectorAll('.erp-kpi-grid')) grupo.toggleAttribute('data-kpi-hidden', !grupo.querySelector('.erp-kpi-card:not([data-kpi-hidden])'));
+                }
+                function guardar() {
+                    aplicar();
+                    try { localStorage.setItem(clave, JSON.stringify(prefs)); } catch {}
+                }
+                estados.set(modulo.id, {prefs, tarjetas, guardar});
+                aplicar();
+            }
+            const actual = () => estados.get(document.querySelector('.section-view.active')?.id);
+            window.refrescarOjoKpi = () => {
+                const disponible = !!actual()?.tarjetas.length;
+                ojo.hidden = !disponible;
+                document.getElementById('kpi-choose').hidden = !disponible;
+                const visible = !actual()?.prefs.ocultar;
+                ojo.setAttribute('aria-pressed', String(visible));
+                ojo.title = visible ? 'Ocultar KPIs del módulo' : 'Mostrar KPIs del módulo';
+            };
+            window.refrescarOjoKpi();
+            ojo.onclick = () => {
+                const estado = actual();
+                if (!estado) return;
+                estado.prefs.ocultar = !estado.prefs.ocultar;
+                estado.guardar();
+                window.refrescarOjoKpi();
+            };
+            document.getElementById('kpi-choose').onclick = () => {
+                const estado = actual();
+                if (!estado) return;
+                dialogo.querySelector('h2').textContent = 'KPIs · ' + document.querySelector('.cat-chip.active').textContent.trim();
+                opciones.replaceChildren();
+                for (const {id, nombre} of estado.tarjetas) {
+                    const etiqueta = document.createElement('label');
+                    const casilla = document.createElement('input');
+                    casilla.type = 'checkbox';
+                    casilla.checked = estado.prefs[id] !== false;
+                    casilla.onchange = () => {
+                        estado.prefs[id] = casilla.checked;
+                        estado.guardar();
+                    };
+                    etiqueta.append(casilla, nombre);
+                    opciones.append(etiqueta);
+                }
+                dialogo.showModal();
+            };
+        }
+
         onAuthStateChanged(auth, (user) => {
+            if (user) prepararSelectoresKpi(user.uid);
             const loginScreen = document.getElementById('login-screen');
             const appContainer = document.getElementById('app-container');
             if (user) {
@@ -2635,6 +2776,7 @@
                     if (Array.isArray(data.vacunas) && data.vacunas.length) window.vacunasCache = data.vacunas;
                 }
                 window.renderizarConfiguracionUI();
+                window.actualizarKPIsDashboard();
             });
         };
 
@@ -2755,12 +2897,46 @@
             }
         };
 
+        function actualizarLotes(activos) {
+            const fincas = window.fincaActual === 'Global' ? ['Agua Clara', 'El Sur'] : [window.fincaActual];
+            const grupos = new Map(fincas.map(finca => [finca, new Map(window.lotesCache.map(lote => [lote, new Map()]))]));
+            for (const animal of activos) {
+                const lotes = grupos.get(fincas.length === 1 ? fincas[0] : animal.finca || 'Agua Clara');
+                const lote = String(animal.lote || '').trim() || 'General';
+                const categoria = String(animal.categoria || '').trim() || 'Sin categoría';
+                if (!lotes.has(lote)) lotes.set(lote, new Map());
+                const categorias = lotes.get(lote);
+                categorias.set(categoria, (categorias.get(categoria) || 0) + 1);
+            }
+            const filas = document.createDocumentFragment();
+            for (const [finca, lotes] of grupos) {
+                for (const lote of [...lotes.keys()].sort((a,b) => a.localeCompare(b, 'es', {numeric:true}))) {
+                    const categorias = [...lotes.get(lote)].sort(([a],[b]) => a.localeCompare(b, 'es'));
+                    const total = categorias.reduce((suma, [, cantidad]) => suma + cantidad, 0);
+                    const fila = document.createElement('tr');
+                    for (const valor of [finca, lote, total, categorias.map(([nombre, cantidad]) => nombre + ': ' + cantidad).join(' · ') || '—']) {
+                        fila.insertCell().textContent = valor;
+                    }
+                    const detalle = document.createElement('details');
+                    const resumen = document.createElement('summary');
+                    resumen.textContent = lote;
+                    detalle.append(resumen, categorias.map(([nombre,n]) => nombre + ': ' + n).join(' · ') || 'Sin animales');
+                    fila.cells[1].replaceChildren(detalle);
+                    filas.append(fila);
+                }
+            }
+            document.getElementById('detalle-lotes').replaceChildren(filas);
+        }
+
         // KPIs TORRE DE CONTROL + INVENTARIO
         window.actualizarKPIsDashboard = () => {
             const lista = filtrarPorFinca(window.inventarioCache);
             const activos = lista.filter(a => !(a.estado || '').includes('Baja'));
+            actualizarLotes(activos);
+            document.getElementById('comparacion-fincas').hidden = window.fincaActual !== 'Global';
+            ['Agua Clara','El Sur'].forEach((f,i)=>window.kpiTexto('cmp-h'+i, activos.filter(a=>(a.finca || 'Agua Clara')===f).length));
             const bajas = lista.filter(a => (a.estado || '').includes('Baja'));
-            const muertes = bajas.filter(a => (a.tipoSalida || '').toLowerCase().includes('muerte') || (a.motivoBaja || '').toLowerCase().includes('muerte'));
+            const muertes = bajas.filter(a => a.tipoSalida ? a.tipoSalida === 'Muerte' : /muerte/i.test((a.estado || '')+' '+(a.motivoBaja || '')));
 
             const becerros = activos.filter(a => ['Becerro', 'Becerra'].includes(a.categoria));
             const mautes = activos.filter(a => ['Maute', 'Mauta', 'Novilla'].includes(a.categoria));
@@ -2769,18 +2945,10 @@
             const toros = activos.filter(a => a.categoria === 'Toro Reproductor');
             const gestantes = activos.filter(a => (a.estado || '').includes('Gestante'));
 
-            let totalAbortos = 0;
-            let animalesConAborto = 0;
             let sumaGDP = 0;
             let conteoGDP = 0;
 
             lista.forEach(a => {
-                const evs = Array.isArray(a.eventosRepro) ? a.eventosRepro : [];
-                const ab = evs.filter(e => e.tipo === 'Aborto').length;
-                if (ab > 0) {
-                    totalAbortos += ab;
-                    animalesConAborto++;
-                }
                 const pes = Array.isArray(a.pesajes) ? a.pesajes : [];
                 if (pes.length >= 2) {
                     const p1 = pes[pes.length - 2];
@@ -2794,24 +2962,30 @@
                 }
             });
 
-            const totalBase = Math.max(1, activos.length + bajas.length);
-            const vientresTotales = Math.max(1, vacas.length + activos.filter(a => a.categoria === 'Novilla').length);
-
-            const pctMortalidad = ((muertes.length / totalBase) * 100).toFixed(1);
-            const pctNatalidad = ((becerros.length / vientresTotales) * 100).toFixed(1);
-            const pctPrenez = ((gestantes.length / vientresTotales) * 100).toFixed(1);
-            const pctAnimAborto = ((animalesConAborto / vientresTotales) * 100).toFixed(1);
-            const pctTasaAbortos = ((totalAbortos / vientresTotales) * 100).toFixed(1);
+            const hoyISO = window.hoyISO(), mes = hoyISO.slice(0,7);
+            const enMes = fecha => String(fecha || '').startsWith(mes) && fecha <= hoyISO;
+            const eventos = lista.flatMap(a => (a.eventosRepro || []).filter(e => enMes(e.fecha)));
+            const partos = eventos.filter(e => e.tipo === 'Parto').length;
+            const abortos = eventos.filter(e => e.tipo === 'Aborto').length;
+            const salidas = bajas.filter(a => enMes(a.fechaSalida));
+            const muertesMes = muertes.filter(a => enMes(a.fechaSalida)).length;
+            const compras = lista.filter(a => a.origenAlta === 'Compra' && enMes(a.fechaIngreso)).length;
+            const vientres = [...vacas, ...activos.filter(a => a.categoria === 'Novilla')];
+            const pctPrenez = vientres.length ? (100 * vientres.filter(a => (a.estado || '').includes('Gestante')).length / vientres.length).toFixed(1) + '%' : '—';
+            const proximos = gestantes.filter(a => a.partoPrevisto >= hoyISO && a.partoPrevisto <= window.fechaMasDias(hoyISO,30));
+            const sinFecha = gestantes.filter(a => !a.partoPrevisto).length;
+            window.kpiTexto('h-partos', proximos.length + (sinFecha ? ' · ' + sinFecha + ' sin fecha prevista' : ''));
+            const nacidos = lista.filter(a => (a.origenAlta === 'Nacimiento en finca' || (!a.origenAlta && a.madre)) && enMes(a.nacimiento)).length;
+            window.kpiTexto('h-mov', ['Crías identificadas: ' + nacidos, 'Compras registradas: ' + compras, 'Ventas: ' + salidas.filter(a => a.tipoSalida?.startsWith('Venta')).length, 'Muertes: ' + muertesMes, 'Traslados externos: ' + salidas.filter(a => a.tipoSalida === 'Traslado').length].join('\n'));
             const gdpProm = conteoGDP > 0 ? (sumaGDP / conteoGDP).toFixed(3) : '0.000';
 
             const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
             setText('kpi-dash-censo', activos.length);
-            setText('kpi-mortalidad', pctMortalidad + '%');
-            setText('kpi-natalidad', pctNatalidad + '%');
+            setText('kpi-mortalidad', muertesMes);
+            setText('kpi-natalidad', partos);
             setText('kpi-gdp-promedio', gdpProm + ' kg/d');
-            setText('kpi-dash-animales-aborto', pctAnimAborto + '%');
-            setText('kpi-dash-tasa-abortos', pctTasaAbortos + '%');
-            setText('kpi-dash-prenez', pctPrenez + '%');
+            setText('kpi-dash-tasa-abortos', abortos);
+            setText('kpi-dash-prenez', pctPrenez);
 
             setText('kpi-total', activos.length);
             setText('kpi-mautes', mautes.length);
@@ -2820,12 +2994,21 @@
             setText('kpi-hato-ordeno', ordeno.length);
             setText('kpi-hato-toros', toros.length);
             setText('kpi-hato-bajas', bajas.length);
-            setText('kpi-hato-tasa-mortalidad', pctMortalidad + '%');
-            setText('kpi-hato-animales-aborto', pctAnimAborto + '%');
-            setText('kpi-hato-tasa-abortos', pctTasaAbortos + '%');
+            setText('kpi-hato-tasa-mortalidad', muertesMes);
+            setText('kpi-hato-tasa-abortos', abortos);
+            const abortados = document.getElementById('h-abortados');
+            abortados.replaceChildren();
+            for (const animal of lista.filter(a=>(a.eventosRepro || []).some(e=>e.tipo==='Aborto' && enMes(e.fecha)))) {
+                const boton = document.createElement('button');
+                boton.type = 'button';
+                boton.textContent = '#' + animal.arete;
+                boton.onclick = ()=>window.abrirFichaAnimal(animal.id);
+                abortados.append(boton);
+            }
 
             // Alertas médicas
             const enfermos = activos.filter(a => a.estadoSalud && !a.estadoSalud.includes('Sano'));
+            window.kpiTexto('h-observ', enfermos.length);
             const panelAlertas = document.getElementById('panel-alertas');
             if (panelAlertas) {
                 panelAlertas.innerHTML = enfermos.length
@@ -2835,10 +3018,10 @@
 
             // Próximos partos / secados
             const listSecado = document.getElementById('dash-list-secado');
-            setText('dash-count-secado', gestantes.length);
+            setText('dash-count-secado', proximos.length);
             if (listSecado) {
-                listSecado.innerHTML = gestantes.length
-                    ? gestantes.slice(0, 8).map(v => `<div style="padding:6px 0; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between;"><span>🐮 Arete <strong>#${v.arete}</strong> (${v.lote || 'General'})</span><span style="color:#b45309; font-weight:700;">Gestante</span></div>`).join('')
+                listSecado.innerHTML = proximos.length
+                    ? proximos.slice(0, 8).map(v => `<div style="padding:6px 0; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between;"><span>🐮 Arete <strong>#${v.arete}</strong> (${v.lote || 'General'})</span><span style="color:#b45309; font-weight:700;">Gestante</span></div>`).join('')
                     : `<p style="color:var(--text-muted); margin:0;">Sin vientres marcados en gestación cercana.</p>`;
             }
 
@@ -2849,6 +3032,7 @@
                 const dias = b.nacimiento ? Math.floor((hoy - new Date(b.nacimiento)) / 86400000) : 0;
                 return pesoOk || dias >= 210;
             });
+            window.kpiTexto('dash-alertas', new Set([...enfermos,...proximos,...destetables].map(a=>a.id)).size);
             const listDestete = document.getElementById('dash-list-destete');
             setText('dash-count-destete', destetables.length);
             if (listDestete) {
@@ -2949,6 +3133,7 @@
 
                 await addDoc(collection(db, 'animales'), {
                     arete, finca, lote, chipRfid, categoria, color, nacimiento,
+                    origenAlta: document.getElementById("a-origen").value, fechaIngreso: document.getElementById("a-ingreso").value || window.hoyISO(),
                     pesoActual: peso,
                     pesajes,
                     padre, madre, estado,
@@ -3107,7 +3292,7 @@
                             lote: animalFichaActual.lote || 'General',
                             categoria: criaSexo,
                             color: animalFichaActual.color || '',
-                            nacimiento: fecha,
+                            nacimiento: fecha, origenAlta: "Nacimiento en finca",
                             pesoActual: criaPeso,
                             pesajes: [{ fecha, peso: criaPeso }],
                             madre: animalFichaActual.arete,
@@ -3121,7 +3306,7 @@
                 }
 
                 const eventosRepro = [...(animalFichaActual.eventosRepro || []), { tipo, fecha, detalle }];
-                await updateDoc(doc(db, 'animales', animalFichaActual.id), { eventosRepro, estado: nuevoEstado, categoria: nuevaCategoria });
+                await updateDoc(doc(db, 'animales', animalFichaActual.id), { eventosRepro, estado: nuevoEstado, categoria: nuevaCategoria, partoPrevisto: tipo === 'Palpación (+ Preñada)' ? (document.getElementById('r-previsto').value || animalFichaActual.partoPrevisto || '') : nuevoEstado === 'Gestante' ? (animalFichaActual.partoPrevisto || '') : '' });
                 await window.registrarBitacora('Inventario', `Evento ${tipo} en Arete #${animalFichaActual.arete}: ${detalle}`);
                 formRepro.style.display = 'none';
                 window.mostrarToast(`Evento ${tipo} guardado.`);
@@ -3769,25 +3954,32 @@
                 const filtrados = registros.filter(perteneceFinca);
                 const hoyStr = window.hoyISO();
                 const regsHoy = filtrados.filter(r => r.fecha === hoyStr);
-                const baseCalc = regsHoy.length ? regsHoy : filtrados.slice(0, 1);
-
-                const litrosBase = baseCalc.reduce((s, r) => s + (Number(r.litros) || 0), 0);
-                const vacasBase = baseCalc.reduce((s, r) => s + (Number(r.vacas) || 0), 0);
-                const ingresoBase = baseCalc.reduce((s, r) => s + ((Number(r.litros) || 0) * (Number(r.precio) || 0.68)), 0);
-                const costoRacionBase = baseCalc.reduce((s, r) => s + (Number(r.costoRacion) || 0), 0);
-                const promVaca = vacasBase > 0 ? (litrosBase / vacasBase).toFixed(1) : '0.0';
-                const margenIOFC = ingresoBase - costoRacionBase;
-
-                document.getElementById('kpi-leche-hoy').textContent = `${litrosBase.toFixed(1)} L`;
-                document.getElementById('kpi-leche-promedio').textContent = `${promVaca} L`;
-                document.getElementById('kpi-leche-ingreso').textContent = window.formatearMoneda(ingresoBase);
-                document.getElementById('kpi-leche-margen').textContent = window.formatearMoneda(margenIOFC);
+                const suma = (arr, campo) => arr.reduce((total,r)=>total+(Number(r[campo])||0),0);
+                const litros = suma(regsHoy,'litros'), vacas = suma(regsHoy,'vacas');
+                const ingreso = regsHoy.reduce((total,r)=>total+Number(r.litros || 0)*Number(r.precio ?? 0.68),0);
+                const dinero = window.formatearMoneda, mostrar = window.kpiTexto;
+                const actual = regsHoy.length ? litros.toFixed(1) + ' L' : 'Sin ordeño registrado hoy';
+                mostrar('kpi-leche-hoy', actual); mostrar('dash-litros',actual);
+                mostrar('kpi-leche-promedio', vacas && regsHoy.every(r=>Number(r.vacas)>0) ? (litros/vacas).toFixed(1)+' L' : '—');
+                mostrar('kpi-leche-ingreso',regsHoy.length ? dinero(ingreso) : '—');
+                mostrar('kpi-leche-margen',litros ? dinero((ingreso-suma(regsHoy,'costoRacion'))/litros)+'/L' : '—');
+                const anterior = window.fechaMasDias(hoyStr,-7);
+                const previos = filtrados.filter(r => r.fecha >= anterior && r.fecha < hoyStr);
+                const dias = new Set(previos.map(r=>r.fecha)).size;
+                const promedio = dias ? suma(previos,'litros')/dias : 0;
+                mostrar('lech-semana',dias ? promedio.toFixed(1)+' L/día · '+dias+'/7 días registrados' + (regsHoy.length && promedio ? ' · hoy '+((litros/promedio-1)*100).toFixed(1)+'%' : '') : 'Sin registros previos');
+                const ultimo = filtrados.find(r=>r.fecha && r.fecha<=hoyStr)?.fecha;
+                mostrar('lech-ultimo',ultimo ? ultimo+' · '+suma(filtrados.filter(r=>r.fecha===ultimo),'litros').toFixed(1)+' L' : 'Sin registros');
+                ['Agua Clara','El Sur'].forEach((f,i)=>{
+                    const filas = regsHoy.filter(r=>(r.finca || 'Agua Clara')===f);
+                    mostrar('cmp-l'+i,filas.length ? suma(filas,'litros').toFixed(1)+' L' : 'Sin registro');
+                });
 
                 tbody.innerHTML = filtrados.length
                     ? filtrados.map(r => {
                         const l = Number(r.litros) || 0;
                         const v = Number(r.vacas) || 0;
-                        const p = Number(r.precio) || 0.68;
+                        const p = Number(r.precio ?? 0.68);
                         const cR = Number(r.costoRacion) || 0;
                         const ing = l * p;
                         const marg = ing - cR;
@@ -3822,7 +4014,7 @@
                 const turno = document.getElementById('lech-turno').value;
                 const vacas = parseInt(document.getElementById('lech-vacas').value) || 0;
                 const litros = parseFloat(document.getElementById('lech-litros').value) || 0;
-                const precio = parseFloat(document.getElementById('lech-precio').value) || 0.68;
+                const precio = Number(document.getElementById('lech-precio').value);
                 const destino = document.getElementById('lech-destino').value;
                 const racion = document.getElementById('lech-racion').value;
                 const costoRacion = parseFloat(document.getElementById('lech-costo-racion').value) || 0;
@@ -4078,13 +4270,35 @@
                 const hoy = window.hoyISO();
 
                 if (fGrupo !== 'Todos') filtrados = filtrados.filter(x => x.lote === fGrupo);
-                if (fEstado === 'Activa') filtrados = filtrados.filter(x => (x.fechaFin || hoy) >= hoy);
+                if (fEstado === 'Activa') filtrados = filtrados.filter(x => x.fechaInicio <= hoy && x.fechaFin >= hoy);
                 if (fEstado === 'Finalizada') filtrados = filtrados.filter(x => (x.fechaFin || hoy) < hoy);
 
-                const totalGasto = filtrados.reduce((s, x) => s + (Number(x.costo) || 0), 0);
-                const activas = filtrados.filter(x => (x.fechaFin || hoy) >= hoy).length;
-                const gastoLev = filtrados.filter(x => (x.lote || '').toLowerCase().includes('levante') || (x.lote || '').toLowerCase().includes('maute')).reduce((s, x) => s + (Number(x.costo) || 0), 0);
-                const gastoBec = filtrados.filter(x => (x.lote || '').toLowerCase().includes('becerr')).reduce((s, x) => s + (Number(x.costo) || 0), 0);
+                const vigentes = filtrados.filter(x=>x.fechaInicio <= hoy && x.fechaFin >= hoy);
+                const finSemana = window.fechaMasDias(hoy,7);
+                window.kpiTexto('alim-fin',vigentes.filter(x=>x.fechaFin<=finSemana).length);
+                const costoDia = x => {
+                    const dias = (Date.parse(x.fechaFin) - Date.parse(x.fechaInicio))/86400000 + 1;
+                    return dias > 0 && x.animales > 0 && x.costo != null ? x.costo / dias / x.animales : null;
+                };
+                const porLote = window.agruparKpi(vigentes,['finca','lote']).map(([nombre, tandas]) => {
+                    const costos = tandas.map(costoDia);
+                    return nombre + ': ' + (costos.includes(null) ? 'Datos incompletos' : window.formatearMoneda(costos.reduce((a,b)=>a+b,0))+'/cab./día');
+                });
+                window.kpiTexto('alim-dia',porLote.join('\n') || 'Sin tandas activas');
+                const resumen = document.getElementById('alim-resumen-lotes');
+                resumen.replaceChildren();
+                for (const [nombre,tandas] of window.agruparKpi(vigentes,['finca','lote'])) {
+                    const censos = [...new Set(tandas.map(x=>Number(x.animales)||0))];
+                    const kg = tandas.reduce((n,x)=>n+Number(x.sacos||0)*Number(x.kgSaco||40),0);
+                    const costo = tandas.reduce((n,x)=>n+Number(x.costo||0),0);
+                    const fila = resumen.insertRow();
+                    const fin = tandas.map(x=>x.fechaFin).sort()[0];
+                    for (const dato of [nombre,censos.length===1 && censos[0] ? censos[0] : 'Revisar censo',kg.toFixed(1),censos.length===1 && censos[0] ? window.formatearMoneda(costo/censos[0]) : '—',fin]) fila.insertCell().textContent=dato;
+                }
+                const totalGasto = filtrados.filter(x=>x.fechaInicio?.startsWith(hoy.slice(0,7)) && x.fechaInicio<=hoy).reduce((s, x) => s + (Number(x.costo) || 0), 0);
+                const activas = vigentes.length;
+                const gastoLev = filtrados.filter(x => /levante|maute/i.test(x.lote) && x.fechaInicio?.startsWith(hoy.slice(0,7))).reduce((s, x) => s + (Number(x.costo) || 0), 0);
+                const gastoBec = filtrados.filter(x => /becerr/i.test(x.lote) && x.fechaInicio?.startsWith(hoy.slice(0,7))).reduce((s, x) => s + (Number(x.costo) || 0), 0);
 
                 document.getElementById('kpi-alim-total').textContent = window.formatearMoneda(totalGasto);
                 document.getElementById('kpi-alim-activas').textContent = activas;
@@ -4093,7 +4307,7 @@
 
                 tbody.innerHTML = filtrados.length
                     ? filtrados.map(x => {
-                        const activa = (x.fechaFin || hoy) >= hoy;
+                        const activa = x.fechaInicio <= hoy && x.fechaFin >= hoy;
                         const kgTot = (Number(x.sacos) || 0) * (Number(x.kgSaco) || 40);
                         return `
                             <tr>
@@ -4102,8 +4316,8 @@
                                 <td>${x.sacos} sacos (${kgTot.toFixed(0)} kg)</td>
                                 <td>${x.fechaInicio || '--'} → ${x.fechaFin || '--'}</td>
                                 <td>${x.animales ? `${x.animales} cab.` : '--'}</td>
-                                <td>${window.formatearMoneda(x.costo || 0)}</td>
-                                <td><span style="background:${activa ? '#dcfce7' : '#f1f5f9'}; color:${activa ? '#166534' : '#475569'}; padding:2px 8px; border-radius:12px; font-size:0.75rem; font-weight:700;">${activa ? 'Activa' : 'Finalizada'}</span></td>
+                                <td>${window.formatearMoneda(x.costo || 0)} · ${x.animales > 0 ? window.formatearMoneda(x.costo/x.animales)+'/cab.' : 'Sin censo'}</td>
+                                <td><span style="background:${activa ? '#dcfce7' : '#f1f5f9'}; color:${activa ? '#166534' : '#475569'}; padding:2px 8px; border-radius:12px; font-size:0.75rem; font-weight:700;">${activa ? 'Activa' : x.fechaInicio > hoy ? 'Programada' : 'Finalizada'}</span></td>
                                 <td><button type="button" onclick="window.borrarDocColeccion('alimentacion_lotes', '${x.id}', window.cargarAlimentacion)" class="erp-btn-del">Borrar</button></td>
                             </tr>
                         `;
@@ -4153,11 +4367,26 @@
         window.cargarAgronomia = async () => {
             const tbody = document.getElementById('tbody-agronomia');
             if (!tbody) return;
+            document.getElementById('kpi-palma-cantidad').textContent = '—';
             try {
                 const snap = await getDocs(collection(db, 'agronomia_labores'));
                 const lista = [];
                 snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
                 const filtrados = lista.filter(perteneceFinca);
+                document.getElementById('kpi-palma-cantidad').textContent = filtrados.length;
+                const cosechas = filtrados.filter(x=>x.fecha?.startsWith(window.hoyISO().slice(0,7)) && x.labor?.startsWith('Cosecha'));
+                const filas = window.agruparKpi(cosechas,['finca','cultivo','lote']).map(([nombre,grupo])=>{
+                    const sumas = window.agruparKpi(grupo,['unidad']).map(([unidad,items]) =>
+                        unidad === 'Sin asignar' ? items.length+' registro(s) sin unidad' : items.reduce((n,x)=>n+Number(x.cantidad||0),0)+' '+unidad);
+                    if (grupo[0].cultivo?.includes('Palma')) {
+                        const areas = new Set(grupo.map(x=>Number(x.hectareas)).filter(n=>n>0));
+                        const pesoConocido = grupo.every(x=>['kg','t'].includes(x.unidad));
+                        const toneladas = grupo.reduce((n,x)=>n+Number(x.cantidad||0)*(x.unidad==='kg' ? 0.001 : 1),0);
+                        sumas.push(areas.size===1 && pesoConocido ? (toneladas/[...areas][0]).toFixed(2)+' t/ha' : 'Rendimiento pendiente de peso o área uniforme');
+                    }
+                    return nombre+': '+sumas.join(' · ');
+                });
+                window.kpiTexto('agro-res',filas.join('\n') || 'Sin cosecha registrada este mes');
                 tbody.innerHTML = filtrados.length
                     ? filtrados.map(x => `
                         <tr>
@@ -4185,7 +4414,7 @@
             const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
             await addDoc(collection(db, 'agronomia_labores'), {
-                fecha, cultivo, labor, lote, cantidad, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                fecha, cultivo, labor, lote, cantidad, unidad: document.getElementById('agro-unidad').value, hectareas: Number(document.getElementById('agro-ha').value) || null, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
             });
             await window.registrarBitacora('Agronomia', `${labor} en ${cultivo} (${lote}): ${cantidad}`);
             e.target.reset();
@@ -4198,11 +4427,27 @@
         window.cargarOperaciones = async () => {
             const tbody = document.getElementById('tbody-operaciones');
             if (!tbody) return;
+            document.getElementById('kpi-operaciones-cantidad').textContent = '—';
             try {
                 const snap = await getDocs(collection(db, 'operaciones_maquinaria'));
                 const lista = [];
                 snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
                 const filtrados = lista.filter(perteneceFinca);
+                document.getElementById('kpi-operaciones-cantidad').textContent = filtrados.length;
+                const uso = [], servicios = [];
+                for (const [nombre,registros] of window.agruparKpi(filtrados,['finca','equipo'])) {
+                    const mes = registros.filter(x=>x.fecha?.startsWith(window.hoyISO().slice(0,7)));
+                    const horas = mes.reduce((n,x)=>n+Math.max(0,x.horoFin-x.horoIni),0);
+                    const litros = mes.reduce((n,x)=>n+Number(x.gasoil||0),0);
+                    if (mes.length) uso.push(nombre+': '+horas.toFixed(1)+' h · '+(horas ? (litros/horas).toFixed(1)+' L/h' : 'Sin horas válidas'));
+                    const plan = registros.filter(x=>x.servicio!=null && x.intervalo>0).sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)) || b.horoFin-a.horoFin)[0];
+                    if (plan) {
+                        const faltan = Number(plan.servicio)+Number(plan.intervalo)-Math.max(...registros.map(x=>Number(x.horoFin)||0));
+                        servicios.push(nombre+': '+(faltan<=0 ? 'Vencido o pendiente' : faltan.toFixed(1)+' h restantes'));
+                    }
+                }
+                window.kpiTexto('op-res',uso.join('\n') || 'Sin uso registrado este mes');
+                window.kpiTexto('op-mant',servicios.join('\n') || 'Sin mantenimiento programado');
                 tbody.innerHTML = filtrados.length
                     ? filtrados.map(x => {
                         const horas = Math.max(0, (Number(x.horoFin) || 0) - (Number(x.horoIni) || 0));
@@ -4232,8 +4477,15 @@
             const gasoil = parseFloat(document.getElementById('op-gasoil').value) || 0;
             const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
+            const servicioTxt = document.getElementById('op-servicio').value;
+            const intervaloTxt = document.getElementById('op-intervalo').value;
+            const servicio = servicioTxt === '' ? null : Number(servicioTxt);
+            const intervalo = intervaloTxt === '' ? null : Number(intervaloTxt);
+            if (horoFin < horoIni || (servicio === null) !== (intervalo === null) || servicio > horoFin) {
+                window.mostrarToast('Revisa los horómetros y completa ambos datos del mantenimiento.', 'warning'); return;
+            }
             await addDoc(collection(db, 'operaciones_maquinaria'), {
-                fecha, equipo, horoIni, horoFin, gasoil, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+                fecha, equipo, horoIni, horoFin, gasoil, servicio, intervalo, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
             });
             await window.registrarBitacora('Maquinaria', `${equipo}: horómetro ${horoIni}→${horoFin}, gasoil ${gasoil} L`);
             e.target.reset();
@@ -4252,25 +4504,28 @@
                 snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
                 lista.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
 
+                const selector = document.getElementById('fin-periodo');
+                const mesActual = window.hoyISO().slice(0,7);
+                if (!selector.value) selector.value = mesActual;
+                const mes = selector.value, mesAntes = window.fechaMasDias(mes+'-01',-1).slice(0,7);
                 const porFinca = lista.filter(perteneceFinca);
-                const ingresosTot = porFinca.filter(x => x.tipo === 'Ingreso').reduce((s, x) => s + (Number(x.monto) || 0), 0);
-                const egresosTot = porFinca.filter(x => x.tipo === 'Egreso').reduce((s, x) => s + (Number(x.monto) || 0), 0);
-                const balance = ingresosTot - egresosTot;
-                const margen = ingresosTot > 0 ? ((balance / ingresosTot) * 100).toFixed(1) : '0.0';
-
-                document.getElementById('kpi-fin-ingresos').textContent = window.formatearMoneda(ingresosTot);
-                document.getElementById('kpi-fin-egresos').textContent = window.formatearMoneda(egresosTot);
-                document.getElementById('kpi-fin-balance').textContent = window.formatearMoneda(balance);
-                document.getElementById('kpi-fin-margen').textContent = `${margen}%`;
-                const kpiDashMargen = document.getElementById('kpi-dash-margen-fin');
-                if (kpiDashMargen) kpiDashMargen.textContent = `${margen}%`;
-
-                const fTipo = document.getElementById('filtro-fin-tipo')?.value || 'Todos';
-                const fCentro = document.getElementById('filtro-fin-centro')?.value || 'Todos';
-                let mostrados = porFinca;
-                if (fTipo !== 'Todos') mostrados = mostrados.filter(x => x.tipo === fTipo);
-                if (fCentro !== 'Todos') mostrados = mostrados.filter(x => x.centro === fCentro);
-
+                const fTipo = document.getElementById('filtro-fin-tipo').value;
+                const fCentro = document.getElementById('filtro-fin-centro').value;
+                const elegibles = porFinca.filter(x=>(fTipo==='Todos' || x.tipo===fTipo) && (fCentro==='Todos' || x.centro===fCentro));
+                const mostrados = elegibles.filter(x=>x.fecha?.startsWith(mes));
+                const resultado = filas => filas.reduce((n,x)=>n + (x.tipo==='Ingreso' ? 1 : x.tipo==='Egreso' ? -1 : 0)*Number(x.monto||0),0);
+                const ingreso = resultado(mostrados.filter(x=>x.tipo==='Ingreso'));
+                const egreso = -resultado(mostrados.filter(x=>x.tipo==='Egreso'));
+                const saldo = ingreso-egreso;
+                const moneda = window.formatearMoneda, poner = window.kpiTexto;
+                poner('kpi-fin-ingresos',moneda(ingreso)); poner('kpi-fin-egresos',moneda(egreso));
+                poner('kpi-fin-balance',moneda(saldo)); poner('kpi-fin-margen',ingreso ? (saldo/ingreso*100).toFixed(1)+'%' : '—');
+                const antes = elegibles.filter(x=>x.fecha?.startsWith(mesAntes));
+                poner('fin-ant',antes.length ? moneda(saldo-resultado(antes)) : 'Sin movimientos el mes anterior');
+                poner('fin-centros',window.agruparKpi(mostrados,['finca','centro']).map(([clave,filas])=>clave+': '+moneda(resultado(filas))).join('\n') || 'Sin movimientos');
+                const actuales = porFinca.filter(x=>x.fecha?.startsWith(mesActual));
+                poner('kpi-dash-margen-fin',moneda(resultado(actuales)));
+                ['Agua Clara','El Sur'].forEach((f,i)=>poner('cmp-f'+i,moneda(resultado(actuales.filter(x=>(x.finca || 'Agua Clara')===f)))));
                 tbody.innerHTML = mostrados.length
                     ? mostrados.map(x => `
                         <tr>
@@ -4333,6 +4588,7 @@
         window.cargarDocumentos = async () => {
             const cont = document.getElementById('contenedor-documentos');
             if (!cont) return;
+            document.getElementById('kpi-documentos-cantidad').textContent = '—';
             try {
                 const snap = await getDocs(collection(db, 'documentos_erp'));
                 const docs = [];
@@ -4340,6 +4596,10 @@
                     const item = d.data();
                     if (window.esRegistroPrueba(item) === window.modoTestActivo) docs.push({ id: d.id, ...item });
                 });
+                document.getElementById('kpi-documentos-cantidad').textContent = docs.length;
+                const hoy = window.hoyISO();
+                const avisos = docs.filter(d=>d.vencimiento && d.vencimiento<=window.fechaMasDias(hoy,30)).sort((a,b)=>a.vencimiento.localeCompare(b.vencimiento));
+                window.kpiTexto('doc-vence',avisos.map(d=>(d.titulo || 'Documento')+' · '+d.vencimiento+(d.vencimiento<hoy ? ' · vencido' : '')).join('\n') || (docs.some(d=>d.vencimiento) ? 'Sin vencimientos próximos' : 'Sin fechas de vencimiento registradas'));
                 if (!docs.length) {
                     cont.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:24px; color:#64748b;">No hay documentos subidos aún.</div>`;
                     return;
@@ -4366,6 +4626,7 @@
                 if (!navigator.onLine) { window.mostrarToast('Esta operación requiere conexión.', 'warning'); return; }
             const titulo = document.getElementById('doc-titulo').value.trim();
             const desc = document.getElementById('doc-desc').value.trim();
+            const vencimiento = document.getElementById('doc-vencimiento').value;
             const file = document.getElementById('doc-archivo').files[0];
             if (!file) return;
 
@@ -4388,7 +4649,7 @@
                 async () => {
                     const url = await getDownloadURL(task.snapshot.ref);
                     await addDoc(collection(db, 'documentos_erp'), {
-                        titulo, descripcion: desc, nombreArchivo: file.name, storagePath, url,
+                        titulo, vencimiento, descripcion: desc, nombreArchivo: file.name, storagePath, url,
                         isTest: window.modoTestActivo, creadoEn: serverTimestamp()
                     });
                     e.target.reset();
@@ -4418,16 +4679,20 @@
         window.cargarBitacoraGeneral = async () => {
             const tbody = document.getElementById('tabla-bitacora-body');
             if (!tbody) return;
+            document.getElementById('kpi-bitacora-cantidad').textContent = '—';
             try {
                 const snap = await getDocs(collection(db, 'bitacora_operaciones'));
                 const lista = [];
                 snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
-                lista.sort((a, b) => String(b.fechaTexto || b.fecha || '').localeCompare(String(a.fechaTexto || a.fecha || '')));
+                lista.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')) || (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0));
 
                 const fTipo = document.getElementById('filtro-bitacora-tipo')?.value || 'Todos';
                 let filtrados = lista.filter(perteneceFinca);
+                const fechaElegida = document.getElementById('bit-fecha').value;
+                if (fechaElegida) filtrados = filtrados.filter(x=>String(x.fecha || '').startsWith(fechaElegida));
                 if (fTipo !== 'Todos') filtrados = filtrados.filter(x => x.categoria === fTipo);
 
+                document.getElementById('kpi-bitacora-cantidad').textContent = filtrados.length;
                 tbody.innerHTML = filtrados.length
                     ? filtrados.slice(0, 120).map(x => `
                         <tr>
