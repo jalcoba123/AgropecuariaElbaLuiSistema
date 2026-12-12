@@ -2,7 +2,15 @@
     'use strict';
     const $ = id => document.getElementById(id);
     const money = n => window.formatearMoneda(n);
-    const farm = r => r.finca === 'Del Sur' ? 'El Sur' : r.finca || 'Agua Clara';
+    const farm = r => {
+        const finca = window.esRegistroPrueba(r) && r.fincaOrigen ? r.fincaOrigen : r.finca;
+        return finca === 'Del Sur' ? 'El Sur' : finca || 'Agua Clara';
+    };
+    function marcarImportacion(fila, scope) {
+        return scope === 'Pruebas'
+            ? {...fila, finca:'Pruebas', fincaOrigen:fila.finca, isTest:true}
+            : {...fila, isTest:false};
+    }
     const label = f => f === 'El Sur' ? 'Del Sur' : f;
     const fincas = ['Agua Clara','El Sur','AC/Del Sur','Tipuro'];
     const belongs = (r,scope=window.fincaActual) => window.esRegistroPrueba(r) ? scope==='Pruebas' : scope==='Global' || farm(r)===scope;
@@ -142,7 +150,7 @@
         if(!gastos.length)row(body,['Sin gastos vinculados en la vista actual.']).cells[0].colSpan=4;
     }
     function selectorActivos(){
-        const disponibles=activos.filter(a=>belongs(a) || (!window.modoTestActivo && farm(a)==='AC/Del Sur' && ['Agua Clara','El Sur'].includes(window.fincaActual)));
+        const disponibles=activos.filter(a=>belongs(a) || (!window.modoTestActivo && !window.esRegistroPrueba(a) && farm(a)==='AC/Del Sur' && ['Agua Clara','El Sur'].includes(window.fincaActual)));
         const pares=disponibles.map(a=>[a.id,a.codigo+' · '+a.nombre+' · '+label(farm(a))]);
         options($('activo-consulta'),pares,'Selecciona un activo');
         options($('op-activo'),pares,'Equipo por nombre');
@@ -154,7 +162,8 @@
         for(const id of ['fin-finca-reg','activo-finca']){
             const el=$(id);options(el,values,'Selecciona una finca');if(values.length===1)el.value=values[0][0];
         }
-        options($('fin-filtro-finca'),values,'Todas las fincas de esta vista');
+        const filtroFincas = window.fincaActual==='Pruebas' ? [...values,...fincas.map(f=>[f,label(f)])] : values;
+        options($('fin-filtro-finca'),filtroFincas,'Todas las fincas de esta vista');
         const user=window.__GC_FB?.auth.currentUser?.uid||'';
         if(ultimoUsuario!==user){activos=[];movimientos=[];operaciones=[];visibles=[];ultimoUsuario=user;}
         selectorActivos(); limpiarImportacion(); limpiarCapital(); valores();
@@ -295,7 +304,7 @@
         return groups;
     }
     function verCapital() {
-        const datos=activos.filter(esCapital).sort((a,b)=>a.filaCapital-b.filaCapital);
+        const datos=activos.filter(a=>esCapital(a) && window.esRegistroPrueba(a)===window.modoTestActivo).sort((a,b)=>a.filaCapital-b.filaCapital);
         const grupos=capitalGrupos(datos), body=$('fin-capital-body');body.replaceChildren();
         const visibles=datos.filter(a=>belongs(a));
         const cantidades=new Intl.NumberFormat('es-VE',{maximumFractionDigits:4});
@@ -342,27 +351,28 @@
     }
     $('fin-capital-file').onchange=async e=>{
         const file=e.target.files[0];if(!file)return;
-        const id=++revisionCapital,fb=window.__GC_FB,uid=fb?.auth.currentUser?.uid;
+        const id=++revisionCapital,fb=window.__GC_FB,uid=fb?.auth.currentUser?.uid,scope=window.fincaActual;
+        const prueba=scope==='Pruebas';
         capitalPendiente=null;$('fin-capital-confirmar').hidden=true;
         const msg=$('fin-capital-revision');msg.textContent='Revisando partidas…';
         try{
-            if(!uid||window.fincaActual!=='Global')throw Error('Abre Consolidado con tu sesión para cargar las propiedades del libro.');
+            if(!uid||(!prueba&&scope!=='Global'))throw Error('Abre Consolidado o Pruebas con tu sesión para cargar los activos.');
             if(!window.XLSX)throw Error('Conéctate para cargar el lector de Excel.');
             const candidatas=parseCapital(nombreHoja(XLSX.read(await file.arrayBuffer(),{type:'array'}),'Working Capital Activos'));
             const snap=await fb.getDocs(fb.collection(fb.db,'activos_fisicos'));
             if(snap.metadata?.fromCache)throw Error('Conéctate para comprobar los activos existentes.');
             const ids=new Set(snap.docs.map(d=>d.id));
-            const manuales=new Set(snap.docs.map(d=>d.data()).filter(a=>!esCapital(a)&&!window.esRegistroPrueba(a)).map(a=>JSON.stringify([normal(farm(a)),normal(a.nombre)])));
+            const manuales=new Set(snap.docs.map(d=>d.data()).filter(a=>(!esCapital(a)||prueba)&&window.esRegistroPrueba(a)===prueba).map(a=>JSON.stringify([normal(farm(a)),normal(a.nombre)])));
             const entries=[],conflictos=[];let existentes=0;
             for(const {key,r} of candidatas){
-                const docId=await idImportado('capital_',key);
+                const docId=await idImportado(prueba?'test_capital_':'capital_',key);
                 if(ids.has(docId)){existentes++;continue;}
                 if(manuales.has(JSON.stringify([normal(r.finca),normal(r.nombre)]))){conflictos.push(r.propiedadCapital+' · '+r.nombre);continue;}
                 entries.push({docId,r});
             }
-            if(id!==revisionCapital||fb.auth.currentUser?.uid!==uid)return;
-            capitalPendiente={id,entries,uid};
-            msg.textContent=entries.length+' por cargar · '+existentes+' ya cargados'+(conflictos.length?' · Coincidencias en el catálogo por revisar: '+conflictos.join(', '):'')+'. Las valoraciones existentes se conservan.';
+            if(id!==revisionCapital||fb.auth.currentUser?.uid!==uid||window.fincaActual!==scope)return;
+            capitalPendiente={id,entries,uid,scope};
+            msg.textContent=(prueba?'Pruebas · ':'Consolidado · ')+entries.length+' por cargar · '+existentes+' ya cargados'+(conflictos.length?' · Coincidencias en el catálogo por revisar: '+conflictos.join(', '):'')+'. Las valoraciones existentes se conservan.';
             $('fin-capital-confirmar').hidden=!entries.length;
         }catch(error){if(id===revisionCapital)msg.textContent=error.message;}
     };
@@ -375,13 +385,13 @@
         let done=0;
         try{
             for(let i=0;i<job.entries.length;i+=40){
-                if(job.id!==revisionCapital||fb.auth.currentUser?.uid!==job.uid||window.fincaActual!=='Global')throw Error();
+                if(job.id!==revisionCapital||fb.auth.currentUser?.uid!==job.uid||window.fincaActual!==job.scope)throw Error();
                 const lote=job.entries.slice(i,i+40);
                 done+=await fb.runTransaction(fb.db,async tx=>{
                     const refs=lote.map(x=>fb.doc(fb.db,'activos_fisicos',x.docId));
                     const anteriores=await Promise.all(refs.map(ref=>tx.get(ref)));let n=0;
                     lote.forEach(({r,docId},j)=>{if(!anteriores[j].exists()){
-                        tx.set(refs[j],{...r,codigo:'WC-'+docId.slice(8,18).toUpperCase(),clase:'Activo de finca',isTest:false,creadoEn:fb.serverTimestamp()});n++;
+                        tx.set(refs[j],{...marcarImportacion(r,job.scope),codigo:'WC-'+docId.replace(/^test_/,'').slice(8,18).toUpperCase(),clase:'Activo de finca',creadoEn:fb.serverTimestamp()});n++;
                     }});return n;
                 });
             }
@@ -424,15 +434,16 @@
     function firmaGuardada(r) {
         return JSON.stringify([r.fecha,r.semanaRegistro,farm(r),r.tipo,category(r),r.subcategoria??'',r.concepto,r.monto,r.filaExcel,r.claveRegistroActual??'']);
     }
-    async function prepararRegistro(ready,issues,snap,conSubcategoria){
+    async function prepararRegistro(ready,issues,snap,conSubcategoria,scope){
+        const prueba=scope==='Pruebas';
         const alias=new Map(),anteriores=[],manuales=new Set(),reservados=new Set(),entries=[];
         for(const d of snap.docs){
-            const r=d.data();if(window.esRegistroPrueba(r))continue;
+            const r=d.data();if(window.esRegistroPrueba(r)!==prueba)continue;
             if(r.origenRegistro){const a={r,id:d.id};anteriores.push(a);alias.set(d.id,a);if(r.claveRegistroActual)alias.set(r.claveRegistroActual,a);}
             else manuales.add(simpleKey(r));
         }
         const filas=[];
-        for(const {r,key} of ready)filas.push({r,id:await idImportado('registro_',key)});
+        for(const {r,key} of ready)filas.push({r,id:await idImportado(prueba?'test_registro_':'registro_',key)});
         for(const f of filas){f.match=alias.get(f.id);if(f.match)reservados.add(f.match.id);}
         const viejos=anteriores.filter(a=>!a.r.versionRegistro || a.r.versionRegistro<2);
         const ultimoViejo=viejos.reduce((fecha,a)=>a.r.fecha>fecha?a.r.fecha:fecha,'');
@@ -440,7 +451,7 @@
         for(const f of filas){
             const {r,id}=f;
             let a=f.match;
-            if(!a&&conSubcategoria){
+            if(!a&&conSubcategoria&&!prueba){
                 const candidatos=viejos.filter(v=>!reservados.has(v.id)&&comparable(v.r)===comparable(r));
                 if(candidatos.length===1){a=candidatos[0];reservados.add(a.id);}
                 else if(r.fecha<=ultimoViejo){
@@ -448,7 +459,7 @@
                 }
             }
             if(a){
-                if(!conSubcategoria||(!cambiosRegistro(a.r,r)&&a.r.versionRegistro===2)){existing++;continue;}
+                if(prueba||!conSubcategoria||(!cambiosRegistro(a.r,r)&&a.r.versionRegistro===2)){existing++;continue;}
                 entries.push({docId:a.id,r,actualizar:true,anterior:firmaGuardada(a.r),clave:id});actualizar++;continue;
             }
             if(manuales.has(simpleKey(r))){issues.push('Fila '+r.filaExcel+' · posible coincidencia con un movimiento existente');continue;}
@@ -462,18 +473,18 @@
         staged=null;$('fin-importar').hidden=true;$('fin-incidencias').hidden=true;
         try{
             if(!fb?.auth.currentUser)throw Error('Inicia sesión para importar el registro.');
-            if(scope!=='Global')throw Error('Elige Consolidado para revisar el libro completo.');
+            if(!['Global','Pruebas'].includes(scope))throw Error('Elige Consolidado o Pruebas para revisar el libro completo.');
             if(!window.XLSX)throw Error('Abre Finanzas con conexión para cargar el lector de Excel.');
             $('fin-revision').textContent='Revisando Registro…';
             const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
             const {ready,issues,conSubcategoria}=parseRegistro(nombreHoja(wb,'Registro'));
             const snap=await fb.getDocs(fb.collection(fb.db,'finanzas_movimientos'));
             if(snap.metadata?.fromCache)throw Error('Conéctate para comprobar los movimientos existentes.');
-            const {entries,existing,actualizar}=await prepararRegistro(ready,issues,snap,conSubcategoria);
+            const {entries,existing,actualizar}=await prepararRegistro(ready,issues,snap,conSubcategoria,scope);
             if(loadId!==id || window.fincaActual!==scope)return;
-            staged={entries,id,uid:fb.auth.currentUser?.uid};
+            staged={entries,id,scope,uid:fb.auth.currentUser?.uid};
             const totals=totales(entries.map(x=>x.r));
-            $('fin-revision').textContent=(entries.length-actualizar)+' nuevos · '+actualizar+' por actualizar · '+existing+' ya cargados · '+issues.length+' por revisar. Ingresos '+money(totals.Ingreso/100)+' · Gastos '+money(totals.Egreso/100)+' · Inversiones '+money(totals.Inversión/100);
+            $('fin-revision').textContent=(scope==='Pruebas'?'Pruebas · ':'Consolidado · ')+(entries.length-actualizar)+' nuevos · '+actualizar+' por actualizar · '+existing+' ya cargados · '+issues.length+' por revisar. Ingresos '+money(totals.Ingreso/100)+' · Gastos '+money(totals.Egreso/100)+' · Inversiones '+money(totals.Inversión/100);
             $('fin-incidencias').hidden=!issues.length;
             $('fin-incidencias').querySelector('ul').replaceChildren(...issues.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));
             $('fin-importar').hidden=!entries.length;
@@ -486,7 +497,7 @@
         let done=0;
         try{
             for(let i=0;i<job.entries.length;i+=40){
-                if(job.id!==loadId||window.fincaActual!=='Global'||fb.auth.currentUser?.uid!==job.uid)throw Error('Cambió la sesión o la finca.');
+                if(job.id!==loadId||window.fincaActual!==job.scope||fb.auth.currentUser?.uid!==job.uid)throw Error('Cambió la sesión o la finca.');
                 const batch=job.entries.slice(i,i+40);
                 const inserted=await fb.runTransaction(fb.db,async tx=>{
                     const refs=batch.map(x=>fb.doc(fb.db,'finanzas_movimientos',x.docId));
@@ -494,12 +505,12 @@
                     for(let j=0;j<batch.length;j++){
                         const item=batch[j],prev=before[j];
                         if(item.actualizar){
-                            if(prev.exists()&&firmaGuardada(prev.data())===item.anterior){
+                            if(prev.exists()&&job.scope==='Global'&&!window.esRegistroPrueba(prev.data())&&firmaGuardada(prev.data())===item.anterior){
                                 tx.update(refs[j],{...item.r,versionRegistro:2,claveRegistroActual:item.clave});n++;
                             }else if(!prev.exists()||cambiosRegistro(prev.data(),item.r))throw Error('El registro cambió. Vuelve a revisar el archivo.');
                         }else if(!prev.exists()){
-                            tx.set(refs[j],{...item.r,origenRegistro:'Excel · Registro',versionRegistro:item.versionRegistro,
-                                claveRegistroActual:item.clave,isTest:false,creadoEn:fb.serverTimestamp()});n++;
+                            tx.set(refs[j],{...marcarImportacion(item.r,job.scope),origenRegistro:'Excel · Registro',versionRegistro:item.versionRegistro,
+                                claveRegistroActual:item.clave,creadoEn:fb.serverTimestamp()});n++;
                         }
                     }
                     return n;
