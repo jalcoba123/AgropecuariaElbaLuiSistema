@@ -416,6 +416,15 @@
         .erp-kpi-val.kpi-lines { white-space: pre-line; font-size: .95rem; line-height: 1.6; }
         #detalle-lotes summary {cursor:pointer}
         @media(max-width:650px){#detalle-lotes td{white-space:normal} table[aria-labelledby="kpi-lotes"] th:last-child, #detalle-lotes td:last-child{display:none}}
+    
+        .fin-nav,#fin-fechas{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:1rem 0}.fin-nav button[aria-pressed=true]{background:#244a76;color:white}
+        #fin-registro details,#fin-activos,#fin-dashboard{padding:.75rem 0}#fin-registro summary{cursor:pointer;font-weight:650}
+        .hoja-fin th,.fin-bloques th{background:#4472c4!important;color:white!important}.hoja-fin tbody tr:nth-child(even){background:#88888811}
+        .fin-bloques{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:1rem}.fin-bloques section{min-width:0}.fin-bloques h4{margin:.5rem 0;color:#315d88}
+
+        #fin-grafico{margin:1rem 0}#fin-grafico figure{margin:.5rem 0;max-height:22rem;overflow:auto}#fin-grafico figcaption{font-weight:650;margin-bottom:.5rem}
+        .fin-graf-fila{display:grid;grid-template-columns:9rem 1fr;gap:.5rem;margin:.5rem 0;font-size:.85rem}.fin-graf-barras span{display:block;min-height:.5rem;margin-bottom:2px}.fin-graf-ing{background:#198261}.fin-graf-gas{background:#bc5b38}
+        #tab-finanzas [hidden]{display:none!important}.hoja-fin button{font:inherit;background:transparent;color:inherit;padding:0;border:0;text-decoration:underline;cursor:pointer}
     </style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js"></script>
@@ -1527,14 +1536,51 @@
             </div>
 
             <!-- MÓDULO 6: FINANZAS & COSTOS -->
-            <div id="tab-finanzas" class="section-view">
-                <label>Mes de los movimientos <input id="fin-periodo" type="month" onchange="window.cargarFinanzas()"></label>
-                <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light);">
-                    <h2 style="color: #7c2d12; margin-top: 0;">💰 Finanzas & Costos Operativos</h2>
-                    <p style="color: var(--text-muted); font-size: 0.9rem;">Control de flujo de caja por centro de costo: ingresos por leche/ganado/cosechas vs. egresos de insumos, nómina y maquinaria.</p>
+            <div id="tab-finanzas" class="section-view"><h2>Finanzas</h2>
+<div class="fin-nav" aria-label="Submódulos de Finanzas"><button type="button" class="lech-subtab-btn" data-fin-tab="registro">Registro</button><button type="button" class="lech-subtab-btn" data-fin-tab="dashboard">Dashboard Semanal</button><button type="button" class="lech-subtab-btn" data-fin-tab="activos">Working Capital Activos</button></div>
+<div id="fin-fechas"><label>Período <select id="fin-alcance"><option value="todos">Todo el registro</option><option value="mes">Un mes</option></select></label>
+<input aria-label="Mes" id="fin-periodo" type="month" onchange="window.cargarFinanzas()" hidden></div>
+<div id="fin-filtros"><div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; justify-content: space-between;">
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                                <select id="fin-filtro-finca" onchange="window.cargarFinanzas()" aria-label="Filtrar por finca"></select><select id="fin-filtro-categoria" onchange="window.cargarFinanzas()" aria-label="Filtrar por categoría"></select><select id="filtro-fin-tipo" onchange="window.cargarFinanzas()" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                                    <option value="Todos">Todos los tipos</option>
+                                    <option value="Ingreso">Solo Ingresos (+)</option>
+                                    <option value="Egreso">Solo gastos</option><option value="Inversión">Solo inversiones</option>
+                                </select>
+                                <select id="filtro-fin-centro" onchange="window.cargarFinanzas()" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
+                                    <option value="Todos">Todos los Centros de Costo</option>
+                                    <option value="Lechería">Lechería</option>
+                                    <option value="Ganadería / Hato">Ganadería / Hato</option>
+                                    <option value="Palma & Cultivos">Palma & Cultivos</option>
+                                    <option value="Maquinaria & Nómina">Maquinaria & Nómina</option>
+                                </select>
+                            </div>
+                            <button type="button" onclick="window.finLibro.exportar()" style="background: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 700;">⬇️ Exportar Excel</button>
+                        </div>
 
-                    <div class="erp-module-body">
-                        <div class="erp-kpi-grid">
+                        </div><p id="fin-estado" role="status"></p><section id="fin-registro"><details><summary>Nuevo movimiento</summary><form id="form-finanzas" class="erp-form-grid">
+                            <label>Fecha<input type="date" id="fin-fecha" required></label>
+                            <label>Finca<select id="fin-finca-reg" required></select></label>
+                            <select aria-label="Tipo de movimiento" id="fin-tipo">
+                                <option value="Ingreso">Ingreso (+)</option>
+                                <option value="Egreso">Gasto</option><option value="Inversión">Inversión</option>
+                            </select>
+                            <select id="fin-centro" aria-label="Centro de costo"><option value="">Centro de costo (opcional)</option>
+                                <option value="Lechería">Lechería</option>
+                                <option value="Ganadería / Hato">Ganadería / Hato</option>
+                                <option value="Palma & Cultivos">Palma & Cultivos</option>
+                                <option value="Maquinaria & Nómina">Maquinaria & Nómina</option>
+                            </select>
+                            <label>Categoría<input id="fin-categoria" required maxlength="100" list="fin-cat-list"><datalist id="fin-cat-list"><option>Trabajador</option><option>Mercado</option><option>Diesel</option><option>Combustible</option><option>Gasolina</option><option>Mantenimiento</option><option>Mantenimiento finca</option><option>Sistema de Riego</option><option>Insumo</option><option>Insumo agrícola</option><option>Insumo veterinario</option><option>Equipo</option><option>Ferreteria</option><option>Transporte</option><option>Venta de Leche</option><option>Venta de mautes</option><option>Venta de res</option><option>Alquiler</option><option>Alquiler tractor</option></datalist></label><label>Activo relacionado<select id="fin-activo"><option value="">Sin activo específico</option></select></label>
+                            <input type="text" id="fin-concepto" placeholder="Descripción" required>
+                            <input type="number" id="fin-monto" placeholder="Monto ($)" step="0.01" min="0.01" required>
+                            <button type="submit" class="erp-btn-primary">Registrar Movimiento</button>
+                        </form></details>
+<details><summary>Cargar hoja Registro</summary><p>Elige tu Excel para revisar las filas antes de guardarlas. Se lee únicamente la pestaña Registro.</p>
+<input id="fin-archivo" type="file" accept=".xlsx"><p id="fin-revision" role="status"></p><details id="fin-incidencias" hidden><summary>Filas por revisar</summary><ul></ul></details><button id="fin-importar" type="button" hidden>Confirmar importación</button></details>
+<div class="erp-table-wrap"><table class="erp-table hoja-fin" id="tabla-finanzas-export"><thead><tr><th>Fecha</th><th>Semana</th><th>Mes</th><th>Año</th><th>Finca</th><th>Tipo</th><th>Categoría</th><th>Descripción</th><th>Monto</th></tr></thead><tbody id="tbody-finanzas"></tbody></table></div><dialog id="fin-ficha"><h3>Detalle del movimiento</h3><p></p><button type="button" id="fin-quitar">Borrar movimiento</button> <button type="button" onclick="this.closest('dialog').close()">Cerrar</button></dialog></section>
+<section id="fin-dashboard" hidden><h3>Dashboard Semanal · Fincas</h3><div id="fin-indicadores" class="erp-kpi-grid"><div class="erp-kpi-card"><span class="erp-kpi-label">Inversiones</span><p class="erp-kpi-val" id="fin-libro-inv">—</p></div><div class="erp-kpi-card"><span class="erp-kpi-label">Semana actual</span><p class="erp-kpi-val" id="fin-libro-sem">—</p></div><div class="erp-kpi-card"><span class="erp-kpi-label">Última semana registrada</span><p class="erp-kpi-val" id="fin-libro-ult">—</p></div><div class="erp-kpi-card"><span class="erp-kpi-label">Movimientos</span><p class="erp-kpi-val" id="fin-libro-mov">—</p></div></div>
+<div class="erp-kpi-grid">
                         <div class="erp-kpi-card"><span class="erp-kpi-label">Cambio del resultado frente al mes anterior</span><div class="erp-kpi-val" id="fin-ant">—</div></div>
                         <div class="erp-kpi-card"><span class="erp-kpi-label">Resultado por finca y centro</span><div class="erp-kpi-val" id="fin-centros">—</div></div>
                             <div class="erp-kpi-card green">
@@ -1553,55 +1599,8 @@
                                 <span class="erp-kpi-label">Resultado / ingresos</span>
                                 <p id="kpi-fin-margen" class="erp-kpi-val">0.0%</p>
                             </div>
-                        </div>
-
-                        <form id="form-finanzas" class="erp-form-grid">
-                            <input type="date" id="fin-fecha" required>
-                            <label>Finca<select id="fin-finca-reg" required></select></label>
-                            <select aria-label="Tipo de movimiento" id="fin-tipo">
-                                <option value="Ingreso">Ingreso (+)</option>
-                                <option value="Egreso">Gasto (-)</option>
-                            </select>
-                            <select id="fin-centro">
-                                <option value="Lechería">Lechería</option>
-                                <option value="Ganadería / Hato">Ganadería / Hato</option>
-                                <option value="Palma & Cultivos">Palma & Cultivos</option>
-                                <option value="Maquinaria & Nómina">Maquinaria & Nómina</option>
-                            </select>
-                            <label>Categoría<input id="fin-categoria" required maxlength="100" list="fin-cat-list"><datalist id="fin-cat-list"><option>Trabajador</option><option>Mercado</option><option>Diesel</option><option>Combustible</option><option>Gasolina</option><option>Mantenimiento</option><option>Mantenimiento finca</option><option>Sistema de Riego</option><option>Insumo</option><option>Insumo agrícola</option><option>Insumo veterinario</option><option>Equipo</option><option>Ferreteria</option><option>Transporte</option><option>Venta de Leche</option><option>Venta de mautes</option><option>Venta de res</option><option>Alquiler</option><option>Alquiler tractor</option></datalist></label><label>Activo relacionado<select id="fin-activo"><option value="">Sin activo específico</option></select></label>
-                            <input type="text" id="fin-concepto" placeholder="Descripción" required>
-                            <input type="number" id="fin-monto" placeholder="Monto ($)" step="0.01" min="0.01" required>
-                            <button type="submit" class="erp-btn-primary">Registrar Movimiento</button>
-                        </form>
-
-                        <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; justify-content: space-between;">
-                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                                <select id="fin-filtro-finca" onchange="window.cargarFinanzas()" aria-label="Filtrar por finca"></select><select id="fin-filtro-categoria" onchange="window.cargarFinanzas()" aria-label="Filtrar por categoría"></select><select id="filtro-fin-tipo" onchange="window.cargarFinanzas()" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
-                                    <option value="Todos">Todos (Ingresos + Egresos)</option>
-                                    <option value="Ingreso">Solo Ingresos (+)</option>
-                                    <option value="Egreso">Solo Egresos (-)</option>
-                                </select>
-                                <select id="filtro-fin-centro" onchange="window.cargarFinanzas()" style="padding: 6px 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.85rem;">
-                                    <option value="Todos">Todos los Centros de Costo</option>
-                                    <option value="Lechería">Lechería</option>
-                                    <option value="Ganadería / Hato">Ganadería / Hato</option>
-                                    <option value="Palma & Cultivos">Palma & Cultivos</option>
-                                    <option value="Maquinaria & Nómina">Maquinaria & Nómina</option>
-                                </select>
-                            </div>
-                            <button type="button" onclick="window.finLibro.exportar()" style="background: #10b981; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 700;">⬇️ Exportar Excel</button>
-                        </div>
-
-                        <section class="campo-panel"><header><h3>Resumen del período seleccionado</h3><select id="fin-agrupar" aria-label="Agrupar movimientos" onchange="window.cargarFinanzas()"><option value="semana">Por semana</option><option value="finca">Por finca</option><option value="categoria">Por categoría</option><option value="ambos">Por semana y finca</option></select></header><div class="erp-table-wrap"><table class="erp-table"><thead><tr><th>Grupo</th><th>Ingresos</th><th>Gastos</th><th>Saldo</th></tr></thead><tbody id="fin-resumen-cuerpo"></tbody></table></div></section>
-                        <div class="erp-table-wrap">
-                            <table class="erp-table" id="tabla-finanzas-export">
-                                <thead><tr><th>Fecha</th><th>Semana</th><th>Mes</th><th>Año</th><th>Finca</th><th>Tipo</th><th>Categoría</th><th>Descripción</th><th>Monto ($)</th><th>Centro de costo</th><th>Activo</th><th>Acción</th></tr></thead>
-                                <tbody id="tbody-finanzas"></tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </div>
+                        </div><div id="fin-grafico"></div><div class="fin-bloques" id="fin-tablas"></div></section>
+<section id="fin-activos" hidden><h3>Working Capital Activos</h3><p>Selecciona un activo del catálogo para actualizar su valor.</p><div class="erp-table-wrap"><table class="erp-table hoja-fin" id="fin-valores"><thead><tr><th>Finca</th><th>Código</th><th>Activo</th><th>Moneda</th><th>Valor</th><th>Fecha de valoración</th></tr></thead><tbody id="fin-valores-body"></tbody></table></div><p id="fin-estado-activos" role="status"></p><p id="fin-valor-total"></p><dialog id="fin-valor-dialog"><form id="fin-editar-valor"><h3>Actualizar valoración</h3><p id="fin-valor-nombre"></p><label>Moneda <input id="fin-moneda" required pattern="[A-Z]{3}" maxlength="3" placeholder="USD"></label><label>Valor <input id="fin-valor" type="number" step=".01" min="0" required></label><label>Fecha <input id="fin-valor-fecha" type="date" required></label><button>Guardar</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></form></dialog></section></div>
 
             <!-- MÓDULO 7: DOCUMENTOS & PLANILLAS -->
             <div id="tab-documentos" class="section-view">
@@ -2261,7 +2260,7 @@
     <script type="module">
         import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
-        import { getFirestore, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc, query, orderBy, where, serverTimestamp, onSnapshot, enableMultiTabIndexedDbPersistence, getDocFromCache, getDocsFromCache, writeBatch, waitForPendingWrites } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
+        import { getFirestore, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc, query, orderBy, where, serverTimestamp, onSnapshot, enableMultiTabIndexedDbPersistence, getDocFromCache, getDocsFromCache, writeBatch, runTransaction, waitForPendingWrites } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
         import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-storage.js";
 
         const firebaseConfig = {
@@ -2316,7 +2315,7 @@
             await saveLocally(reference, () => batch.commit());
         }
 
-        window.__GC_FB = { app, auth, db, storage, guardarOperacion, collection, doc, addDoc: guardarNuevo, getDoc: r => navigator.onLine ? getDoc(r) : getDocFromCache(r), getDocs: q => navigator.onLine ? getDocs(q) : getDocsFromCache(q), updateDoc: (r, data) => saveLocally(r, () => updateDoc(r, data)), deleteDoc, setDoc: (r, ...args) => saveLocally(r, () => setDoc(r, ...args)), query, orderBy, where, serverTimestamp, onSnapshot, ref, uploadBytesResumable, getDownloadURL, deleteObject };
+        window.__GC_FB = { app, auth, db, runTransaction, storage, guardarOperacion, collection, doc, addDoc: guardarNuevo, getDoc: r => navigator.onLine ? getDoc(r) : getDocFromCache(r), getDocs: q => navigator.onLine ? getDocs(q) : getDocsFromCache(q), updateDoc: (r, data) => saveLocally(r, () => updateDoc(r, data)), deleteDoc, setDoc: (r, ...args) => saveLocally(r, () => setDoc(r, ...args)), query, orderBy, where, serverTimestamp, onSnapshot, ref, uploadBytesResumable, getDownloadURL, deleteObject };
 
         // ESTADO GLOBAL DEL ERP
         window.fincaActual = localStorage.getItem('gc_modo_test') === 'true'
@@ -4529,11 +4528,15 @@
         });
 
         // FINANZAS & COSTOS
+        let lecturaFinanzas = 0;
         window.cargarFinanzas = async () => {
+            const lectura = ++lecturaFinanzas, usuario = window.__GC_FB.auth.currentUser?.uid, finca = window.fincaActual;
             const tbody = document.getElementById('tbody-finanzas');
             if (!tbody) return;
             try {
                 const snap = await getDocs(collection(db, 'finanzas_movimientos'));
+                if (lectura !== lecturaFinanzas || usuario !== window.__GC_FB.auth.currentUser?.uid || finca !== window.fincaActual) return;
+                document.getElementById('fin-estado').textContent = '';
                 const lista = [];
                 snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
                 lista.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
@@ -4547,16 +4550,16 @@
                 const fTipo = document.getElementById('filtro-fin-tipo').value;
                 const fCentro = document.getElementById('filtro-fin-centro').value;
                 const elegibles = porFinca.filter(window.finLibro.filtros).filter(x=>(fTipo==='Todos' || x.tipo===fTipo) && (fCentro==='Todos' || x.centro===fCentro));
-                const mostrados = elegibles.filter(x=>x.fecha?.startsWith(mes));
-                const resultado = filas => filas.reduce((n,x)=>n + (x.tipo==='Ingreso' ? 1 : x.tipo==='Egreso' ? -1 : 0)*Number(x.monto||0),0);
+                const mostrados = document.getElementById('fin-alcance').value==='todos' ? elegibles : elegibles.filter(x=>x.fecha?.startsWith(mes));
+                const resultado = filas => filas.reduce((n,x)=>n + (x.tipo==='Ingreso' ? 1 : ['Egreso','Inversión'].includes(x.tipo) ? -1 : 0)*Number(x.monto||0),0);
                 const ingreso = resultado(mostrados.filter(x=>x.tipo==='Ingreso'));
                 const egreso = -resultado(mostrados.filter(x=>x.tipo==='Egreso'));
-                const saldo = ingreso-egreso;
+                const saldo = resultado(mostrados);
                 const moneda = window.formatearMoneda, poner = window.kpiTexto;
                 poner('kpi-fin-ingresos',moneda(ingreso)); poner('kpi-fin-egresos',moneda(egreso));
                 poner('kpi-fin-balance',moneda(saldo)); poner('kpi-fin-margen',ingreso ? (saldo/ingreso*100).toFixed(1)+'%' : '—');
                 const antes = elegibles.filter(x=>x.fecha?.startsWith(mesAntes));
-                poner('fin-ant',antes.length ? moneda(saldo-resultado(antes)) : 'Sin movimientos el mes anterior');
+                poner('fin-ant',document.getElementById('fin-alcance').value==='todos' ? 'Selecciona un mes' : antes.length ? moneda(saldo-resultado(antes)) : 'Sin movimientos el mes anterior');
                 poner('fin-centros',window.agruparKpi(mostrados,['finca','centro']).map(([clave,filas])=>clave+': '+moneda(resultado(filas))).join('\n') || 'Sin movimientos');
                 const actuales = porFinca.filter(x=>x.fecha?.startsWith(mesActual));
                 poner('kpi-dash-margen-fin',moneda(resultado(actuales)));
@@ -4564,6 +4567,11 @@
                 window.finLibro.resumen(mostrados);
                 window.finLibro.detalle(mostrados);
             } catch (err) {
+                if (lectura === lecturaFinanzas && usuario === window.__GC_FB.auth.currentUser?.uid && finca === window.fincaActual) {
+                    window.finLibro.detalle([]);
+                    window.finLibro.resumen([]);
+                    document.getElementById('fin-estado').textContent = 'No se pudieron leer los movimientos. Revisa la conexión o los permisos.';
+                }
                 console.warn('Error cargando finanzas:', err);
             }
         };

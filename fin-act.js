@@ -24,44 +24,111 @@
         return tr;
     }
     let visibles=[],operaciones=[],movimientos=[],activos=[],ultimoUsuario='',version=0;
-    function fechas(r){return [r.fecha,numberWeek(r),r.fecha?.slice(5,7),r.fecha?.slice(0,4)];}
+    function fechas(r){return [Number(r.fecha?.slice(8))||'',numberWeek(r),Number(r.fecha?.slice(5,7))||'',Number(r.fecha?.slice(0,4))||''];}
     function detalle(rows){
-        visibles=rows;const body=$('tbody-finanzas');body.replaceChildren();
-        for(const r of rows){
-            const tr=row(body,[...fechas(r),label(farm(r)),r.tipo==='Egreso'?'Gasto':r.tipo,category(r),r.concepto,money(r.monto),r.centro,r.activoNombre||'—']);
-            const button=document.createElement('button');button.type='button';button.className='erp-btn-del';button.textContent='Borrar';
-            button.onclick=()=>window.borrarDocColeccion('finanzas_movimientos',r.id,window.cargarFinanzas);
-            tr.insertCell().append(button);
+        visibles=[...rows].sort((a,b)=>String(a.fecha).localeCompare(String(b.fecha)) || (a.filaExcel||0)-(b.filaExcel||0));
+        const body=$('tbody-finanzas');body.replaceChildren();
+        for(const r of visibles){
+            const tr=row(body,[...fechas(r),label(farm(r)),r.tipo==='Egreso'?'Gasto':r.tipo,category(r),r.concepto,money(r.monto)]);
+            const button=document.createElement('button');button.type='button';button.textContent=r.concepto||'Ver detalle';tr.cells[7].replaceChildren(button);
+            button.onclick=()=>{
+                const d=$('fin-ficha');d.querySelector('p').textContent=[r.fecha,label(farm(r)),category(r),r.concepto,money(r.monto),r.centro,r.activoNombre].filter(Boolean).join(' · ');
+                $('fin-quitar').onclick=()=>{d.close();window.borrarDocColeccion('finanzas_movimientos',r.id,window.cargarFinanzas);};d.showModal();
+            };
         }
-        if(!rows.length)row(body,['Sin movimientos para estos filtros.']).cells[0].colSpan=12;
+        if(!rows.length)row(body,['Sin movimientos para esta selección.']).cells[0].colSpan=9;
+    }
+    function totales(rows){
+        const t={Ingreso:0,Egreso:0,'Inversión':0};
+        for(const r of rows)if(Object.hasOwn(t,r.tipo))t[r.tipo]+=Math.round(Number(r.monto||0)*100);
+        return t;
+    }
+    function grupos(rows,fn){
+        const g=new Map();
+        for(const r of rows){const key=fn(r);if(!g.has(key))g.set(key,[]);g.get(key).push(r);}
+        return [...g].sort(([a],[b])=>a.localeCompare(b,'es',{numeric:true}));
+    }
+    function panel(title,headers,lines){
+        const sec=document.createElement('section'),h=document.createElement('h4'),wrap=document.createElement('div'),tab=document.createElement('table');
+        h.textContent=title;tab.className='erp-table';wrap.className='erp-table-wrap';
+        const header=tab.createTHead().insertRow();for(const name of headers){const th=document.createElement('th');th.textContent=name;header.append(th);}
+        const body=tab.createTBody();for(const line of lines)row(body,line);
+        wrap.append(tab);sec.append(h,wrap);$('fin-tablas').append(sec);
+    }
+    function graficoSemanal(semanas){
+        const root=$('fin-grafico');root.replaceChildren();
+        if(!semanas.length)return;
+        const serie=semanas.map(([nombre,filas])=>[nombre,totales(filas)]);
+        const maximo=serie.reduce((m,[,t])=>Math.max(m,t.Ingreso,t.Egreso),1);
+        const fig=document.createElement('figure'), titulo=document.createElement('figcaption');
+        titulo.textContent='Ingresos y gastos por semana · Ingresos en verde, gastos en terracota';
+        fig.append(titulo);
+        for(const [nombre,t] of serie){
+            const fila=document.createElement('div'), label=document.createElement('span'), barras=document.createElement('div');
+            fila.className='fin-graf-fila';label.textContent=nombre;barras.className='fin-graf-barras';
+            for(const tipo of ['Ingreso','Egreso']){
+                const barra=document.createElement('span');
+                barra.className=tipo==='Ingreso'?'fin-graf-ing':'fin-graf-gas';
+                barra.style.width=(100*t[tipo]/maximo)+'%';
+                barra.title=(tipo==='Ingreso'?'Ingresos ':'Gastos ')+money(t[tipo]/100);barras.append(barra);
+            }
+            fila.setAttribute('aria-label',nombre+', ingresos '+money(t.Ingreso/100)+', gastos '+money(t.Egreso/100));
+            fila.append(label,barras);fig.append(fila);
+        }
+        root.append(fig);
     }
     function resumen(rows){
-        const mode=$('fin-agrupar').value, groups=new Map();
-        for(const r of rows){
-            const sem='Semana '+String(numberWeek(r)).padStart(2,'0');
-            const key=mode==='semana'?sem:mode==='finca'?label(farm(r)):mode==='categoria'?category(r):sem+' · '+label(farm(r));
-            const total=groups.get(key)||[0,0];total[r.tipo==='Ingreso'?0:1]+=Math.round(Number(r.monto)*100);groups.set(key,total);
+        const cash=c=>money(c/100),t=totales(rows),sem=r=>r.fecha?.slice(0,4)+' · Semana '+numberWeek(r);
+        const ultimo=[...rows].sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)))[0];
+        $('fin-libro-inv').textContent=cash(t.Inversión);
+        $('fin-libro-sem').textContent=week(window.hoyISO());
+        $('fin-libro-ult').textContent=ultimo?sem(ultimo):'—';
+        $('fin-libro-mov').textContent=rows.length;
+        const semanas=grupos(rows,sem);
+        graficoSemanal(semanas);
+        $('fin-tablas').replaceChildren();
+        function linea(name,items){const v=totales(items);return [name,cash(v.Egreso),cash(v.Ingreso),cash(v.Inversión),cash(v.Egreso+v.Ingreso+v.Inversión)];}
+        const heads=['Gasto','Ingreso','Inversión','Total de movimientos'];
+        function bloque(title,name,groups){panel(title,[name,...heads],[...groups.map(([k,a])=>linea(k,a)),linea('Total general',rows)]);}
+        bloque('Ingresos y gastos por semana','Año · Semana',semanas);
+        bloque('Resumen por finca','Finca',grupos(rows,r=>label(farm(r))));
+        for(const [tipo,title] of [['Egreso','Gastos'],['Ingreso','Ingresos'],['Inversión','Inversiones']]){
+            const subset=rows.filter(r=>r.tipo===tipo);
+            panel(title+' por categoría',['Categoría','Monto'],[...grupos(subset,category).map(([k,a])=>[k,cash(totales(a)[tipo])]),['Total',cash(t[tipo])]]);
         }
-        const body=$('fin-resumen-cuerpo');body.replaceChildren();
-        for(const [key,[a,b]] of [...groups].sort(([a],[b])=>a.localeCompare(b,'es',{numeric:true})))row(body,[key,money(a/100),money(b/100),money((a-b)/100)]);
-        if(!groups.size)row(body,['Sin movimientos.']).cells[0].colSpan=4;
+        const lines=[];
+        for(const [f,a] of grupos(rows,r=>label(farm(r)))){lines.push(linea(f,a));for(const [k,b] of grupos(a,sem))lines.push(linea('↳ '+k,b));}
+        panel('Resumen por finca · semanal',['Finca / semana',...heads],[...lines,linea('Total general',rows)]);
     }
     function filtros(r){
         return (!$('fin-filtro-finca').value || farm(r)===$('fin-filtro-finca').value) &&
             (!$('fin-filtro-categoria').value || category(r)===$('fin-filtro-categoria').value);
     }
     function exportar(){
-        const tabla=[['Fecha','Semana','Mes','Año','Finca','Tipo','Categoría','Descripción','Monto','Centro de costo','Activo'],...visibles.map(r=>[...fechas(r),label(farm(r)),r.tipo==='Egreso'?'Gasto':r.tipo,category(r),r.concepto,r.monto,r.centro,r.activoNombre||''])];
+        const tabla=[['Fecha','Semana','Mes','Año','Finca','Tipo','Categoría','Descripción','Monto'],...visibles.map(r=>[...fechas(r),label(farm(r)),r.tipo==='Egreso'?'Gasto':r.tipo,category(r),r.concepto,r.monto])];
+        const periodo=$('fin-alcance').value==='todos'?'completo':$('fin-periodo').value;
         if(window.XLSX){
             const libro=XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(libro,XLSX.utils.aoa_to_sheet(tabla),'Registro');
-            XLSX.writeFile(libro,'Registro_'+$('fin-periodo').value+'.xlsx');return;
+            const dashboard=[];
+            for(const section of $('fin-tablas').children){
+                dashboard.push([section.querySelector('h4').textContent]);
+                for(const tr of section.querySelector('table').rows){
+                    dashboard.push(Array.from(tr.cells,cell=>{
+                        const v=cell.textContent;
+                        return /^\$[\d,.]+$/.test(v)?Number(v.slice(1).replaceAll(',','')):v;
+                    }));
+                }
+                dashboard.push([]);
+            }
+            XLSX.utils.book_append_sheet(libro,XLSX.utils.aoa_to_sheet(dashboard),'Dashboard Semanal');
+            XLSX.writeFile(libro,'Finanzas_'+periodo+'.xlsx');return;
         }
         const csv=tabla.map(fila=>fila.map(v=>{
             const t=String(v??'');return '"'+(/^[=+@-]/.test(t)?"'":'')+t.replaceAll('"','""')+'"';
         }).join(',')).join('\r\n');
         const url=URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
-        const enlace=document.createElement('a');enlace.href=url;enlace.download='Registro_'+$('fin-periodo').value+'.csv';enlace.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+        const enlace=document.createElement('a');enlace.href=url;enlace.download='Registro_'+periodo+'.csv';enlace.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
     }
     function mostrarActivo(){
         const a=activos.find(x=>x.id===$('activo-consulta').value), body=$('activo-historial');body.replaceChildren();
@@ -89,16 +156,22 @@
         options($('fin-filtro-finca'),values,'Todas las fincas de esta vista');
         const user=window.__GC_FB?.auth.currentUser?.uid||'';
         if(ultimoUsuario!==user){activos=[];movimientos=[];operaciones=[];visibles=[];ultimoUsuario=user;}
-        selectorActivos();
+        selectorActivos(); limpiarImportacion(); valores();
+        detalle([]);resumen([]);
+        for(const id of ['kpi-fin-ingresos','kpi-fin-egresos','kpi-fin-balance','kpi-fin-margen','fin-ant','fin-centros'])$(id).textContent='—';
     }
     async function cargarActivos(){
         const current=++version,fb=window.__GC_FB,uid=fb.auth.currentUser?.uid;
         try{
             const snap=await fb.getDocs(fb.collection(fb.db,'activos_fisicos'));
             if(current!==version||uid!==fb.auth.currentUser?.uid)return;
-            activos=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
-            selectorActivos();$('activo-estado').textContent='';
-        }catch{if(current===version)$('activo-estado').textContent='No se pudo leer el catálogo de activos con esta sesión.';}
+            activos=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||''),'es'));
+            selectorActivos();valores();$('activo-estado').textContent='';$('fin-estado-activos').textContent='';
+        }catch{
+            if(current!==version||uid!==fb.auth.currentUser?.uid)return;
+            activos=[];selectorActivos();valores();$('fin-valores-body').replaceChildren();
+            $('fin-estado-activos').textContent=$('activo-estado').textContent='No se pudo leer el catálogo de activos con esta sesión.';
+        }
     }
     function recibir(rows){
         movimientos=rows;const categorias=[...new Set(rows.filter(r=>belongs(r)).map(category))].sort();
@@ -120,5 +193,127 @@
     };
     $('op-equipo').addEventListener('input',()=>{const a=activos.find(x=>x.id===$('op-activo').value);if(a&&$('op-equipo').value!==a.nombre)$('op-activo').value='';});
     $('activo-consulta').onchange=mostrarActivo;
+    let staged=null,importing=false,loadId=0;
+    function abrirHoja(name){
+        for(const btn of document.querySelectorAll('[data-fin-tab]')){
+            const current=btn.dataset.finTab===name;
+            btn.setAttribute('aria-pressed',String(current));$('fin-'+btn.dataset.finTab).hidden=!current;
+        }
+        $('fin-fechas').hidden=name==='activos';
+        $('fin-filtros').hidden=name==='activos';
+        $('fin-estado').hidden=name==='activos';
+        if(name==='activos')cargarActivos();
+    }
+    for(const btn of document.querySelectorAll('[data-fin-tab]'))btn.onclick=()=>abrirHoja(btn.dataset.finTab);
+    abrirHoja('registro');
+    $('fin-alcance').onchange=()=>{$('fin-periodo').hidden=$('fin-alcance').value==='todos';window.cargarFinanzas();};
+    function valores(){
+        const body=$('fin-valores-body');body.replaceChildren();
+        const sums=new Map();
+        for(const a of activos.filter(x=>belongs(x))){
+            const has=Number.isFinite(a.valorActivo),curr=a.monedaValor||'';
+            const tr=row(body,[label(farm(a)),a.codigo,a.nombre,curr||'—',has?a.valorActivo.toLocaleString('es-VE',{minimumFractionDigits:2}):'Sin valorar',a.fechaValor||'—']);
+            if(has && curr)sums.set(curr,(sums.get(curr)||0)+Math.round(a.valorActivo*100));
+            const btn=document.createElement('button');btn.type='button';btn.textContent=tr.cells[4].textContent;tr.cells[4].replaceChildren(btn);
+            btn.onclick=()=>{
+                const scope=window.fincaActual,fb=window.__GC_FB,uid=fb.auth.currentUser?.uid;
+                $('fin-valor-nombre').textContent=a.codigo+' · '+a.nombre;$('fin-moneda').value=curr||'';$('fin-valor').value=has?a.valorActivo:'';$('fin-valor-fecha').value=window.hoyISO();
+                $('fin-editar-valor').onsubmit=async e=>{
+                    e.preventDefault();if(scope!==window.fincaActual || uid!==fb.auth.currentUser?.uid)return;
+                    const save=e.target.querySelector('button');save.disabled=true;
+                    try{
+                        const valorActivo=$('fin-valor').valueAsNumber,monedaValor=$('fin-moneda').value,fechaValor=$('fin-valor-fecha').value;
+                        await fb.updateDoc(fb.doc(fb.db,'activos_fisicos',a.id),{valorActivo,monedaValor,fechaValor});
+                        $('fin-valor-dialog').close();await cargarActivos();
+                    }catch{window.mostrarToast('No se pudo actualizar la valoración.','warning');}finally{save.disabled=false;}
+                };
+                $('fin-valor-dialog').showModal();
+            };
+        }
+        if(!body.rows.length)row(body,['Sin activos en esta finca. Puedes registrarlos en Operaciones y Activos.']).cells[0].colSpan=6;
+        $('fin-valor-total').textContent=[...sums].map(([m,c])=>'Total '+m+' '+(c/100).toLocaleString('es-VE',{minimumFractionDigits:2})).join(' · ');
+    }
+    function limpiarImportacion(){
+        loadId++;staged=null;$('fin-archivo').value='';$('fin-importar').hidden=true;$('fin-revision').textContent='';$('fin-incidencias').hidden=true;
+        for(const id of ['fin-ficha','fin-valor-dialog'])if($(id).open)$(id).close();
+    }
+    const normal=s=>String(s??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    function parseRegistro(cells){
+        if(!['Fecha','Semana','Mes','Año','Finca','Tipo','Categoría','Descripción','Monto'].every((n,i)=>normal(cells[0]?.[i])===normal(n)))throw Error('La hoja Registro debe tener sus nueve columnas originales.');
+        const issues=[],ready=[],counts=new Map();
+        for(let i=1;i<cells.length;i++){
+            const data=(cells[i]||[]).slice(0,9);if(data.every(v=>v==null||v===''))continue;
+            const [dia,sem,mes,ano,origen,tipoRaw,cat,desc,raw]=data;
+            const tipos={ingreso:'Ingreso',gasto:'Egreso',egreso:'Egreso',inversion:'Inversión'};
+            const finca=({'agua clara':'Agua Clara','del sur':'El Sur','el sur':'El Sur','ac/del sur':'AC/Del Sur','tipuro':'Tipuro'})[normal(origen)];
+            const tipo=tipos[normal(tipoRaw)], fecha=[ano,String(mes).padStart(2,'0'),String(dia).padStart(2,'0')].join('-');
+            const val=String(raw??'').trim().replace(/^\$\s*/,'');
+            const monto=typeof raw==='number'?raw:/^\d+(?:[.,]\d{1,2})?$/.test(val)?Number(val.replace(',','.')):NaN;
+            const validDate=/^\d{4}-\d{2}-\d{2}$/.test(fecha)&&Number.isFinite(Date.parse(fecha))&&new Date(fecha).toISOString().slice(0,10)===fecha;
+            const reason=!validDate?'Fecha inválida':!(Number.isInteger(Number(sem))&&sem>=1&&sem<=54)?'Semana inválida':!finca?'Finca sin reconocer':!tipo?'Tipo sin reconocer':!Number.isFinite(monto)||monto<=0?'Monto ausente o inválido':!String(cat??'').trim()?'Falta categoría':'';
+            if(reason){issues.push('Fila '+(i+1)+' · '+reason);continue;}
+            const r={fecha,semanaRegistro:Number(sem),finca,tipo,categoria:String(cat).trim(),concepto:String(desc??'').trim(),monto:Math.round(monto*100)/100,filaExcel:i+1};
+            const key=JSON.stringify([fecha,finca,tipo,r.categoria,r.concepto,r.monto]);
+            const n=(counts.get(key)||0)+1;counts.set(key,n);ready.push({r,key:key+'#'+n});
+        }
+        return {issues,ready};
+    }
+    function simpleKey(r){return [r.fecha,farm(r),r.tipo,Math.round(r.monto*100)].join('|');}
+    $('fin-archivo').onchange=async e=>{
+        const file=e.target.files[0];if(!file)return;
+        const id=++loadId,scope=window.fincaActual,fb=window.__GC_FB;
+        staged=null;$('fin-importar').hidden=true;$('fin-incidencias').hidden=true;
+        try{
+            if(!fb?.auth.currentUser)throw Error('Inicia sesión para importar el registro.');
+            if(scope!=='Global')throw Error('Elige Consolidado para revisar el libro completo.');
+            if(!window.XLSX)throw Error('Abre Finanzas con conexión para cargar el lector de Excel.');
+            $('fin-revision').textContent='Revisando Registro…';
+            const wb=XLSX.read(await file.arrayBuffer(),{type:'array',sheets:['Registro']});
+            if(!wb.Sheets.Registro)throw Error('Falta la hoja Registro.');
+            const {ready,issues}=parseRegistro(XLSX.utils.sheet_to_json(wb.Sheets.Registro,{header:1,blankrows:true,range:0}));
+            const snap=await fb.getDocs(fb.collection(fb.db,'finanzas_movimientos'));
+            if(snap.metadata?.fromCache)throw Error('Conéctate para comprobar los movimientos existentes.');
+            const known=new Set(),manual=new Set();
+            for(const d of snap.docs){known.add(d.id);const r=d.data();if(!r.origenRegistro&&!window.esRegistroPrueba(r))manual.add(simpleKey(r));}
+            const entries=[];let existing=0;
+            for(const {r,key} of ready){
+                const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key));
+                const docId='registro_'+Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+                if(known.has(docId)){existing++;continue;}
+                if(manual.has(simpleKey(r))){issues.push('Fila '+r.filaExcel+' · posible coincidencia con un movimiento existente');continue;}
+                entries.push({docId,r});
+            }
+            if(loadId!==id || window.fincaActual!==scope)return;
+            staged={entries,id,uid:fb.auth.currentUser?.uid};
+            const totals=totales(entries.map(x=>x.r));
+            $('fin-revision').textContent=entries.length+' por cargar · '+existing+' ya cargados · '+issues.length+' por revisar. Ingresos '+money(totals.Ingreso/100)+' · Gastos '+money(totals.Egreso/100)+' · Inversiones '+money(totals.Inversión/100);
+            $('fin-incidencias').hidden=!issues.length;
+            $('fin-incidencias').querySelector('ul').replaceChildren(...issues.map(t=>{const li=document.createElement('li');li.textContent=t;return li;}));
+            $('fin-importar').hidden=!entries.length;
+        }catch(error){if(loadId===id)$('fin-revision').textContent=error.message;}
+    };
+    $('fin-importar').onclick=async()=>{
+        const job=staged,fb=window.__GC_FB;if(!job||importing)return;
+        if(!navigator.onLine){$('fin-revision').textContent='Conéctate para importar.';return;}
+        importing=true;$('fin-importar').disabled=true;$('fin-archivo').disabled=true;
+        let done=0;
+        try{
+            for(let i=0;i<job.entries.length;i+=40){
+                if(job.id!==loadId||window.fincaActual!=='Global'||fb.auth.currentUser?.uid!==job.uid)throw Error('Cambió la sesión o la finca.');
+                const batch=job.entries.slice(i,i+40);
+                const inserted=await fb.runTransaction(fb.db,async tx=>{
+                    const refs=batch.map(x=>fb.doc(fb.db,'finanzas_movimientos',x.docId));
+                    const before=await Promise.all(refs.map(ref=>tx.get(ref)));let n=0;
+                    for(let j=0;j<batch.length;j++)if(!before[j].exists()){
+                        tx.set(refs[j],{...batch[j].r,origenRegistro:'Excel · Registro',isTest:false,creadoEn:fb.serverTimestamp()});n++;
+                    }
+                    return n;
+                });done+=inserted;
+            }
+            if(job.id===loadId){$('fin-revision').textContent=done+' movimientos importados. Las filas por revisar se conservaron en el Excel.';$('fin-importar').hidden=true;staged=null;}
+        }catch{if(job.id===loadId)$('fin-revision').textContent='Importación interrumpida. '+done+' movimientos confirmados. Puedes reintentar.';}
+        finally{importing=false;$('fin-importar').disabled=false;$('fin-archivo').disabled=false;window.cargarFinanzas();}
+    };
+
     window.finLibro={fincaEquipo(){return activos.find(a=>a.id===$('op-activo').value)?.finca;},exportar,usos(rows){operaciones=rows;mostrarActivo();},week,belongs,filtros,recibir,detalle,resumen,cargarActivos,syncScope};
 })();
