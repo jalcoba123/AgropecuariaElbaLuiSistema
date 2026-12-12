@@ -2023,6 +2023,18 @@
         </div>
     </div>
 
+    <template id="plantilla-documento-erp">
+                    <div style="border:1px solid #cbd5e1; border-radius:10px; padding:14px; background:#f8fafc; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+                        <div>
+                            <strong style="color:#0369a1; font-size:0.95rem;"></strong>
+                            <p style="margin:4px 0 0 0; font-size:0.8rem; color:#475569;"></p>
+                        </div>
+                        <div style="display:flex; gap:8px; justify-content:space-between; align-items:center;">
+                            <a target="_blank" rel="noopener" style="background:#0284c7; color:white; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:0.8rem; font-weight:700;">Abrir / Descargar</a>
+                            <button type="button" class="erp-btn-del">Eliminar</button>
+                        </div>
+                    </div>
+                </template>
     <div id="modal-subir-doc" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; padding: 20px;">
         <div style="background: white; padding: 24px; border-radius: 12px; width: 100%; max-width: 450px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
@@ -2031,7 +2043,7 @@
             </div>
             <form id="form-subir-doc">
                 <div class="form-field">
-                    <label>Título del Documento</label>
+                    <label for="doc-titulo">Título del Documento</label>
                     <input type="text" id="doc-titulo" placeholder="Ej. Planilla Control Manga 2026" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1;">
                 </div>
                 <div class="form-field" style="margin-top: 15px;">
@@ -2039,7 +2051,7 @@
                     <input type="text" id="doc-desc" placeholder="Ej. Formato en blanco para imprimir" style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1;">
                 </div>
                 <div class="form-field" style="margin-top: 15px; background: #f0f9ff; padding: 15px; border-radius: 8px; border: 1px dashed #0ea5e9;">
-                    <label style="color: #0369a1; font-weight: bold;">Seleccionar Archivo (PDF, Word, Excel, Imagen)</label>
+                    <label for="doc-archivo" style="color: #0369a1; font-weight: bold;">Seleccionar Archivo (PDF, Word, Excel, Imagen)</label>
                     <label>Vencimiento (opcional)<input type="date" id="doc-vencimiento"></label>
                         <input type="file" id="doc-archivo" required style="width: 100%; margin-top: 10px; font-size: 0.9rem;">
                 </div>
@@ -2047,7 +2059,7 @@
                 <div id="barra-progreso-container" style="display: none; margin-top: 15px; background: #e2e8f0; border-radius: 4px; overflow: hidden; height: 10px;">
                     <div id="barra-progreso" style="height: 100%; background: #0ea5e9; width: 0%; transition: width 0.3s;"></div>
                 </div>
-                <p id="texto-progreso" style="text-align: center; font-size: 0.8rem; color: #64748b; margin-top: 5px; display: none;">Subiendo... 0%</p>
+                <p id="texto-progreso" role="status" aria-live="polite" style="text-align: center; font-size: 0.8rem; color: #64748b; margin-top: 5px; display: none;">Subiendo... 0%</p>
 
                 <button type="submit" id="btn-submit-doc" class="btn-action" style="width: 100%; margin-top: 20px; background: #0ea5e9; color: white; padding: 12px; font-size: 1rem;">Subir y Guardar</button>
             </form>
@@ -3931,7 +3943,7 @@
     <script type="module">
         const {
             db, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc,
-            serverTimestamp, ref, uploadBytesResumable, getDownloadURL, deleteObject
+            serverTimestamp, storage, ref, uploadBytesResumable, getDownloadURL, deleteObject
         } = window.__GC_FB;
 
         let invoiceActualPreview = null;
@@ -4653,62 +4665,121 @@
                     cont.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:24px; color:#64748b;">No hay documentos subidos aún.</div>`;
                     return;
                 }
-                cont.innerHTML = docs.map(d => `
-                    <div style="border:1px solid #cbd5e1; border-radius:10px; padding:14px; background:#f8fafc; display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
-                        <div>
-                            <strong style="color:#0369a1; font-size:0.95rem;">📄 ${d.titulo || 'Documento'}</strong>
-                            <p style="margin:4px 0 0 0; font-size:0.8rem; color:#475569;">${d.descripcion || d.nombreArchivo || ''}</p>
-                        </div>
-                        <div style="display:flex; gap:8px; justify-content:space-between; align-items:center;">
-                            <a href="${d.url}" target="_blank" style="background:#0284c7; color:white; text-decoration:none; padding:6px 12px; border-radius:6px; font-size:0.8rem; font-weight:700;">Abrir / Descargar</a>
-                            <button type="button" onclick="window.eliminarDocumentoERP('${d.id}', '${(d.storagePath || '').replace(/'/g, "\\'")}')" class="erp-btn-del">Eliminar</button>
-                        </div>
-                    </div>
-                `).join('');
+                cont.replaceChildren();
+                const plantilla = document.getElementById('plantilla-documento-erp');
+                for (const d of docs) {
+                    const tarjeta = plantilla.content.cloneNode(true);
+                    tarjeta.querySelector('strong').textContent = '📄 ' + (d.titulo || 'Documento');
+                    tarjeta.querySelector('p').textContent = d.descripcion || d.nombreArchivo || '';
+                    const enlace = tarjeta.querySelector('a');
+                    try {
+                        const url = new URL(d.url);
+                        if (['https:', 'http:'].includes(url.protocol)) enlace.href = url.href;
+                    } catch { /* Los documentos antiguos pueden carecer de enlace. */ }
+                    if (!enlace.hasAttribute('href')) enlace.textContent = 'Enlace no disponible';
+                    tarjeta.querySelector('button').onclick = () => window.eliminarDocumentoERP(d.id, d.storagePath);
+                    cont.append(tarjeta);
+                }
             } catch (err) {
+                cont.textContent = 'No se pudieron cargar los documentos. Revisa la conexión o los permisos de esta sesión.';
                 console.warn('Error cargando documentos:', err);
             }
         };
 
-        document.getElementById('form-subir-doc')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-                if (!navigator.onLine) { window.mostrarToast('Esta operación requiere conexión.', 'warning'); return; }
-            const titulo = document.getElementById('doc-titulo').value.trim();
-            const desc = document.getElementById('doc-desc').value.trim();
+        const formDocumento = document.getElementById('form-subir-doc');
+        const archivoDocumento = document.getElementById('doc-archivo');
+        const tituloDocumento = document.getElementById('doc-titulo');
+        const estadoDocumento = document.getElementById('texto-progreso');
+        const progresoDocumento = document.getElementById('barra-progreso-container');
+        const barraDocumento = document.getElementById('barra-progreso');
+        let tituloSugerido = '';
+        let cargaDocumento = null;
+
+        function mostrarEstadoDocumento(mensaje) {
+            estadoDocumento.textContent = mensaje;
+            estadoDocumento.style.display = 'block';
+        }
+
+        archivoDocumento.addEventListener('change', () => {
+            const file = archivoDocumento.files[0];
+            const sugerencia = file ? file.name.replace(/\.[^.]+$/, '') || file.name : '';
+            if (!tituloDocumento.value.trim() || tituloDocumento.value === tituloSugerido) tituloDocumento.value = sugerencia;
+            tituloSugerido = sugerencia;
+            cargaDocumento = null;
+            estadoDocumento.style.display = 'none';
+            progresoDocumento.style.display = 'none';
+        });
+
+        formDocumento.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const btn = document.getElementById('btn-submit-doc');
+            if (btn.disabled) return;
+            const file = archivoDocumento.files[0];
+            if (!file) { mostrarEstadoDocumento('Selecciona el archivo que quieres subir.'); return; }
+            if (!navigator.onLine) { mostrarEstadoDocumento('Para subir el archivo, conecta el equipo a internet.'); return; }
+            const usuario = window.__GC_FB.auth.currentUser?.uid;
+            if (!usuario) { mostrarEstadoDocumento('Inicia sesión para subir el archivo.'); return; }
+            const isTest = window.modoTestActivo;
+            const titulo = tituloDocumento.value.trim() || file.name;
+            const descripcion = document.getElementById('doc-desc').value.trim();
             const vencimiento = document.getElementById('doc-vencimiento').value;
-            const file = document.getElementById('doc-archivo').files[0];
-            if (!file) return;
 
-            const storagePath = `documentos_elbalui/${Date.now()}_${file.name}`;
-            const sRef = ref(storage, storagePath);
-            const task = uploadBytesResumable(sRef, file);
-
-            document.getElementById('barra-progreso-container').style.display = 'block';
-            document.getElementById('texto-progreso').style.display = 'block';
-
-            task.on('state_changed',
-                (snap) => {
-                    const pct = Math.round((snap.bytesTransferred / snap.totalBytes) * 100);
-                    document.getElementById('barra-progreso').style.width = pct + '%';
-                    document.getElementById('texto-progreso').textContent = `Subiendo... ${pct}%`;
-                },
-                (err) => {
-                    window.mostrarToast('Error subiendo archivo: ' + err.message, 'error');
-                },
-                async () => {
-                    const url = await getDownloadURL(task.snapshot.ref);
-                    await addDoc(collection(db, 'documentos_erp'), {
-                        titulo, vencimiento, descripcion: desc, nombreArchivo: file.name, storagePath, url,
-                        isTest: window.modoTestActivo, creadoEn: serverTimestamp()
-                    });
-                    e.target.reset();
-                    document.getElementById('modal-subir-doc').style.display = 'none';
-                    document.getElementById('barra-progreso-container').style.display = 'none';
-                    document.getElementById('texto-progreso').style.display = 'none';
-                    window.cargarDocumentos();
-                    window.mostrarToast('Documento subido a la nube.');
+            btn.disabled = true;
+            archivoDocumento.disabled = true;
+            barraDocumento.style.width = '0%';
+            progresoDocumento.style.display = 'block';
+            mostrarEstadoDocumento('Preparando archivo…');
+            let paso = 'subir el archivo';
+            try {
+                if (!cargaDocumento || cargaDocumento.file !== file || cargaDocumento.usuario !== usuario || cargaDocumento.isTest !== isTest) {
+                    const ficha = doc(collection(db, 'documentos_erp'));
+                    const ruta = 'documentos_elbalui/' + ficha.id + '_' + file.name;
+                    cargaDocumento = { file, usuario, isTest, ficha, ruta, archivoSubido: null, url: null };
                 }
-            );
+                const carga = cargaDocumento;
+                if (!carga.archivoSubido) {
+                    const destino = ref(storage, carga.ruta);
+                    const tarea = uploadBytesResumable(destino, file);
+                    mostrarEstadoDocumento('Subiendo archivo… 0%');
+                    const desuscribir = tarea.on('state_changed', (snap) => {
+                        const pct = snap.totalBytes ? Math.round(100 * snap.bytesTransferred / snap.totalBytes) : 0;
+                        barraDocumento.style.width = pct + '%';
+                        mostrarEstadoDocumento('Subiendo archivo… ' + pct + '%');
+                    }, () => { /* El rechazo de la tarea se atiende en el catch. */ });
+                    try {
+                        carga.archivoSubido = (await tarea).ref;
+                    } finally { desuscribir(); }
+                }
+                barraDocumento.style.width = '100%';
+                paso = 'obtener el enlace del archivo';
+                mostrarEstadoDocumento('Archivo transferido. Obteniendo el enlace…');
+                if (!carga.url) carga.url = await getDownloadURL(carga.archivoSubido);
+                paso = 'guardar la ficha del documento';
+                mostrarEstadoDocumento('Guardando documento…');
+                if (usuario !== window.__GC_FB.auth.currentUser?.uid) throw new Error('Cambió la sesión.');
+                await setDoc(carga.ficha, {
+                    titulo, descripcion, vencimiento, nombreArchivo: file.name, storagePath: carga.ruta, url: carga.url,
+                    isTest, creadoEn: serverTimestamp()
+                });
+                cargaDocumento = null;
+                tituloSugerido = '';
+                formDocumento.reset();
+                document.getElementById('modal-subir-doc').style.display = 'none';
+                estadoDocumento.style.display = 'none';
+                window.mostrarToast('Documento guardado.');
+                await window.cargarDocumentos();
+            } catch (error) {
+                const codigo = error?.code;
+                let detalle = 'Comprueba la conexión e inténtalo de nuevo.';
+                if (['storage/unauthorized', 'permission-denied'].includes(codigo)) detalle = 'Esta sesión no tiene permiso para esa operación.';
+                if (['storage/unauthenticated','unauthenticated'].includes(codigo)) detalle = 'Vuelve a iniciar sesión.';
+                if (['storage/bucket-not-found','storage/project-not-found','storage/quota-exceeded'].includes(codigo)) detalle = 'Revisa la configuración o la cuota de almacenamiento del proyecto.';
+                mostrarEstadoDocumento('No se pudo ' + paso + '. ' + detalle + (codigo ? ' (' + codigo + ')' : ''));
+            } finally {
+                btn.disabled = false;
+                archivoDocumento.disabled = false;
+                progresoDocumento.style.display = 'none';
+            }
         });
 
         window.eliminarDocumentoERP = async (id, storagePath) => {
