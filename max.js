@@ -129,7 +129,7 @@
         case 'alimento':case 'finanzas': {
             const feed=plan.tema==='alimento';
             const period=rows.filter(r=>String(feed?r.fechaInicio:r.fecha).startsWith(mes)&&(feed?r.fechaInicio:r.fecha)<=today());
-            const total=g=>sum(g,r=>feed?r.costo:r.tipo==='Ingreso'?r.monto:r.tipo==='Egreso'?-r.monto:0);
+            const total=g=>sum(g,r=>feed?r.costo:r.tipo==='Ingreso'?r.monto:['Egreso','Inversión'].includes(r.tipo)?-r.monto:0);
             const orden=groups(period,farm).sort((a,b)=>total(b[1])-total(a[1]));
             return [mes,(feed?'Costo de tandas iniciadas':'Resultado de movimientos')+'\n'+(orden.map(([f,g])=>f+': '+money(total(g))).join('\n')||'Sin registros en el período.')];
         }
