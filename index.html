@@ -487,7 +487,8 @@
     </style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js?v=19"></script>
-    <script defer src="./campo-mod.js?v=19"></script>
+    <script defer src="./pagos.js"></script>
+    <script defer src="./campo-mod.js?v=20"></script>
     <link rel="stylesheet" href="./campo-mod.css">
     <script defer src="./fin-act.js?v=19"></script>
 </head>
@@ -546,6 +547,7 @@
             <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
 
                 <dialog id="calc-dialog" class="campo-mod"><h2>Calculadora</h2><form id="calc-form"><fieldset><label>Primer valor<input name="a" type="number" step="any" required></label><label>Operación<select name="op"><option>+</option><option>−</option><option>×</option><option>÷</option></select></label><label>Segundo valor<input name="b" type="number" step="any" required></label><button>Calcular</button></fieldset><output id="calc-result"></output></form><h3>Tasas en bolívares</h3><button type="button" id="calc-rates">Consultar tasas</button><div id="calc-quotes" role="status"></div><button type="button" onclick="this.closest('dialog').close()">Cerrar</button></dialog>
+                <dialog id="pago-dialog"><form method="dialog"><h3 id="pago-titulo">Registrar pago</h3><p id="pago-monto"></p><label>Fecha de pago <input type="date" id="pago-fecha" required></label><label>Forma de pago <select id="pago-metodo" required><option value="">Selecciona</option><option>Efectivo</option><option>Transferencia</option><option>Pago móvil</option><option>USDT</option><option>Otro</option></select></label><p><button value="ok" class="btn-action">Confirmar registro</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></p></form></dialog>
                 <button type="button" id="calc-open" class="header-util-btn">Calculadora</button>
                 <button type="button" id="max-open" class="header-util-btn"><span class="max-avatar" aria-hidden="true"></span> Max</button>
                 <button type="button" id="kpi-eye" class="header-util-btn" aria-label="Mostrar KPIs del módulo" aria-pressed="true" title="Ocultar KPIs del módulo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button>
@@ -593,7 +595,7 @@
             </div>
 
             <!-- MÓDULO 1: TORRE DE CONTROL -->
-            <div id="tab-dashboard" class="section-view active">
+            <div id="tab-dashboard" class="section-view active"><section class="campo-panel"><h3>Cobros y nóminas pendientes</h3><div id="control-pagos" aria-live="polite"></div></section>
                 <div class="erp-kpi-grid">
                         <div class="erp-kpi-card"><span class="erp-kpi-label">Leche registrada hoy</span><div class="erp-kpi-val" id="dash-litros">—</div></div>
                         <div class="erp-kpi-card"><span class="erp-kpi-label">Alertas de hato pendientes</span><div class="erp-kpi-val" id="dash-alertas">—</div></div>
@@ -1657,7 +1659,7 @@
    <div id="fin-grafico"></div><div class="fin-bloques" id="fin-tablas"></div>
    <details class="fin-extra"><summary>Más indicadores</summary><div class="erp-kpi-grid fin-kpis"><div class="erp-kpi-card"><span class="erp-kpi-label">Saldo antes de inversiones</span><p class="erp-kpi-val" id="fin-saldo-operativo">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Movimientos</span><p class="erp-kpi-val" id="fin-libro-mov">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Semana actual</span><p class="erp-kpi-val" id="fin-libro-sem">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Última semana registrada</span><p class="erp-kpi-val" id="fin-libro-ult">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Cambio frente al mes anterior</span><p class="erp-kpi-val" id="fin-ant">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Saldo / ingresos</span><p class="erp-kpi-val" id="kpi-fin-margen">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Saldo por finca y centro</span><p class="erp-kpi-val" id="fin-centros">—</p></div></div></details>
   </section>
-  <section class="campo-mod" id="fin-trabajadores" hidden><h3>Trabajadores</h3><p id="per-scope"></p><form id="per-form"><fieldset><legend>Ficha del trabajador</legend><label>Nombre y apellido<input name="nombre" required maxlength="100"></label><label>Cédula<input name="cedula" required maxlength="30"></label><label>Cargo o rol<input name="cargo" required maxlength="80"></label><label>Tarifa diaria<input name="paga" type="number" min="0" step=".01" required></label><label>Moneda<select name="moneda"><option>USD</option><option>VES</option></select></label><label>Fecha de ingreso<input name="inicio" type="date" required></label><label>Último día trabajado<input name="fin" type="date"></label></fieldset><button class="btn-action">Guardar ficha</button> <button type="button" id="per-nuevo">Nueva ficha</button></form><p role="status" id="per-msg"></p><dialog id="pay-dialog"><form id="pay-form"><h3 id="pay-name"></h3><p id="pay-total"></p><div id="pay-history"></div><fieldset><legend>Registrar importe</legend><label>Tipo<select name="tipo"><option>Solicitado</option><option>Entregado</option></select></label><label>Importe<input required type="number" min=".01" step=".01" name="importe"></label><label>Fecha<input type="date" required name="fecha"></label><label>Concepto<input name="nota" maxlength="140"></label></fieldset><button>Guardar importe</button> <button type="button" onclick="this.closest('dialog').close()">Cerrar</button></form></dialog><div id="per-list"></div><dialog id="per-dialog"><form id="per-contract"><h3>Contrato de trabajo</h3><textarea required rows="16" aria-label="Texto del contrato"></textarea><p><button class="btn-action">Guardar contrato</button> <button type="button" id="per-print">Imprimir / PDF</button> <button type="button" id="per-close">Cerrar</button></p></form></dialog></section>
+  <section class="campo-mod" id="fin-trabajadores" hidden><h3>Trabajadores</h3><p id="per-scope"></p><form id="per-form"><fieldset><legend>Ficha del trabajador</legend><label>Nombre y apellido<input name="nombre" required maxlength="100"></label><label>Cédula<input name="cedula" required maxlength="30"></label><label>Cargo o rol<input name="cargo" required maxlength="80"></label><label>Tarifa diaria<input name="paga" type="number" min="0" step=".01" required></label><label>Moneda<select name="moneda"><option>USD</option><option>VES</option></select></label><label>Fecha de ingreso<input name="inicio" type="date" required></label><label>Último día trabajado<input name="fin" type="date"></label></fieldset><button class="btn-action">Guardar ficha</button> <button type="button" id="per-nuevo">Nueva ficha</button></form><p role="status" id="per-msg"></p><dialog id="pay-dialog"><form id="pay-form"><h3 id="pay-name"></h3><p id="pay-total"></p><button id="pay-settle" type="button">Pagar saldo completo</button><div id="pay-history"></div><fieldset><legend>Registrar importe</legend><label>Tipo<select name="tipo"><option>Solicitado</option><option>Entregado</option></select></label><label>Importe<input required type="number" min=".01" step=".01" name="importe"></label><label>Fecha<input type="date" required name="fecha"></label><label>Concepto<input name="nota" maxlength="140"></label></fieldset><button>Guardar importe</button> <button type="button" onclick="this.closest('dialog').close()">Cerrar</button></form></dialog><div id="per-list"></div><dialog id="per-dialog"><form id="per-contract"><h3>Contrato de trabajo</h3><textarea required rows="16" aria-label="Texto del contrato"></textarea><p><button class="btn-action">Guardar contrato</button> <button type="button" id="per-print">Imprimir / PDF</button> <button type="button" id="per-close">Cerrar</button></p></form></dialog></section>
   <section id="fin-activos" hidden>
    <div class="fin-section-head"><h3>Valoración de activos</h3><label>Propiedad<select id="fin-prop-filtro"></select></label></div>
    <div id="fin-capital-totales" class="fin-cap-summary"></div>
@@ -2544,6 +2546,7 @@
             if (tabName === 'palma' && window.cargarAgronomia) window.cargarAgronomia();
             if (tabName === 'operaciones' && window.cargarOperaciones) window.cargarOperaciones();
             if (tabName === 'finanzas' && window.cargarFinanzas) window.cargarFinanzas();
+            window.alertasPagos?.(tabName==='dashboard');
             window.abrirCampoModulo?.(tabName==='finanzas' && !document.getElementById('fin-trabajadores').hidden?'personal':tabName);
             if (tabName === 'documentos' && window.cargarDocumentos) window.cargarDocumentos();
             if (tabName === 'bitacora' && window.cargarBitacoraGeneral) window.cargarBitacoraGeneral();
@@ -2626,6 +2629,7 @@
         };
 
         window.refrescarTodoElSistema = () => {
+            window.alertasPagos?.(document.getElementById("tab-dashboard").classList.contains("active"));
             window.abrirCampoModulo?.(document.getElementById('tab-finanzas').classList.contains('active') && !document.getElementById('fin-trabajadores').hidden?'personal':document.querySelector(".section-view.active")?.id.slice(4));
             if (window.aplicarFiltroHato) window.aplicarFiltroHato();
             if (window.renderizarTablaBajas) window.renderizarTablaBajas();
@@ -2731,7 +2735,7 @@
 
         onAuthStateChanged(auth, (user) => {
             window.cerrarMax?.();
-            if (!user) window.abrirCampoModulo?.(null);
+            if (!user) {window.alertasPagos?.(false);window.abrirCampoModulo?.(null);}
             if (user) prepararSelectoresKpi(user.uid);
             const loginScreen = document.getElementById('login-screen');
             const appContainer = document.getElementById('app-container');
@@ -3590,6 +3594,7 @@
                     estado: `Baja (${tipoSalida})`,
                     tipoSalida,
                     fechaSalida,
+                    ...(tipoSalida.startsWith('Venta')?{estadoPago:'Pendiente'}:{}),
                     pesoVentaVivo: pesoVivo,
                     pesoVentaCanal: pesoCanal,
                     montoVenta,
@@ -3675,6 +3680,7 @@
                     </tr>
                 `;
             }).join('');
+            bajas.forEach((animal,i)=>{if(animal.tipoSalida?.startsWith('Venta'))window.controlCobro(tbody.rows[i].lastElementChild,'animales',animal,window.renderizarTablaBajas);});
         };
 
         // LECTOR RFID EN MANGA + AUDITORÍA DE REZAGADOS
@@ -4296,6 +4302,7 @@
                     eliminar.setAttribute('aria-label', 'Eliminar factura ' + (inv.numero || ''));
                     eliminar.onclick = () => borrarFactura(inv);
                     acciones.append(ver, eliminar);
+                    window.controlCobro(acciones,'invoices_leche',inv,window.cargarInvoicesLeche);
                 }
                 if (!filtrados.length) {
                     const celda = tbody.insertRow().insertCell();
@@ -4328,7 +4335,7 @@
                     facturaRef = doc(facturas, numero);
                     ingresoRef = doc(db, 'finanzas_movimientos', 'leche-' + numero);
                 } while ((await tx.get(facturaRef)).exists() || (await tx.get(ingresoRef)).exists());
-                const factura = {...datos, numero, movimientoId: ingresoRef.id, creadoEn: serverTimestamp()};
+                const factura = {...datos, estadoPago:'Pendiente', numero, movimientoId: ingresoRef.id, creadoEn: serverTimestamp()};
                 tx.set(facturaRef, factura);
                 tx.set(ingresoRef, {
                     fecha: datos.fecha, finca: datos.finca, isTest: datos.isTest, tipo: 'Ingreso', centro: 'Lechería',

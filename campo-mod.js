@@ -35,7 +35,7 @@ function bind(form,fn){
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Caracas',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const day=d=>Date.parse(d+'T00:00:00Z')/86400000;
 const cents=n=>Math.round(Number(n)*100);
-function balance(r){
+function nomina(r){
     const end=day(r.fin&&r.fin<today()?r.fin:today())+1;
     const rates=r.tarifas||[];
     let gross=0;
@@ -43,17 +43,23 @@ function balance(r){
     const entries=r.importes||[];
     const paid=entries.filter(x=>x.tipo==='Entregado').reduce((a,x)=>a+x.centavos,0);
     const pending=entries.filter(x=>x.tipo==='Solicitado').reduce((a,x)=>a+x.centavos,0);
+    return {gross,paid,pending,saldo:gross-paid};
+}
+window.saldoTrabajador=r=>nomina(r).saldo;
+function balance(r){
+    const {gross,paid,pending}=nomina(r);
     const fmt=x=>(x/100).toLocaleString('es-VE',{minimumFractionDigits:2})+' '+r.moneda;
     return 'Acumulado '+fmt(gross)+' · Entregado '+fmt(paid)+' · Disponible '+fmt(gross-paid)+' · Solicitado pendiente '+fmt(pending);
 }
 function showPay(r){
-    payRow=r;$('pay-name').textContent=r.nombre;$('pay-total').textContent=balance(r);
+    payRow=r;$('pay-settle').hidden=nomina(r).saldo<=0;$('pay-name').textContent=r.nombre;$('pay-total').textContent=balance(r);
     const history=$('pay-history');history.replaceChildren();
     for(const [i,x] of (r.importes||[]).entries()){
         const line=document.createElement('p');line.textContent=x.fecha+' · '+x.tipo+' · '+(x.centavos/100).toFixed(2)+' '+r.moneda+' '+(x.nota||'');
+        if(x.metodo)line.append(' · Entregado '+(x.fechaEntrega||x.fecha)+' · '+x.metodo);
         if(x.tipo==='Solicitado')line.append(button('Marcar entregado',async e=>{
             e.currentTarget.disabled=true;
-            try{const items=r.importes.map((v,j)=>i===j?{...v,tipo:'Entregado',fechaEntrega:today()}:v);await save(r,{importes:items});$('pay-dialog').close();}catch{window.mostrarToast('Reabre la ficha para verificar el importe antes de reintentar.','warning');}
+            try{const pago=await window.datosPago('Entrega a '+r.nombre,x.centavos/100,r.moneda);if(!pago){e.target.disabled=false;return;}const items=r.importes.map((v,j)=>i===j?{...v,tipo:'Entregado',fechaEntrega:pago.fecha,metodo:pago.metodo}:v);await save(r,{importes:items});$('pay-dialog').close();}catch{window.mostrarToast('Reabre la ficha para verificar el importe antes de reintentar.','warning');}
         }));
         history.append(line);
     }
@@ -61,9 +67,29 @@ function showPay(r){
     $('pay-form').elements.fecha.max=today();$('pay-form').elements.fecha.min=r.inicio;
     $('pay-dialog').showModal();
 }
+$('pay-settle').onclick=async()=>{
+    const r=payRow,s=session;
+    if(!r||!active(s))return;
+    const saldo=nomina(r).saldo;if(saldo<=0)return;
+    const p=await window.datosPago('Pagar saldo de '+r.nombre,saldo/100,r.moneda,today(),today());
+    if(!p||!active(s)||payRow!==r)return;
+    let restante=saldo;const items=[];
+    for(const x of r.importes||[]){
+        if(x.tipo!=='Solicitado'||!restante){items.push(x);continue;}
+        const abono=Math.min(restante,x.centavos);
+        items.push({...x,centavos:abono,tipo:'Entregado',fechaEntrega:p.fecha,metodo:p.metodo});
+        if(abono<x.centavos)items.push({...x,centavos:x.centavos-abono});
+        restante-=abono;
+    }
+    if(restante)items.push({tipo:'Entregado',centavos:restante,fecha:p.fecha,nota:'Pago de saldo',metodo:p.metodo});
+    try{await save(r,{importes:items});$('pay-dialog').close();message('Pago registrado.');}
+    catch{window.mostrarToast('No se pudo registrar. Reabre la ficha para comprobar el saldo.','warning');}
+};
 bind($('pay-form'),async s=>{
     const v=formData($('pay-form')), r=payRow;
-    await save(r,{importes:[...(r.importes||[]),{tipo:v.tipo,fecha:v.fecha,nota:v.nota,centavos:cents(v.importe)}]});
+    const pago=v.tipo==='Entregado'?await window.datosPago('Entrega a '+r.nombre,Number(v.importe),r.moneda,v.fecha):null;
+    if(v.tipo==='Entregado'&&!pago)return;
+    await save(r,{importes:[...(r.importes||[]),{...(pago?{metodo:pago.metodo,fechaEntrega:pago.fecha}:{}),tipo:v.tipo,fecha:v.fecha,nota:v.nota,centavos:cents(v.importe)}]});
     if(active(s)){$('pay-dialog').close();message('Importe registrado.');}
 });
 bind(per,async s=>{
