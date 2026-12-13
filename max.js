@@ -151,6 +151,11 @@
         pendingMilk=null;
         const token=++generation,scope=window.fincaActual;
         const active=()=>token===generation&&dialog.open&&user.uid===fb.auth.currentUser?.uid&&scope===window.fincaActual;
+        if(!shortcut && /\b(usdt|bcv|euros?|tasa de cambio|tasas de cambio)\b/i.test(question)){
+            reply.textContent='Consultando tasas…';
+            try{const quotes=await window.consultarTasas();if(active())reply.textContent=quotes.map(window.textoTasas).join('\n');}
+            catch{if(active())reply.textContent='No se pudieron consultar las tasas.';}return;
+        }
         const planLocal=shortcut?{tema:shortcut,finca:'',categoria:'',lote:''}:localPlan(question);
         let plan=planLocal,mode='Consulta local';
         reply.textContent='Consultando…';

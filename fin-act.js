@@ -360,9 +360,11 @@
             const current=btn.dataset.finTab===name;
             btn.classList.toggle('active',current);btn.setAttribute('aria-pressed',String(current));$('fin-'+btn.dataset.finTab).hidden=!current;
         }
-        $('fin-fechas').hidden=name==='activos';
-        $('fin-filtros').hidden=name==='activos'||$('fin-ver-filtros').getAttribute('aria-expanded')!=='true';
-        $('fin-estado').hidden=name==='activos';
+        const secondary=name==='activos'||name==='trabajadores';
+        if($('tab-finanzas').classList.contains('active'))window.abrirCampoModulo?.(name==='trabajadores'?'personal':'finanzas');
+        $('fin-fechas').hidden=secondary;
+        $('fin-filtros').hidden=secondary||$('fin-ver-filtros').getAttribute('aria-expanded')!=='true';
+        $('fin-estado').hidden=secondary;
         if(name==='activos')cargarActivos();
     }
     for(const btn of document.querySelectorAll('[data-fin-tab]'))btn.onclick=()=>abrirHoja(btn.dataset.finTab);
