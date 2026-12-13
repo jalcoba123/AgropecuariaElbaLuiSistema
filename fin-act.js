@@ -133,6 +133,7 @@
         const ctx=contexto(r);contextoMovimiento=ctx;
         const form=$('form-finanzas');form.reset();$('fin-form-msg').textContent='';
         $('fin-form-titulo').textContent=r?'Editar movimiento':'Nuevo movimiento';
+        form.querySelector('[type=submit]').textContent=r?'Guardar cambios':'Guardar movimiento';
         const fincasEdicion=ctx.scope==='Global'?fincas:ctx.scope==='Pruebas'?['Pruebas',...fincas]:[ctx.scope];
         options($('fin-finca-reg'),fincasEdicion.map(f=>[f,label(f)]),'Selecciona una finca');
         seleccionar('fin-finca-reg',r?farm(r):(ctx.scope==='Global'?'':ctx.scope));

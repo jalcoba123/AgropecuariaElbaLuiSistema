@@ -1,5 +1,5 @@
-const CACHE = 'ganadocontrol-mobile-v17';
-const appFiles = ['./', './index.html', './manifest.json', './logo.jpg', './icon-180.png', './icon-192.png', './icon-512.png', './max.js', './max.css', './fin-act.js?v=17'];
+const CACHE = 'ganadocontrol-mobile-v18';
+const appFiles = ['./', './index.html', './manifest.json', './logo.jpg', './icon-180.png', './icon-192.png', './icon-512.png', './campo-mod.js', './campo-mod.css', './max.js', './max.css', './fin-act.js?v=18'];
 const sdk = ['app','auth','firestore','storage'].map(name => 'https://www.gstatic.com/firebasejs/10.9.0/firebase-' + name + '.js');
 const excel = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 const assets = new Set([...appFiles, ...sdk, excel].map(url => new URL(url, self.registration.scope).href));

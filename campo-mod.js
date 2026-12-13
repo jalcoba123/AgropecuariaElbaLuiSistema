@@ -1,0 +1,118 @@
+(() => {
+'use strict';
+const $=id=>document.getElementById(id), per=$('per-form'), pot=$('pot-form'), locate=$('pot-locate'), contract=$('per-contract');
+const formData=form=>Object.fromEntries(new FormData(form));
+const fb=()=>window.__GC_FB;
+let session=null, stop=null, records=[], editing=null, contractRow=null, map, layers, handles, outline, points=[], drawing=false, leaflet;
+function button(label, action){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;}
+function message(text){if(session)$(session.prefix+'-msg').textContent=text;}
+function reset(){
+    editing=null;per.reset();pot.reset();drawing=false;points=[];draw();
+    if($('per-dialog').open)$('per-dialog').close();
+    contractRow=null;
+}
+function active(s){return session===s && s.uid===fb().auth.currentUser?.uid && s.farm===window.fincaActual;}
+async function save(row,patch){
+    const s=session;
+    if(!s||!active(s)||s.farm==='Global')throw Error('Selecciona una finca.');
+    const api=fb(), col=api.collection(api.db,s.table);
+    if(!row){await api.addDoc(col,{...patch,finca:s.farm,isTest:s.farm==='Pruebas',revision:1});return;}
+    await api.runTransaction(api.db,async tx=>{
+        const ref=api.doc(col,row.id), snap=await tx.get(ref);
+        if(!active(s)||!snap.exists()||snap.data().finca!==s.farm||snap.data().revision!==row.revision)throw Error('La ficha cambió. Vuelve a abrirla.');
+        tx.update(ref,{...patch,revision:row.revision+1});
+    });
+}
+function bind(form,fn){
+    form.onsubmit=async e=>{
+        e.preventDefault();const s=session,b=form.querySelector('button:not([type=button])');if(b.disabled)return;b.disabled=true;
+        try{await fn(s);}catch(err){if(session===s){const text=err.code?'No se pudo guardar. Revisa la conexión y los permisos.':err.message;message(text);if($('per-dialog').open)window.mostrarToast(text,'warning');}}
+        finally{b.disabled=false;}
+    };
+}
+bind(per,async s=>{await save(editing,formData(per));if(active(s)){reset();message('Ficha guardada.');}});
+$('per-nuevo').onclick=reset;
+function edit(row){
+    reset();editing=row;
+    const form=session.prefix==='per'?per:pot;
+    for(const [k,v] of Object.entries(row))if(form.elements.namedItem(k))form.elements.namedItem(k).value=v??'';
+    if(form===pot){points=row.puntos.map(p=>({...p}));drawing=true;draw();if(map&&outline)map.fitBounds(outline.getBounds(),{padding:[25,25],maxZoom:19});}
+    form.elements.nombre.focus();
+}
+function openContract(row){
+    contractRow=row;
+    contract.querySelector('textarea').value=row.contrato??[
+        'CONTRATO DE TRABAJO — BORRADOR','Empleador y representante: ____________________',
+        'Trabajador: '+row.nombre+' · Cédula: '+row.cedula,'Lugar de trabajo: '+row.finca,'Cargo: '+row.cargo,
+        'Remuneración acordada: '+row.paga+' '+row.moneda+' · '+row.periodo,
+        'Fecha de inicio y duración: ____________________','Funciones, jornada y condiciones acordadas:',
+        '','Lugar y fecha: ____________________','','Firma del empleador: ____________________','Firma del trabajador: ____________________'
+    ].join('\n\n');$('per-dialog').showModal();
+}
+bind(contract,async s=>{await save(contractRow,{contrato:contract.querySelector('textarea').value});if(active(s)){$('per-dialog').close();message('Contrato guardado.');}});
+$('per-close').onclick=()=>$('per-dialog').close();
+$('per-print').onclick=()=>{const w=window.open('','_blank');if(!w)return window.mostrarToast('Permite la ventana de impresión.','warning');w.opener=null;w.document.title='Contrato de trabajo';const p=w.document.createElement('div');p.style.cssText='white-space:pre-wrap;font:12pt Georgia;margin:2cm';p.textContent=contract.querySelector('textarea').value;w.document.body.append(p);w.print();};
+function nextDate(row){
+    if(!row.salida||row.descanso==='')return '';
+    const d=new Date(row.salida+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+Number(row.descanso));return d.toISOString().slice(0,10);
+}
+function render(){
+    const s=session, list=$(s.prefix+'-list');list.replaceChildren();
+    if(layers)layers.clearLayers();
+    for(const row of records){
+        const line=document.createElement('article'),name=document.createElement('span');
+        const next=s.prefix==='pot'?nextDate(row):'';
+        name.textContent=s.prefix==='per'?[row.nombre,row.cargo,row.paga+' '+row.moneda+' · '+row.periodo].join(' · '):
+            [row.nombre,row.lote,row.entrada&&'Entrada '+row.entrada,row.salida&&'Salida '+row.salida,next&&'Disponible '+next].filter(Boolean).join(' · ');
+        line.append(name,button('Editar',()=>edit(row)));if(s.prefix==='per')line.append(button('Contrato',()=>openContract(row)));
+        else if(map && row.puntos?.length){const shape=L.polygon(row.puntos,{color:'#ffe266'}).addTo(layers);const title=document.createElement('span');title.textContent=row.nombre;shape.bindTooltip(title);shape.on('click',()=>{if(!drawing)edit(row);});}
+        list.append(line);
+    }
+    if(!records.length)list.textContent='Sin registros en esta finca.';
+}
+function loadMap(){
+    if(!leaflet)leaflet=new Promise((resolve,reject)=>{
+        const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.append(css);
+        const js=document.createElement('script');js.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';js.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';js.crossOrigin='anonymous';js.onload=resolve;js.onerror=()=>{leaflet=null;reject(Error('No se pudo cargar el mapa. Revisa la conexión.'));};document.head.append(js);
+    });return leaflet;
+}
+function viewFarm(){if(!map)return;map.invalidateSize();const bounds=records.flatMap(r=>r.puntos||[]);if(bounds.length)map.fitBounds(L.latLngBounds(bounds),{padding:[30,30],maxZoom:19});else map.setView([8,-66],6);}
+async function initMap(s){
+    await loadMap();if(!active(s))return;
+    if(!map){map=L.map('pot-map');L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community',maxZoom:20,maxNativeZoom:19}).addTo(map);
+        layers=L.layerGroup().addTo(map);handles=L.layerGroup().addTo(map);
+        map.on('click',e=>{if(drawing&&session?.prefix==='pot'){points.push({lat:e.latlng.lat,lng:e.latlng.lng});draw();}});
+    }render();viewFarm();
+}
+function draw(){
+    $('pot-draw').textContent=drawing?'Terminar dibujo':'Dibujar límites';
+    if(!handles)return;handles.clearLayers();outline=null;
+    if(points.length)outline=L.polygon(points,{color:'#4ade80',interactive:false}).addTo(handles);
+    if(drawing)points.forEach((p,i)=>{const marker=L.marker(p,{draggable:true,icon:L.divIcon({className:'pot-vertex',iconSize:[18,18]})}).addTo(handles);
+        marker.on('drag',()=>{const pos=marker.getLatLng();points[i]={lat:pos.lat,lng:pos.lng};outline.setLatLngs(points);});});
+}
+locate.onsubmit=e=>{e.preventDefault();if(map)map.setView([Number(locate.lat.value),Number(locate.lng.value)],17);};
+$('pot-draw').onclick=()=>{drawing=!drawing;draw();};
+$('pot-new').onclick=reset;$('pot-undo').onclick=()=>{points.pop();draw();};
+bind(pot,async s=>{const values=formData(pot);
+    if(new Set(points.map(p=>p.lat+','+p.lng)).size<3)throw Error('Marca al menos tres esquinas distintas.');
+    if(values.entrada&&values.salida&&values.salida<values.entrada)throw Error('La salida debe ser igual o posterior a la entrada.');
+    await save(editing,{...values,puntos:points.map(p=>({...p}))});if(active(s)){reset();message('Potrero guardado.');}
+});
+window.abrirCampoModulo=name=>{
+    const prefix=name==='personal'?'per':name==='potreros'?'pot':'', uid=fb()?.auth.currentUser?.uid,farm=window.fincaActual;
+    if(session && session.prefix===prefix && session.farm===farm && session.uid===uid)return;
+    if(stop)stop();stop=null;session=null;records=[];reset();locate.reset();
+    $('per-list').replaceChildren();$('pot-list').replaceChildren();if(layers)layers.clearLayers();
+    if(!prefix||!uid)return;
+    const s=session={prefix,farm,uid,table:prefix==='per'?'personal_finca':'potreros_rotacion'};
+    const form=prefix==='per'?per:pot;form.hidden=farm==='Global';locate.hidden=farm==='Global';$('pot-map').hidden=farm==='Global';
+    $(prefix+'-scope').textContent=farm==='Global'?'Selecciona una finca para trabajar en este módulo.':farm;
+    message('');if(farm==='Global')return;
+    const api=fb();let first=true;
+    stop=api.onSnapshot(api.query(api.collection(api.db,s.table),api.where('finca','==',farm)),snap=>{
+        if(!active(s))return;records=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));render();if(first&&map&&prefix==='pot')viewFarm();first=false;
+    },()=>{if(active(s))message('No se pudieron leer los registros. Revisa los permisos y la conexión.');});
+    if(prefix==='pot')initMap(s).catch(err=>{if(active(s))message(err.message);});
+};
+})();

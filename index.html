@@ -487,7 +487,9 @@
     </style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js"></script>
-    <script defer src="./fin-act.js?v=17"></script>
+    <script defer src="./campo-mod.js"></script>
+    <link rel="stylesheet" href="./campo-mod.css">
+    <script defer src="./fin-act.js?v=18"></script>
 </head>
 <body>
 
@@ -569,6 +571,8 @@
             <button class="cat-chip" onclick="switchTab('palma', this)">🌴 Palma & Agronomía</button>
             <button class="cat-chip" onclick="switchTab('operaciones', this)">🚜 Operaciones & Activos</button>
             <button class="cat-chip" onclick="switchTab('finanzas', this)">💰 Finanzas & Costos</button>
+            <button class="cat-chip" onclick="switchTab('personal', this)">Personal</button>
+            <button class="cat-chip" onclick="switchTab('potreros', this)">Potreros</button>
             <button class="cat-chip" onclick="switchTab('documentos', this)">📁 Documentos & Planillas</button>
             <button class="cat-chip" onclick="switchTab('bitacora', this)" style="background: #f0fdf4; border: 1px solid #16a34a; color: #166534;">📜 Bitácora General</button>
         </nav>
@@ -1719,6 +1723,8 @@
             </div>
 
             <!-- MÓDULO 8: BITÁCORA GENERAL DE OPERACIONES -->
+<section class="section-view campo-mod" id="tab-personal"><h2>Personal</h2><p id="per-scope"></p><form id="per-form"><fieldset><legend>Ficha del trabajador</legend><label>Nombre y apellido<input name="nombre" required maxlength="100"></label><label>Cédula<input name="cedula" required maxlength="30"></label><label>Cargo o rol<input name="cargo" required maxlength="80"></label><label>Paga acordada<input name="paga" type="number" min="0" step=".01" required></label><label>Moneda<select name="moneda"><option>USD</option><option>VES</option></select></label><label>Frecuencia<select name="periodo"><option>Mensual</option><option>Quincenal</option><option>Semanal</option><option>Por jornada</option></select></label></fieldset><button class="btn-action">Guardar ficha</button> <button type="button" id="per-nuevo">Nueva ficha</button></form><p role="status" id="per-msg"></p><div id="per-list"></div><dialog id="per-dialog"><form id="per-contract"><h3>Contrato de trabajo</h3><textarea required rows="16" aria-label="Texto del contrato"></textarea><p><button class="btn-action">Guardar contrato</button> <button type="button" id="per-print">Imprimir / PDF</button> <button type="button" id="per-close">Cerrar</button></p></form></dialog></section>
+<section class="section-view campo-mod" id="tab-potreros"><h2>Potreros y rotación</h2><p id="pot-scope"></p><form id="pot-locate"><label>Latitud<input name="lat" type="number" min="-85" max="85" step="any" required></label><label>Longitud<input name="lng" type="number" min="-180" max="180" step="any" required></label><button>Ir a coordenadas</button></form><div id="pot-map" aria-label="Mapa satelital de potreros"></div><form id="pot-form"><fieldset><legend>Potrero</legend><label>Nombre<input name="nombre" required maxlength="100"></label><label>Lote de animales<input name="lote" maxlength="100"></label><label>Entrada a pastoreo<input name="entrada" type="date"></label><label>Salida prevista<input name="salida" type="date"></label><label>Días de descanso<input name="descanso" type="number" min="0" max="730" step="1"></label></fieldset><p>Activa el dibujo y toca el mapa para agregar esquinas. Arrastra los puntos para mover los límites.</p><button type="button" id="pot-draw">Dibujar límites</button> <button type="button" id="pot-undo">Quitar último punto</button> <button class="btn-action">Guardar potrero</button> <button type="button" id="pot-new">Nuevo potrero</button></form><p role="status" id="pot-msg"></p><div id="pot-list"></div></section>
             <div id="tab-bitacora" class="section-view">
                 <div class="erp-kpi-grid"></div>
                 <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
@@ -2535,6 +2541,7 @@
             if (tabName === 'palma' && window.cargarAgronomia) window.cargarAgronomia();
             if (tabName === 'operaciones' && window.cargarOperaciones) window.cargarOperaciones();
             if (tabName === 'finanzas' && window.cargarFinanzas) window.cargarFinanzas();
+            window.abrirCampoModulo?.(tabName);
             if (tabName === 'documentos' && window.cargarDocumentos) window.cargarDocumentos();
             if (tabName === 'bitacora' && window.cargarBitacoraGeneral) window.cargarBitacoraGeneral();
         };
@@ -2616,6 +2623,7 @@
         };
 
         window.refrescarTodoElSistema = () => {
+            window.abrirCampoModulo?.(document.querySelector(".section-view.active")?.id.slice(4));
             if (window.aplicarFiltroHato) window.aplicarFiltroHato();
             if (window.renderizarTablaBajas) window.renderizarTablaBajas();
             if (window.actualizarKPIsDashboard) window.actualizarKPIsDashboard();
@@ -2720,6 +2728,7 @@
 
         onAuthStateChanged(auth, (user) => {
             window.cerrarMax?.();
+            if (!user) window.abrirCampoModulo?.(null);
             if (user) prepararSelectoresKpi(user.uid);
             const loginScreen = document.getElementById('login-screen');
             const appContainer = document.getElementById('app-container');
