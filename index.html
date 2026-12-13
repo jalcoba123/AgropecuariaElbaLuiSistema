@@ -447,6 +447,10 @@
         .fin-pager {margin:.75rem 0;color:var(--fin-muted);font-size:.85rem}.fin-pager span {margin-right:auto}
         .fin-import,.fin-extra {margin:.9rem 0;border:1px solid var(--fin-line);border-radius:8px;padding:.7rem .85rem}
         .fin-import summary,.fin-extra summary {color:var(--fin-accent);font-weight:650;cursor:pointer}
+        .lech-invoice-view {margin:.2rem .4rem .2rem 0;padding:.4rem .65rem;background:#e0f2fe;color:#075985;border:0;border-radius:6px;cursor:pointer;font:inherit;font-weight:650}
+        .fin-import-activos {margin:.3rem 0 0;padding:0;border:0}
+        .fin-import-activos > summary {width:fit-content;padding:.45rem .15rem;color:var(--fin-muted);font-size:.8rem;font-weight:500}
+        .fin-import-activos[open] > div {max-width:28rem;padding:.75rem;border:1px solid var(--fin-line);border-radius:8px}
         .fin-import[open]>div,.fin-extra[open]>div {margin-top:.8rem}
         .fin-cap-summary,.fin-bloques {display:grid;gap:.9rem;margin:.9rem 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
         .fin-cap-summary article,.fin-bloques section,#fin-grafico:not(:empty) {min-width:0;border:1px solid var(--fin-line);border-radius:9px;padding:.9rem;background:var(--fin-paper)}
@@ -483,7 +487,7 @@
     </style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js"></script>
-    <script defer src="./fin-act.js?v=15"></script>
+    <script defer src="./fin-act.js?v=16"></script>
 </head>
 <body>
 
@@ -578,7 +582,8 @@
                 </div>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <button type="button" class="btn-action" onclick="switchTab('hato'); setTimeout(()=>document.getElementById('modal-animal').style.display='flex', 80);">+ Nuevo Animal</button>
-                    <button type="button" class="btn-action" style="background: #0369a1;" onclick="switchTab('lecheria')">🥛 Registrar Ordeño</button>
+                    <button type="button" class="btn-action" style="background: #0369a1;" onclick="switchTab('lecheria'); cambiarSubtabLecheria('diario'); document.getElementById('lech-litros').focus()">🥛 Registrar Ordeño</button>
+                    <button type="button" class="btn-action" id="atajo-movimiento">+ Nuevo movimiento</button>
                 </div>
             </div>
 
@@ -1176,12 +1181,13 @@
             <div id="tab-lecheria" class="section-view">
                 <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light);">
                     <h2 id="lech-titulo-finca" style="color: #0369a1; margin-top: 0;">🥛 Lechería & Raciones (Agua Clara)</h2>
-                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0;">Control de producción diaria de leche, raciones de silo Cuba 22 con melaza, nepe de cervecería, gallinaza/pollinaza, invoices de venta y proyección a 5 años.</p>
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 0;">Registra la producción por turno, emite facturas de leche y consulta la proyección de ventas.</p>
 
-                    <div class="lech-subtabs">
-                        <button type="button" id="btn-lech-subtab-diario" class="lech-subtab-btn active" onclick="window.cambiarSubtabLecheria('diario')">📋 Ordeño Diario & Ración</button>
-                        <button type="button" id="btn-lech-subtab-proyeccion" class="lech-subtab-btn" onclick="window.cambiarSubtabLecheria('proyeccion')">📈 Proyección Venta Leche (5 Años)</button>
-                    </div>
+                    <nav class="lech-subtabs" aria-label="Submódulos de Lechería">
+                        <button type="button" id="btn-lech-subtab-diario" class="lech-subtab-btn active" aria-pressed="true" aria-controls="lech-subtab-diario" onclick="window.cambiarSubtabLecheria('diario')">📋 Ordeño diario y ración</button>
+                        <button type="button" id="btn-lech-subtab-facturas" class="lech-subtab-btn" aria-pressed="false" aria-controls="lech-subtab-facturas" onclick="window.cambiarSubtabLecheria('facturas')">🧾 Facturas de leche</button>
+                        <button type="button" id="btn-lech-subtab-proyeccion" class="lech-subtab-btn" aria-pressed="false" aria-controls="lech-subtab-proyeccion" onclick="window.cambiarSubtabLecheria('proyeccion')">📈 Proyección de ventas (5 años)</button>
+                    </nav>
 
                     <!-- SUBVISTA A: ORDEÑO DIARIO & RACIÓN -->
                     <div id="lech-subtab-diario" class="erp-module-body" style="margin-top: 0;">
@@ -1204,14 +1210,6 @@
                                 <span class="erp-kpi-label">Margen sobre ración por litro</span>
                                 <p id="kpi-leche-margen" class="erp-kpi-val">$0.00</p>
                             </div>
-                            <div class="erp-kpi-card green">
-                                <span class="erp-kpi-label">Facturado en Invoices</span>
-                                <p id="kpi-lech-facturado" class="erp-kpi-val">$0.00</p>
-                            </div>
-                            <div class="erp-kpi-card blue">
-                                <span class="erp-kpi-label">Litros Facturados</span>
-                                <p id="kpi-lech-litros-inv" class="erp-kpi-val">0.0 L</p>
-                            </div>
                         </div>
 
                         <section class="campo-panel" aria-labelledby="titulo-leche"><header><h3 id="titulo-leche">Últimos siete días de ordeño</h3></header><div class="campo-report" id="campo-leche">Cargando registros…</div></section>
@@ -1226,7 +1224,7 @@
                             </select>
                             <input type="number" id="lech-vacas" placeholder="Vacas ordeño (opcional)" min="0">
                             <input type="number" id="lech-litros" placeholder="Litros totales" step="0.1" min="0" required>
-                            <input type="number" id="lech-precio" placeholder="Precio $/L" step="0.01" value="0.68" required>
+                            <input type="number" id="lech-precio" title="Precio estimado por litro" placeholder="Precio estimado $/L" step="0.01" value="0.68" required>
                             <select id="lech-destino" title="Destino principal de la leche">
                                 <option value="Venta">Destino: Venta</option>
                                 <option value="Queso / Interno">Destino: Queso / Interno</option>
@@ -1240,10 +1238,6 @@
                                 <option value="Pastoreo Medícula">Solo Pastoreo Medícula</option>
                             </select>
                             <input type="number" id="lech-costo-racion" placeholder="Costo ración día ($)" step="0.01" min="0" value="0">
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: #334155; padding: 0.25rem 0.4rem;">
-                                <input type="checkbox" id="lech-sync-finanzas" checked style="width: auto;">
-                                Enviar venta a Finanzas
-                            </label>
                             <button type="submit" class="erp-btn-primary">Guardar Ordeño</button>
                         </form>
 
@@ -1262,8 +1256,8 @@
                                         <th>Prom/Vaca</th>
                                         <th>Destino</th>
                                         <th>Ración Base</th>
-                                        <th>Ingreso ($)</th>
-                                        <th>Margen ($)</th>
+                                        <th>Valor estimado ($)</th>
+                                        <th>Margen estimado ($)</th>
                                         <th>Acción</th>
                                     </tr>
                                 </thead>
@@ -1271,17 +1265,36 @@
                             </table>
                         </div>
 
-                        <!-- GENERADOR DE INVOICE / NOTA DE DESPACHO DE LECHE -->
+                    </div>
+
+                    <div id="lech-subtab-facturas" class="erp-module-body" style="display:none; margin-top:0">
+                        <div class="erp-kpi-grid">
+                            <div class="erp-kpi-card green">
+                                <span class="erp-kpi-label">Total facturado</span>
+                                <p id="kpi-lech-facturado" class="erp-kpi-val">$0.00</p>
+                            </div>
+                            <div class="erp-kpi-card blue">
+                                <span class="erp-kpi-label">Litros Facturados</span>
+                                <p id="kpi-lech-litros-inv" class="erp-kpi-val">0.0 L</p>
+                            </div>
+                        </div>
                         <div style="background: var(--card-bg, #ffffff); border: 1px solid var(--border-light, #e2e8f0); border-radius: 12px; padding: 1.25rem; margin-top: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.04);">
                             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:1rem;">
                                 <div>
-                                    <h3 style="margin:0; font-size:1.05rem; color:var(--green-dark, #064e3b);">🧾 Generar Invoice / Nota de Despacho de Leche</h3>
-                                    <p style="margin:2px 0 0 0; font-size:0.8rem; color:var(--text-muted, #64748b);">Emite el comprobante con cliente, cantidad de leche y precio a pagar.</p>
+                                    <h3 style="margin:0; font-size:1.05rem; color:var(--green-dark, #064e3b);">Emitir factura de leche</h3>
+                                    <p style="margin:2px 0 0 0; font-size:0.8rem; color:var(--text-muted, #64748b);">Al emitir la factura, su total se registra como ingreso en Finanzas.</p>
                                 </div>
                                 <span id="inv-correlativo-preview" style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:4px 10px; border-radius:20px; font-size:0.78rem; font-weight:700;">N° INV-0001</span>
                             </div>
 
                             <form id="form-invoice-leche" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items:end;">
+                                <div hidden>
+                                    <label for="inv-finca">Finca de la venta</label>
+                                    <select id="inv-finca" required disabled>
+                                        <option value="">Selecciona la finca</option>
+                                        <option>Agua Clara</option><option>El Sur</option>
+                                    </select>
+                                </div>
                                 <div class="form-field" style="margin:0;">
                                     <label for="inv-fecha">Fecha</label>
                                     <input type="date" id="inv-fecha" required>
@@ -1313,11 +1326,7 @@
                                 </div>
 
                                 <div style="display:flex; flex-direction:column; gap:6px;">
-                                    <label style="font-size:0.78rem; display:flex; align-items:center; gap:6px; cursor:pointer;">
-                                        <input type="checkbox" id="inv-sync-finanzas" checked style="width:auto;">
-                                        Registrar ingreso en Finanzas
-                                    </label>
-                                    <button type="submit" class="btn-action" style="width:100%;">🧾 Emitir Invoice</button>
+                                    <button type="submit" class="btn-action" style="width:100%;">Emitir factura</button>
                                 </div>
                             </form>
 
@@ -1325,7 +1334,7 @@
                                 <table style="width:100%; border-collapse:collapse; font-size:0.85rem;">
                                     <thead>
                                         <tr style="background:#f8fafc; text-align:left; border-bottom:2px solid #e2e8f0;">
-                                            <th style="padding:8px;">Invoice #</th>
+                                            <th style="padding:8px;">N.º de factura</th>
                                             <th style="padding:8px;">Fecha</th>
                                             <th style="padding:8px;">Cliente</th>
                                             <th style="padding:8px;">Cantidad (L)</th>
@@ -1335,7 +1344,7 @@
                                         </tr>
                                     </thead>
                                     <tbody id="tbody-invoices-leche">
-                                        <tr><td colspan="7" style="text-align:center; padding:1rem; color:#64748b;">Cargando invoices...</td></tr>
+                                        <tr><td colspan="7" style="text-align:center; padding:1rem; color:#64748b;">Cargando facturas…</td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -1632,7 +1641,7 @@
    <div class="fin-section-head"><h3>Valoración de activos</h3><label>Propiedad<select id="fin-prop-filtro"></select></label></div>
    <div id="fin-capital-totales" class="fin-cap-summary"></div>
    <div class="erp-table-wrap"><table class="erp-table fin-table fin-cap-table" id="fin-tabla-capital"><thead><tr><th scope="col">Propiedad</th><th scope="col">Activo</th><th scope="col">Cantidad</th><th scope="col">Unidad</th><th scope="col">Valor unitario</th><th scope="col">Valor total</th><th scope="col">Valor / ha</th><th scope="col">Acción</th></tr></thead><tbody id="fin-capital-body"></tbody></table></div>
-   <details class="fin-import"><summary>Importar hoja Working Capital Activos</summary><div><label>Libro de Excel<input aria-label="Importar hoja Working Capital Activos" type="file" id="fin-capital-file" accept=".xlsx"></label><p role="status" id="fin-capital-revision"></p><button type="button" class="erp-btn-primary" id="fin-capital-confirmar" hidden>Confirmar importación</button></div></details>
+   <details class="fin-import fin-import-activos"><summary>Importar Excel</summary><div><label>Libro de Excel<input aria-label="Importar hoja Working Capital Activos" type="file" id="fin-capital-file" accept=".xlsx"></label><p role="status" id="fin-capital-revision"></p><button type="button" class="erp-btn-primary" id="fin-capital-confirmar" hidden>Confirmar importación</button></div></details>
    <details class="fin-extra"><summary>Otros activos del catálogo</summary>
    <div class="erp-table-wrap"><table class="erp-table fin-table " id="fin-valores"><thead><tr><th scope="col">Finca</th><th scope="col">Código</th><th scope="col">Activo</th><th scope="col">Moneda</th><th scope="col">Valor</th><th scope="col">Fecha de valoración</th><th scope="col">Acción</th></tr></thead><tbody id="fin-valores-body"></tbody></table></div><p id="fin-valor-total"></p></details><p role="status" id="fin-estado-activos"></p>
   </section>
@@ -2504,7 +2513,10 @@
                 if (autoBtn) autoBtn.classList.add('active');
             }
 
-            if (tabName === 'lecheria' && window.cargarLecheria) window.cargarLecheria();
+            if (tabName === 'lecheria') {
+                window.cargarLecheria?.();
+                if (document.getElementById('btn-lech-subtab-facturas').getAttribute('aria-pressed') === 'true') window.cargarInvoicesLeche?.();
+            }
             if (tabName === 'alimentacion' && window.cargarAlimentacion) window.cargarAlimentacion();
             if (tabName === 'palma' && window.cargarAgronomia) window.cargarAgronomia();
             if (tabName === 'operaciones' && window.cargarOperaciones) window.cargarOperaciones();
@@ -2561,6 +2573,10 @@
                 if (title) title.textContent = 'Consolidado Global (Agua Clara + El Sur)';
                 if (desc) desc.textContent = 'Indicadores unificados de hato, lechería, palma aceitera, maquinaria y flujo financiero.';
             }
+            const fincaFactura = document.getElementById('inv-finca');
+            fincaFactura.parentElement.hidden = finca !== 'Global';
+            fincaFactura.disabled = finca !== 'Global';
+            fincaFactura.value = '';
             if (lechTitle) lechTitle.textContent = `🥛 Lechería & Raciones (${finca})`;
 
             window.refrescarTodoElSistema();
@@ -2589,6 +2605,7 @@
             if (window.renderizarTablaBajas) window.renderizarTablaBajas();
             if (window.actualizarKPIsDashboard) window.actualizarKPIsDashboard();
             if (window.cargarLecheria) window.cargarLecheria();
+            if (document.getElementById('btn-lech-subtab-facturas').getAttribute('aria-pressed') === 'true') window.cargarInvoicesLeche?.();
             if (window.cargarAlimentacion) window.cargarAlimentacion();
             if (window.cargarAgronomia) window.cargarAgronomia();
             if (window.cargarOperaciones) window.cargarOperaciones();
@@ -4003,8 +4020,8 @@
         } = window.__GC_FB;
 
         let invoiceActualPreview = null;
-        function siguienteNumeroInvoice(facturas) {
-            const prefijo = window.modoTestActivo ? 'TEST-INV-' : 'INV-';
+        function siguienteNumeroInvoice(facturas, esPrueba = window.modoTestActivo) {
+            const prefijo = esPrueba ? 'TEST-INV-' : 'INV-';
             const mayor = facturas.reduce((max, factura) => {
                 const numero = String(factura.numero || '');
                 if (!numero.startsWith(prefijo)) return max;
@@ -4019,14 +4036,14 @@
 
         // LECHERÍA + PROYECCIÓN 5 AÑOS
         window.cambiarSubtabLecheria = (sub) => {
-            const diario = document.getElementById('lech-subtab-diario');
-            const proy = document.getElementById('lech-subtab-proyeccion');
-            const btnD = document.getElementById('btn-lech-subtab-diario');
-            const btnP = document.getElementById('btn-lech-subtab-proyeccion');
-            if (diario) diario.style.display = sub === 'diario' ? 'block' : 'none';
-            if (proy) proy.style.display = sub === 'proyeccion' ? 'block' : 'none';
-            if (btnD) btnD.classList.toggle('active', sub === 'diario');
-            if (btnP) btnP.classList.toggle('active', sub === 'proyeccion');
+            for (const nombre of ['diario', 'facturas', 'proyeccion']) {
+                const activo = nombre === sub;
+                const boton = document.getElementById('btn-lech-subtab-' + nombre);
+                document.getElementById('lech-subtab-' + nombre).style.display = activo ? 'block' : 'none';
+                boton.classList.toggle('active', activo);
+                boton.setAttribute('aria-pressed', String(activo));
+            }
+            if (sub === 'facturas') window.cargarInvoicesLeche();
             if (sub === 'proyeccion') window.cargarProyeccionLeche();
         };
 
@@ -4089,7 +4106,6 @@
                     }).join('')
                     : `<tr><td colspan="10" style="text-align:center; padding:16px; color:#64748b;">Sin registros de ordeño para esta vista.</td></tr>`;
 
-                await window.cargarInvoicesLeche();
             } catch (err) {
                 console.warn('Error cargando lechería:', err);
             }
@@ -4107,25 +4123,18 @@
                 const destino = document.getElementById('lech-destino').value;
                 const racion = document.getElementById('lech-racion').value;
                 const costoRacion = parseFloat(document.getElementById('lech-costo-racion').value) || 0;
-                const syncFin = document.getElementById('lech-sync-finanzas').checked;
                 const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
-                await window.__GC_FB.guardarOperacion('ordenos', {
+                await addDoc(collection(db, 'ordenos'), {
                     fecha, turno, vacas, litros, precio, destino, racion, costoRacion,
                     finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
-                }, syncFin && destino === 'Venta' && litros * precio > 0 ? {
-                        fecha, finca: fincaDoc, tipo: 'Ingreso', centro: 'Lechería',
-                        concepto: `Venta Leche (${turno}) - ${litros.toFixed(1)} L @ $${precio.toFixed(2)}`,
-                        monto: Number((litros * precio).toFixed(2)),
-                        isTest: window.modoTestActivo, creadoEn: serverTimestamp()
-                    } : null);
+                });
 
                 await window.registrarBitacora('Inventario', `Ordeño ${turno} (${fincaDoc}): ${litros.toFixed(1)} L • Ración: ${racion}`);
                 formLech.reset();
                 document.getElementById('lech-fecha').value = window.hoyISO();
                 document.getElementById('lech-precio').value = '0.68';
                 window.cargarLecheria();
-                window.cargarFinanzas();
                 window.mostrarToast('Ordeño guardado.');
             });
         }
@@ -4140,11 +4149,16 @@
         document.getElementById('inv-litros')?.addEventListener('input', actualizarPreviewInvoice);
         document.getElementById('inv-precio')?.addEventListener('input', actualizarPreviewInvoice);
 
+        let lecturaFacturas = 0;
         window.cargarInvoicesLeche = async () => {
+            const lectura = ++lecturaFacturas;
+            const scope = window.fincaActual;
+            const uid = window.__GC_FB.auth.currentUser?.uid;
             const tbody = document.getElementById('tbody-invoices-leche');
             if (!tbody) return;
             try {
                 const snap = await getDocs(collection(db, 'invoices_leche'));
+                if (lectura !== lecturaFacturas || scope !== window.fincaActual || uid !== window.__GC_FB.auth.currentUser?.uid) return;
                 const lista = [];
                 snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
                 lista.sort((a, b) => String(b.numero || '').localeCompare(String(a.numero || '')));
@@ -4160,71 +4174,142 @@
                 document.getElementById('kpi-lech-facturado').textContent = window.formatearMoneda(totalFact);
                 document.getElementById('kpi-lech-litros-inv').textContent = `${totalLit.toFixed(1)} L`;
 
-                tbody.innerHTML = filtrados.length
-                    ? filtrados.map(inv => {
-                        const invJsonSeguro = JSON.stringify(inv)
-                            .replace(/\\/g, '\\\\')
-                            .replace(/'/g, "\\'")
-                            .replace(/"/g, '"');
-                        return `
-                        <tr>
-                            <td style="padding:8px;"><strong>${inv.numero || 'INV'}</strong></td>
-                            <td style="padding:8px;">${inv.fecha || '--'}</td>
-                            <td style="padding:8px;">${inv.cliente || '--'}</td>
-                            <td style="padding:8px;">${(Number(inv.litros) || 0).toFixed(1)} L</td>
-                            <td style="padding:8px;">${window.formatearMoneda(inv.precio || 0)}</td>
-                            <td style="padding:8px; font-weight:700; color:#065f46;">${window.formatearMoneda(inv.total || 0)}</td>
-                            <td style="padding:8px; text-align:center; white-space:nowrap;">
-                                <button type="button" onclick="window.abrirVistaInvoice(JSON.parse(this.dataset.inv))" data-inv="${invJsonSeguro}" style="background:#e0f2fe; color:#0369a1; border:none; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem; font-weight:700;">👁️ Ver / Imprimir</button>
-                                <button type="button" onclick="window.borrarDocColeccion('invoices_leche', '${inv.id}', window.cargarLecheria)" class="erp-btn-del">×</button>
-                            </td>
-                        </tr>
-                    `;
-                    }).join('')
-                    : `<tr><td colspan="7" style="text-align:center; padding:14px; color:#64748b;">Aún no hay invoices emitidos.</td></tr>`;
+                tbody.replaceChildren();
+                for (const inv of filtrados) {
+                    const fila = tbody.insertRow();
+                    const campos = [inv.numero || '—', inv.fecha || '—', inv.cliente || '—',
+                        (Number(inv.litros) || 0).toFixed(1) + ' L', window.formatearMoneda(inv.precio || 0),
+                        window.formatearMoneda(inv.total || 0)];
+                    for (const valor of campos) {
+                        const celda = fila.insertCell();
+                        celda.textContent = valor;
+                        celda.style.padding = '8px';
+                    }
+                    const acciones = fila.insertCell();
+                    const ver = document.createElement('button');
+                    ver.type = 'button';
+                    ver.className = 'lech-invoice-view';
+                    ver.textContent = 'Ver / Imprimir';
+                    ver.onclick = () => window.abrirVistaInvoice(inv);
+                    const eliminar = document.createElement('button');
+                    eliminar.type = 'button';
+                    eliminar.className = 'erp-btn-del';
+                    eliminar.textContent = 'Eliminar';
+                    eliminar.setAttribute('aria-label', 'Eliminar factura ' + (inv.numero || ''));
+                    eliminar.onclick = () => borrarFactura(inv);
+                    acciones.append(ver, eliminar);
+                }
+                if (!filtrados.length) {
+                    const celda = tbody.insertRow().insertCell();
+                    celda.colSpan = 7;
+                    celda.textContent = 'Aún no hay facturas emitidas.';
+                }
             } catch (err) {
-                console.warn('Error cargando invoices:', err);
+                if (lectura !== lecturaFacturas || scope !== window.fincaActual || uid !== window.__GC_FB.auth.currentUser?.uid) return;
+                tbody.replaceChildren();
+                const celda = tbody.insertRow().insertCell();
+                celda.colSpan = 7;
+                celda.textContent = 'No se pudieron cargar las facturas de esta finca.';
+                for (const id of ['kpi-lech-facturado', 'kpi-lech-litros-inv', 'inv-correlativo-preview']) document.getElementById(id).textContent = '—';
             }
         };
 
-        const formInv = document.getElementById('form-invoice-leche');
-        if (formInv) {
-            formInv.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                if (!navigator.onLine) { window.mostrarToast('Esta operación requiere conexión.', 'warning'); return; }
-                const fecha = document.getElementById('inv-fecha').value;
-                const cliente = document.getElementById('inv-cliente').value.trim();
-                const litros = parseFloat(document.getElementById('inv-litros').value) || 0;
-                const precio = parseFloat(document.getElementById('inv-precio').value) || 0;
-                const notas = document.getElementById('inv-notas').value.trim();
-                const syncFin = document.getElementById('inv-sync-finanzas').checked;
-                const total = Number((litros * precio).toFixed(2));
-                const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
-
-                const snap = await getDocs(collection(db, 'invoices_leche'));
-                const numero = siguienteNumeroInvoice(snap.docs.map(d => d.data()));
-
-                const docData = { numero, fecha, cliente, litros, precio, total, notas, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp() };
-                await addDoc(collection(db, 'invoices_leche'), docData);
-
-                if (syncFin && total > 0) {
-                    await addDoc(collection(db, 'finanzas_movimientos'), {
-                        fecha, finca: fincaDoc, tipo: 'Ingreso', centro: 'Lechería',
-                        concepto: `Invoice ${numero} - ${cliente} (${litros.toFixed(1)} L)`,
-                        monto: total, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
-                    });
-                }
-
-                await window.registrarBitacora('Inventario', `Emitido Invoice ${numero} a ${cliente}: ${litros.toFixed(1)} L (${window.formatearMoneda(total)})`);
-                formInv.reset();
-                document.getElementById('inv-fecha').value = window.hoyISO();
-                document.getElementById('inv-precio').value = '0.68';
-                actualizarPreviewInvoice();
-                window.cargarLecheria();
-                window.cargarFinanzas();
-                window.abrirVistaInvoice(docData);
+        async function emitirFacturaLeche(datos, scope, uid) {
+            // Las facturas anteriores tienen IDs aleatorios. Su número sigue siendo el punto de partida.
+            const facturas = collection(db, 'invoices_leche');
+            const listado = await getDocs(facturas);
+            const inicial = siguienteNumeroInvoice(listado.docs.map(d => d.data()), datos.isTest);
+            const prefijo = datos.isTest ? 'TEST-INV-' : 'INV-';
+            return window.__GC_FB.runTransaction(db, async tx => {
+                if (scope !== window.fincaActual || uid !== window.__GC_FB.auth.currentUser?.uid) throw Error('Cambió la finca o la sesión.');
+                let correlativo = Number(inicial.slice(prefijo.length));
+                let numero, facturaRef, ingresoRef;
+                // Dos operadores que emiten al mismo tiempo deben recibir números diferentes.
+                do {
+                    numero = prefijo + String(correlativo++).padStart(4, '0');
+                    facturaRef = doc(facturas, numero);
+                    ingresoRef = doc(db, 'finanzas_movimientos', 'leche-' + numero);
+                } while ((await tx.get(facturaRef)).exists() || (await tx.get(ingresoRef)).exists());
+                const factura = {...datos, numero, movimientoId: ingresoRef.id, creadoEn: serverTimestamp()};
+                tx.set(facturaRef, factura);
+                tx.set(ingresoRef, {
+                    fecha: datos.fecha, finca: datos.finca, isTest: datos.isTest, tipo: 'Ingreso', centro: 'Lechería',
+                    categoria: 'Venta de Leche', subcategoria: 'Factura de leche', facturaLecheId: facturaRef.id,
+                    concepto: 'Factura ' + numero + ' - ' + datos.cliente + ' (' + datos.litros.toFixed(1) + ' L)',
+                    monto: datos.total, creadoEn: serverTimestamp()
+                });
+                return factura;
             });
         }
+
+        async function borrarFactura(inv) {
+            if (!inv.movimientoId) {
+                // Las facturas históricas no tienen una referencia fiable a un asiento.
+                return window.borrarDocColeccion('invoices_leche', inv.id, window.cargarInvoicesLeche);
+            }
+            if (!confirm('¿Eliminar la factura ' + inv.numero + ' y su ingreso vinculado en Finanzas?')) return;
+            try {
+                await window.__GC_FB.runTransaction(db, async tx => {
+                    const facturaRef = doc(db, 'invoices_leche', inv.id);
+                    const factura = await tx.get(facturaRef);
+                    if (!factura.exists() || !perteneceFinca(factura.data()) || factura.data().movimientoId !== inv.movimientoId) throw Error();
+                    const ingresoRef = doc(db, 'finanzas_movimientos', inv.movimientoId);
+                    const ingreso = await tx.get(ingresoRef);
+                    if (ingreso.exists()) {
+                        if (ingreso.data().facturaLecheId !== inv.id || !perteneceFinca(ingreso.data())) throw Error();
+                        tx.delete(ingresoRef);
+                    }
+                    tx.delete(facturaRef);
+                });
+                window.cargarInvoicesLeche();
+                window.cargarFinanzas();
+                window.mostrarToast('Factura eliminada.');
+            } catch {
+                window.mostrarToast('No se pudo eliminar la factura. Revisa la conexión y el ingreso vinculado.', 'warning');
+            }
+        }
+
+        const formInv = document.getElementById('form-invoice-leche');
+        formInv.addEventListener('submit', async e => {
+            e.preventDefault();
+            const boton = formInv.querySelector('[type=submit]');
+            if (boton.disabled) return;
+            if (!navigator.onLine) { window.mostrarToast('Conéctate para emitir la factura.', 'warning'); return; }
+            const scope = window.fincaActual, uid = window.__GC_FB.auth.currentUser?.uid;
+            const litros = document.getElementById('inv-litros').valueAsNumber;
+            const precio = document.getElementById('inv-precio').valueAsNumber;
+            const cliente = document.getElementById('inv-cliente').value.trim();
+            const total = Number((litros * precio).toFixed(2));
+            if (!cliente || !Number.isFinite(total) || total <= 0) {
+                window.mostrarToast('Revisa el cliente, los litros y el precio de la factura.', 'warning');
+                return;
+            }
+            const datos = {
+                fecha: document.getElementById('inv-fecha').value, cliente, litros, precio, total,
+                notas: document.getElementById('inv-notas').value.trim(),
+                finca: scope === 'Global' ? document.getElementById('inv-finca').value : scope, isTest: scope === 'Pruebas'
+            };
+            if (scope === 'Global' && !['Agua Clara', 'El Sur'].includes(datos.finca)) {
+                window.mostrarToast('Selecciona la finca de la venta.', 'warning');
+                return;
+            }
+            boton.disabled = true;
+            try {
+                const factura = await emitirFacturaLeche(datos, scope, uid);
+                if (scope !== window.fincaActual || uid !== window.__GC_FB.auth.currentUser?.uid) return;
+                window.registrarBitacora('Inventario', 'Factura ' + factura.numero + ' emitida a ' + cliente + ': ' + window.formatearMoneda(total));
+                formInv.reset();
+                document.getElementById('inv-fecha').value = window.hoyISO();
+                actualizarPreviewInvoice();
+                window.cargarInvoicesLeche();
+                window.cargarFinanzas();
+                window.abrirVistaInvoice(factura);
+            } catch {
+                window.mostrarToast('No se pudo emitir la factura. Revisa la conexión y los permisos.', 'warning');
+            } finally {
+                boton.disabled = false;
+            }
+        });
 
         window.abrirVistaInvoice = (inv) => {
             invoiceActualPreview = inv;

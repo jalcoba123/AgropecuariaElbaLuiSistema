@@ -132,10 +132,16 @@
         $('fin-concepto').value=r?.concepto||'';$('fin-monto').value=r?.monto??'';
         $('fin-categoria').required=!r||!!r.categoria;$('fin-concepto').required=!r;
         seleccionar('fin-activo',r?.activoId||'',r?.activoNombre);
-        $('fin-quitar').hidden=!r;
+        $('fin-quitar').hidden=!r||!!r.facturaLecheId;
+        if(r?.facturaLecheId)$('fin-form-msg').textContent='Ingreso de la factura '+r.facturaLecheId+'. Para eliminarla, abre Facturas de leche.';
         $('fin-ficha').showModal();
     }
     $('fin-nuevo').onclick=()=>abrirMovimiento();
+    $('atajo-movimiento').onclick=()=>{
+        window.switchTab('finanzas');
+        abrirHoja('registro');
+        abrirMovimiento();
+    };
     $('fin-fecha').onchange=()=>{$('fin-semana').value=week($('fin-fecha').value);};
     $('fin-quitar').onclick=()=>{
         const ctx=contextoMovimiento;
