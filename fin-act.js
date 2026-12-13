@@ -61,6 +61,16 @@
             const badge=document.createElement('span');badge.className='fin-kind '+({Ingreso:'fin-income',Egreso:'fin-cost','Inversión':'fin-invest'}[r.tipo]||'');
             badge.textContent=tipoTexto(r.tipo);tr.cells[5].replaceChildren(badge);
             accionEditar(tr,['Fecha','','','','Finca','Tipo','Categoría','Subcategoría','Descripción','Monto'],r.concepto||category(r),()=>abrirMovimiento(r));
+            if(!r.facturaLecheId){
+                const borrar=document.createElement('button');
+                borrar.type='button';borrar.className='erp-btn-del';borrar.textContent='Eliminar';
+                borrar.onclick=async()=>{
+                    if(!belongs(r))return;
+                    try{await window.borrarDocColeccion('finanzas_movimientos',r.id,window.cargarFinanzas);}
+                    catch{window.mostrarToast('No se pudo eliminar el movimiento. Revisa tu conexión y tus permisos.','warning');}
+                };
+                tr.lastElementChild.append(borrar);
+            }
         }
         if(!total)row(body,['Sin movimientos para esta selección.']).cells[0].colSpan=11;
         $('fin-pagina-info').textContent=total?(desde+1)+'–'+hasta+' de '+total+' movimientos':'0 movimientos';

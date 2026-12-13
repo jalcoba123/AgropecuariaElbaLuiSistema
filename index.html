@@ -487,7 +487,7 @@
     </style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js"></script>
-    <script defer src="./fin-act.js?v=16"></script>
+    <script defer src="./fin-act.js?v=17"></script>
 </head>
 <body>
 
@@ -1187,8 +1187,22 @@
                         <button type="button" id="btn-lech-subtab-diario" class="lech-subtab-btn active" aria-pressed="true" aria-controls="lech-subtab-diario" onclick="window.cambiarSubtabLecheria('diario')">📋 Ordeño diario y ración</button>
                         <button type="button" id="btn-lech-subtab-facturas" class="lech-subtab-btn" aria-pressed="false" aria-controls="lech-subtab-facturas" onclick="window.cambiarSubtabLecheria('facturas')">🧾 Facturas de leche</button>
                         <button type="button" id="btn-lech-subtab-proyeccion" class="lech-subtab-btn" aria-pressed="false" aria-controls="lech-subtab-proyeccion" onclick="window.cambiarSubtabLecheria('proyeccion')">📈 Proyección de ventas (5 años)</button>
+                        <button type="button" id="btn-lech-subtab-ajustes" class="lech-subtab-btn" aria-controls="lech-subtab-ajustes" aria-pressed="false" onclick="window.cambiarSubtabLecheria('ajustes')">⚙ Ajustes</button>
                     </nav>
 
+                    <section id="lech-subtab-ajustes" style="display:none">
+                        <h3>Valores iniciales de Lechería</h3>
+                        <p id="aj-finca"></p>
+                        <p>Deja un campo vacío para completarlo en cada registro.</p>
+                        <form id="aj-form"><fieldset id="aj-campos" class="erp-form-grid" disabled>
+<label>Turno<select id="aj-lech-turno"></select></label>
+<label>Destino<select id="aj-lech-destino"></select></label>
+<label>Ración<select id="aj-lech-racion"></select></label>
+<label>Precio estimado por litro ($)<input type="number" step="0.01" min="0" id="aj-lech-precio"></label>
+<label>Costo de la ración ($)<input type="number" step="0.01" min="0" id="aj-lech-costo-racion"></label>
+<label>Precio de factura por litro ($)<input type="number" step="0.01" min="0.01" id="aj-inv-precio"></label>
+                        <button type="submit" class="erp-btn-primary">Guardar ajustes</button></fieldset><p id="aj-estado" role="status"></p></form>
+                    </section>
                     <!-- SUBVISTA A: ORDEÑO DIARIO & RACIÓN -->
                     <div id="lech-subtab-diario" class="erp-module-body" style="margin-top: 0;">
                         <div class="erp-kpi-grid">
@@ -1217,27 +1231,27 @@
 
                         <form id="form-lecheria" class="erp-form-grid">
                             <input type="date" id="lech-fecha" required>
-                            <select id="lech-turno" title="Turno de ordeño">
+                            <select id="lech-turno" title="Turno de ordeño" required><option value="">Seleccionar turno</option>
                                 <option value="Mañana">Turno Mañana</option>
                                 <option value="Tarde">Turno Tarde</option>
                                 <option value="Día completo">Día completo</option>
                             </select>
                             <input type="number" id="lech-vacas" placeholder="Vacas ordeño (opcional)" min="0">
                             <input type="number" id="lech-litros" placeholder="Litros totales" step="0.1" min="0" required>
-                            <input type="number" id="lech-precio" title="Precio estimado por litro" placeholder="Precio estimado $/L" step="0.01" value="0.68" required>
-                            <select id="lech-destino" title="Destino principal de la leche">
+                            <input type="number" id="lech-precio" title="Precio estimado por litro" placeholder="Precio estimado $/L" step="0.01" min="0">
+                            <select id="lech-destino" title="Destino principal de la leche"><option value="">Seleccionar destino</option>
                                 <option value="Venta">Destino: Venta</option>
                                 <option value="Queso / Interno">Destino: Queso / Interno</option>
                                 <option value="Becerros">Destino: Becerros</option>
                                 <option value="Descarte">Destino: Descarte</option>
                             </select>
-                            <select id="lech-racion">
+                            <select id="lech-racion"><option value="">Seleccionar ración</option>
                                 <option value="Silo Cuba 22 + Melaza">Silo Cuba 22 + Melaza</option>
                                 <option value="Pollinaza + Nepe">Pollinaza + Nepe</option>
                                 <option value="Ración Completa (Silo + Pollinaza + Nepe)">Ración Completa (Silo + Pollinaza + Nepe)</option>
                                 <option value="Pastoreo Medícula">Solo Pastoreo Medícula</option>
                             </select>
-                            <input type="number" id="lech-costo-racion" placeholder="Costo ración día ($)" step="0.01" min="0" value="0">
+                            <input type="number" id="lech-costo-racion" placeholder="Costo ración día ($)" step="0.01" min="0">
                             <button type="submit" class="erp-btn-primary">Guardar Ordeño</button>
                         </form>
 
@@ -1312,7 +1326,7 @@
 
                                 <div class="form-field" style="margin:0;">
                                     <label for="inv-precio">Precio por Litro ($)</label>
-                                    <input type="number" id="inv-precio" step="0.01" min="0.01" value="0.68" required>
+                                    <input type="number" id="inv-precio" step="0.01" min="0.01" required>
                                 </div>
 
                                 <div class="form-field" style="margin:0;">
@@ -2577,6 +2591,7 @@
             fincaFactura.parentElement.hidden = finca !== 'Global';
             fincaFactura.disabled = finca !== 'Global';
             fincaFactura.value = '';
+            window.ajustesFinca?.(finca);
             if (lechTitle) lechTitle.textContent = `🥛 Lechería & Raciones (${finca})`;
 
             window.refrescarTodoElSistema();
@@ -4034,9 +4049,78 @@
             return window.registroDeFinca(item);
         };
 
+        const campo = id => document.getElementById(id);
+        const camposAjuste = ['lech-turno','lech-destino','lech-racion','lech-precio','lech-costo-racion','inv-precio'];
+        const valoresFinca = new Map(), tocados = new Set(), modificados = new Set();
+        let revisionAjustes = 0, fincaAjustes = '', usuarioAjustes = '';
+        const numeroOpcional = id => campo(id).value === '' ? null : campo(id).valueAsNumber;
+        for (const id of camposAjuste) {
+            const original = campo(id), ajuste = campo('aj-'+id);
+            if (original.options) {
+                for (const opcion of original.options) ajuste.add(new Option(opcion.value ? opcion.text : 'En blanco', opcion.value));
+            }
+            for (const evento of ['input','change']) {
+                original.addEventListener(evento,()=>tocados.add(id));
+                ajuste.addEventListener(evento,()=>modificados.add(id));
+            }
+        }
+        function aplicarValores(form) {
+            for (const id of camposAjuste) {
+                const el = campo(id);
+                if (el.form !== form || tocados.has(id)) continue;
+                const finca = fincaAjustes === 'Global' ? (id==='inv-precio'?campo('inv-finca').value:'Agua Clara') : fincaAjustes;
+                if (id==='lech-turno' && campo('lech-litros').value && el.value) continue;
+                el.value = valoresFinca.get(finca)?.[id] ?? '';
+            }
+            if (form === campo('form-invoice-leche')) actualizarPreviewInvoice();
+        }
+        function restablecerValores(form) {
+            for (const id of camposAjuste) if (campo(id).form === form) tocados.delete(id);
+            aplicarValores(form);
+        }
+        campo('inv-finca').addEventListener('change',()=>aplicarValores(campo('form-invoice-leche')));
+        window.ajustesFinca = async finca => {
+            const uid = window.__GC_FB.auth.currentUser?.uid;
+            if (finca===fincaAjustes && uid===usuarioAjustes && valoresFinca.size) return;
+            const version = ++revisionAjustes;
+            fincaAjustes=finca;usuarioAjustes=uid;valoresFinca.clear();tocados.clear();modificados.clear();
+            const editor=campo('aj-campos'), estado=campo('aj-estado');
+            editor.disabled=true;campo('aj-form').reset();
+            campo('aj-finca').textContent=finca==='Global'?'Selecciona una finca en la barra superior para editar sus ajustes.':'Finca: '+finca;
+            estado.textContent='';
+            aplicarValores(campo('form-lecheria'));aplicarValores(campo('form-invoice-leche'));
+            if(!uid)return;
+            try {
+                for(const nombre of (finca==='Global'?['Agua Clara','El Sur']:[finca])){
+                    const snap=await getDoc(doc(db,'configuracion','ajustes_lecheria_'+nombre));
+                    if(version!==revisionAjustes || uid!==window.__GC_FB.auth.currentUser?.uid)return;
+                    valoresFinca.set(nombre,snap.exists()?snap.data():{});
+                }
+                aplicarValores(campo('form-lecheria'));aplicarValores(campo('form-invoice-leche'));
+                for(const id of camposAjuste)campo('aj-'+id).value=valoresFinca.get(finca)?.[id]??'';
+                editor.disabled=finca==='Global';
+            }catch{if(version===revisionAjustes)estado.textContent='No se pudieron cargar los ajustes. Vuelve a seleccionar la finca para reintentar.';}
+        };
+        campo('aj-form').onsubmit=async e=>{
+            e.preventDefault();
+            const version=revisionAjustes,finca=fincaAjustes,editor=campo('aj-campos'),estado=campo('aj-estado');
+            if(editor.disabled || !modificados.size || usuarioAjustes!==window.__GC_FB.auth.currentUser?.uid)return;
+            const cambios={};
+            for(const id of modificados)cambios[id]=campo('aj-'+id).value||null;
+            editor.disabled=true;
+            try{
+                await setDoc(doc(db,'configuracion','ajustes_lecheria_'+finca),cambios,{merge:true});
+                if(version!==revisionAjustes)return;
+                Object.assign(valoresFinca.get(finca),cambios);modificados.clear();
+                aplicarValores(campo('form-lecheria'));aplicarValores(campo('form-invoice-leche'));
+                estado.textContent=navigator.onLine?'Ajustes guardados.':'Ajustes guardados en este equipo, pendientes de sincronización.';
+            }catch{if(version===revisionAjustes)estado.textContent='No se pudieron guardar los ajustes. Revisa la conexión o los permisos.';}
+            finally{if(version===revisionAjustes)editor.disabled=false;}
+        };
+
         // LECHERÍA + PROYECCIÓN 5 AÑOS
         window.cambiarSubtabLecheria = (sub) => {
-            for (const nombre of ['diario', 'facturas', 'proyeccion']) {
+            for (const nombre of ['diario', 'facturas', 'proyeccion', 'ajustes']) {
                 const activo = nombre === sub;
                 const boton = document.getElementById('btn-lech-subtab-' + nombre);
                 document.getElementById('lech-subtab-' + nombre).style.display = activo ? 'block' : 'none';
@@ -4062,13 +4146,13 @@
                 const regsHoy = filtrados.filter(r => r.fecha === hoyStr);
                 const suma = (arr, campo) => arr.reduce((total,r)=>total+(Number(r[campo])||0),0);
                 const litros = suma(regsHoy,'litros'), vacas = suma(regsHoy,'vacas');
-                const ingreso = regsHoy.reduce((total,r)=>total+Number(r.litros || 0)*Number(r.precio ?? 0.68),0);
+                const ingreso = regsHoy.reduce((total,r)=>total+Number(r.litros || 0)*Number(r.precio),0);
                 const dinero = window.formatearMoneda, mostrar = window.kpiTexto;
                 const actual = regsHoy.length ? litros.toFixed(1) + ' L' : 'Sin ordeño registrado hoy';
                 mostrar('kpi-leche-hoy', actual); mostrar('dash-litros',actual);
                 mostrar('kpi-leche-promedio', vacas && regsHoy.every(r=>Number(r.vacas)>0) ? (litros/vacas).toFixed(1)+' L' : '—');
-                mostrar('kpi-leche-ingreso',regsHoy.length ? dinero(ingreso) : '—');
-                mostrar('kpi-leche-margen',litros ? dinero((ingreso-suma(regsHoy,'costoRacion'))/litros)+'/L' : '—');
+                mostrar('kpi-leche-ingreso',regsHoy.length && regsHoy.every(r=>r.precio!=null) ? dinero(ingreso) : '—');
+                mostrar('kpi-leche-margen',litros && regsHoy.every(r=>r.precio!=null && r.costoRacion!=null) ? dinero((ingreso-suma(regsHoy,'costoRacion'))/litros)+'/L' : '—');
                 const anterior = window.fechaMasDias(hoyStr,-7);
                 const previos = filtrados.filter(r => r.fecha >= anterior && r.fecha < hoyStr);
                 const dias = new Set(previos.map(r=>r.fecha)).size;
@@ -4085,7 +4169,7 @@
                     ? filtrados.map(r => {
                         const l = Number(r.litros) || 0;
                         const v = Number(r.vacas) || 0;
-                        const p = Number(r.precio ?? 0.68);
+                        const p = Number(r.precio);
                         const cR = Number(r.costoRacion) || 0;
                         const ing = l * p;
                         const marg = ing - cR;
@@ -4096,10 +4180,10 @@
                                 <td>${v || '--'}</td>
                                 <td><strong>${l.toFixed(1)} L</strong></td>
                                 <td>${v > 0 ? (l / v).toFixed(1) + ' L' : '--'}</td>
-                                <td>${r.destino || 'Venta'}</td>
+                                <td>${r.destino || '—'}</td>
                                 <td>${r.racion || '--'}</td>
-                                <td style="color:#15803d; font-weight:700;">${window.formatearMoneda(ing)}</td>
-                                <td style="font-weight:700; color:${marg >= 0 ? '#065f46' : '#991b1b'};">${window.formatearMoneda(marg)}</td>
+                                <td style="color:#15803d; font-weight:700;">${r.precio==null?'—':window.formatearMoneda(ing)}</td>
+                                <td style="font-weight:700; color:${marg >= 0 ? '#065f46' : '#991b1b'};">${r.precio==null||r.costoRacion==null?'—':window.formatearMoneda(marg)}</td>
                                 <td><button type="button" onclick="window.borrarDocColeccion('ordenos', '${r.id}', window.cargarLecheria)" class="erp-btn-del">Borrar</button></td>
                             </tr>
                         `;
@@ -4119,10 +4203,10 @@
                 const turno = document.getElementById('lech-turno').value;
                 const vacas = parseInt(document.getElementById('lech-vacas').value) || 0;
                 const litros = parseFloat(document.getElementById('lech-litros').value) || 0;
-                const precio = Number(document.getElementById('lech-precio').value);
+                const precio = numeroOpcional('lech-precio');
                 const destino = document.getElementById('lech-destino').value;
                 const racion = document.getElementById('lech-racion').value;
-                const costoRacion = parseFloat(document.getElementById('lech-costo-racion').value) || 0;
+                const costoRacion = numeroOpcional('lech-costo-racion');
                 const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
                 await addDoc(collection(db, 'ordenos'), {
@@ -4133,7 +4217,7 @@
                 await window.registrarBitacora('Inventario', `Ordeño ${turno} (${fincaDoc}): ${litros.toFixed(1)} L • Ración: ${racion}`);
                 formLech.reset();
                 document.getElementById('lech-fecha').value = window.hoyISO();
-                document.getElementById('lech-precio').value = '0.68';
+                restablecerValores(formLech);
                 window.cargarLecheria();
                 window.mostrarToast('Ordeño guardado.');
             });
@@ -4148,6 +4232,8 @@
         };
         document.getElementById('inv-litros')?.addEventListener('input', actualizarPreviewInvoice);
         document.getElementById('inv-precio')?.addEventListener('input', actualizarPreviewInvoice);
+
+        if (window.__GC_FB.auth.currentUser) window.ajustesFinca(window.fincaActual);
 
         let lecturaFacturas = 0;
         window.cargarInvoicesLeche = async () => {
@@ -4299,6 +4385,7 @@
                 if (scope !== window.fincaActual || uid !== window.__GC_FB.auth.currentUser?.uid) return;
                 window.registrarBitacora('Inventario', 'Factura ' + factura.numero + ' emitida a ' + cliente + ': ' + window.formatearMoneda(total));
                 formInv.reset();
+                restablecerValores(formInv);
                 document.getElementById('inv-fecha').value = window.hoyISO();
                 actualizarPreviewInvoice();
                 window.cargarInvoicesLeche();
