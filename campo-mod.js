@@ -1,120 +1,150 @@
 (() => {
-'use strict';
-const $=id=>document.getElementById(id), per=$('per-form'), pot=$('pot-form'), locate=$('pot-locate'), contract=$('per-contract');
-const formData=form=>Object.fromEntries(new FormData(form));
-const fb=()=>window.__GC_FB;
-let session=null, stop=null, records=[], editing=null, contractRow=null, map, layers, handles, outline, points=[], drawing=false, leaflet;
-function button(label, action){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;}
-function message(text){if(session)$(session.prefix+'-msg').textContent=text;}
-let payRow=null;
-function reset(){
-    if($('pay-dialog').open)$('pay-dialog').close();payRow=null;
-    editing=null;per.reset();pot.reset();drawing=false;points=[];draw();
-    if($('per-dialog').open)$('per-dialog').close();
-    contractRow=null;
-}
-function active(s){return session===s && s.uid===fb().auth.currentUser?.uid && s.farm===window.fincaActual;}
-async function save(row,patch){
-    const s=session;
-    if(!s||!active(s)||s.farm==='Global')throw Error('Selecciona una finca.');
-    const api=fb(), col=api.collection(api.db,s.table);
-    if(!row){await api.addDoc(col,{...patch,finca:s.farm,isTest:s.farm==='Pruebas',revision:1});return;}
-    await api.runTransaction(api.db,async tx=>{
-        const ref=api.doc(col,row.id), snap=await tx.get(ref);
-        if(!active(s)||!snap.exists()||snap.data().finca!==s.farm||snap.data().revision!==row.revision)throw Error('La ficha cambió. Vuelve a abrirla.');
-        tx.update(ref,{...patch,revision:row.revision+1});
-    });
-}
-function bind(form,fn){
-    form.onsubmit=async e=>{
-        e.preventDefault();const s=session,b=form.querySelector('button:not([type=button])');if(b.disabled)return;b.disabled=true;
-        try{await fn(s);}catch(err){if(session===s){const text=err.code?'No se pudo guardar. Revisa la conexión y los permisos.':err.message;message(text);if($('per-dialog').open||$('pay-dialog').open)window.mostrarToast(text,'warning');}}
-        finally{b.disabled=false;}
+    'use strict';
+    const $=id=>document.getElementById(id),nom=window.nominaCampo,fb=()=>window.__GC_FB;
+    const per=$('per-form'),pay=$('pay-form'),contract=$('per-contract');
+    let sesion=null,stop,rows=[],listo=false,editing=null,payRow=null,contractRow=null,pagando=false,confirmando=false,fechaVista='';
+    const msg=(id,texto)=>{$(id).textContent=texto;};
+    const error=e=>e.code?'No se pudo guardar. Revisa la conexión y los permisos.':e.message;
+    const normal=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase();
+    function boton(label,fn,cls='fin-edit'){const b=nom.nodo('button',label,cls);b.type='button';b.onclick=fn;return b;}
+    function celda(tr,label,value,cl){const td=tr.insertCell();td.dataset.label=label;if(value!=null)td.textContent=value;if(cl)td.className=cl;return td;}
+    function vacia(t,num,text){const td=t.insertRow().insertCell();td.colSpan=num;td.className='campo-empty';td.textContent=text;}
+    function destino(form,s,r){
+        const el=form.elements.finca;el.parentElement.hidden=s.farm!=='Global';el.disabled=s.farm!=='Global'||!!r;el.required=!el.disabled;el.value=r?.finca||(s.farm==='Global'?'':s.farm);
+    }
+    function ordenar(){rows.sort((a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||''),'es',{numeric:true}));}
+    function nuevaSesion(prefix,uid,farm){
+        const s={prefix,uid,farm,tabla:prefix==='per'?'personal_finca':'potreros_rotacion'};
+        s.activa=()=>sesion===s && fb()?.auth.currentUser?.uid===uid && window.fincaActual===farm;
+        s.guardar=async(r,patch)=>{
+            if(!s.activa())throw Error('Cambió la finca activa.');
+            const api=fb(), col=api.collection(api.db,s.tabla),finca=r?.finca||(farm==='Global'?patch.finca:farm);
+            if(!finca||!window.registroDeFinca({finca,isTest:finca==='Pruebas'},farm))throw Error('Selecciona una finca válida.');
+            let result;
+            if(!r){
+                const data={...patch,finca,isTest:finca==='Pruebas',revision:1};
+                const ref=await api.addDoc(col,data);result={...data,id:ref.id};
+            }else{
+                const ref=api.doc(col,r.id);
+                result=await api.runTransaction(api.db,async tx=>{
+                    const snap=await tx.get(ref), actual=snap.exists()?snap.data():null;
+                    if(!s.activa()||!actual||actual.finca!==finca||!window.registroDeFinca(actual,farm)||(actual.revision||0)!==(r.revision||0))
+                        throw Error('La ficha cambió. Vuelve a abrirla para revisar los datos.');
+                    const edit={...patch,finca,revision:(actual.revision||0)+1};tx.update(ref,edit);return {...actual,...edit,id:r.id};
+                });
+            }
+            if(s.activa()){
+                const previo=rows.find(x=>x.id===result.id);
+                if(!previo||(previo.revision||0)<=result.revision){rows=rows.filter(x=>x.id!==result.id).concat(result);ordenar();render();}
+            }
+            return result;
+        };
+        return s;
+    }
+    const pastos=window.crearPotreros({boton,celda,vacia,destino,normal,error});
+    function tabla(){
+        const body=$('per-list'),q=normal($('per-search').value),grupos=new Map();body.replaceChildren();
+        for(const r of rows){
+            const c=nom.calcular(r),moneda=r.moneda||'USD',m=x=>nom.dinero(x,moneda);
+            if(c.listo){const g=grupos.get(moneda)||{bruto:0,entregado:0,saldo:0};for(const k of Object.keys(g))g[k]+=c[k];grupos.set(moneda,g);}
+            if(q&&!normal([r.nombre,r.cedula,r.cargo,r.finca].join(' ')).includes(q))continue;
+            const tr=body.insertRow(),nombre=celda(tr,'Trabajador',null,'campo-ident');
+            nombre.append(nom.nodo('strong',r.nombre),nom.nodo('small',[r.cedula,r.cargo,r.finca].filter(Boolean).join(' · ')));
+            if(!c.listo)nombre.append(nom.nodo('small','Completa la tarifa diaria y la fecha de ingreso.'));
+            const hoy=nom.hoy(),tarifa=nom.tarifas(r).filter(t=>t.fecha<=hoy).at(-1)||nom.tarifas(r)[0];
+            celda(tr,'Por día',c.listo&&tarifa?m(tarifa.centavos):'—','campo-money');
+            celda(tr,'Acumulado',c.listo?m(c.bruto):'—','campo-money');celda(tr,'Entregado',c.listo?m(c.entregado):'—','campo-money');
+            const saldo=celda(tr,'Saldo',c.listo?m(c.saldo):'—','campo-money campo-saldo');if(c.saldo<0)saldo.append(nom.nodo('small','Anticipo'));
+            const a=celda(tr,'Acciones',null,'campo-acciones');a.append(boton('Ficha',()=>ficha(r)));
+            if(c.listo)a.append(boton('Entregas',()=>abrirCuenta(r),'fin-edit campo-destacado'),boton('Factura',()=>nom.abrir(r,sesion)));
+        }
+        if(!body.rows.length)vacia(body,6,!listo?'Cargando trabajadores…':q?'Sin coincidencias.':'Sin trabajadores registrados en esta finca.');
+        for(const [id,k] of [['per-gross','bruto'],['per-paid','entregado'],['per-net','saldo']])msg(id,[...grupos].sort(([a],[b])=>a.localeCompare(b)).map(([m,v])=>nom.dinero(v[k],m)).join('\n')||'—');
+        msg('per-scope','Nómina al '+nom.fecha(nom.hoy()));
+    }
+    function ficha(r=null){
+        if(!sesion?.activa())return;
+        editing=r;per.reset();msg('per-edit-title',r?'Editar trabajador':'Nuevo trabajador');
+        if(r)for(const [k,v] of Object.entries(r)){const input=per.elements.namedItem(k);if(input)input.value=v??'';}
+        if(r&&!r.inicio)per.elements.paga.value='';
+        per.elements.inicio.readOnly=!!r?.inicio;per.elements.moneda.disabled=!!r?.inicio;destino(per,sesion,r);
+        $('per-contract-open').hidden=!r;msg('per-edit-msg','');
+        msg('per-note',r&&!r.inicio?'Pago anterior: '+(r.paga??'—')+' '+(r.moneda||'')+' · '+(r.periodo||'').trim():r?.inicio?'Los cambios de tarifa se aplican desde hoy.':'La paga se acumula por día calendario desde el ingreso.');
+        $('per-editor').showModal();per.elements.nombre.focus();
+    }
+    $('per-nuevo').onclick=()=>ficha();$('per-search').oninput=tabla;
+    per.onsubmit=async e=>{
+        e.preventDefault();
+        const s=sesion,r=editing,btn=e.submitter||per.querySelector('[type=submit]');if(!s?.activa()||btn.disabled)return;
+        const v=Object.fromEntries(new FormData(per));v.nombre=v.nombre.trim();v.cedula=v.cedula.trim();v.cargo=v.cargo.trim();
+        if(!v.nombre||!v.cedula||!v.cargo){msg('per-edit-msg','Completa el nombre, la cédula y el cargo.');return;}
+        if(r?.inicio){v.inicio=r.inicio;v.moneda=r.moneda;}
+        if(v.fin&&v.fin<v.inicio){msg('per-edit-msg','La salida debe ser igual o posterior al ingreso.');return;}
+        const tarifas=r?nom.tarifas(r):[],centavos=Math.round(Number(v.paga)*100);
+        if(!Number.isSafeInteger(centavos)||centavos<0){msg('per-edit-msg','Revisa la tarifa diaria.');return;}
+        if(!tarifas.length)tarifas.push({fecha:v.inicio,centavos});
+        else if(tarifas.at(-1).centavos!==centavos){
+            const f=v.inicio>nom.hoy()?v.inicio:nom.hoy();if(tarifas.at(-1).fecha===f)tarifas.pop();tarifas.push({fecha:f,centavos});
+        }
+        btn.disabled=true;
+        try{await s.guardar(r,{...v,periodo:'Diario',tarifas});if(s.activa()&&editing===r){$('per-editor').close();msg('per-msg','Ficha guardada.');}}
+        catch(err){if(s.activa())msg('per-edit-msg',error(err));}finally{btn.disabled=false;}
     };
-}
-const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Caracas',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-const day=d=>Date.parse(d+'T00:00:00Z')/86400000;
-const cents=n=>Math.round(Number(n)*100);
-function nomina(r){
-    const end=day(r.fin&&r.fin<today()?r.fin:today())+1;
-    const rates=r.tarifas||[];
-    let gross=0;
-    rates.forEach((rate,i)=>{gross+=Math.max(0,Math.min(end,i+1<rates.length?day(rates[i+1].fecha):end)-day(rate.fecha))*rate.centavos;});
-    const entries=r.importes||[];
-    const paid=entries.filter(x=>x.tipo==='Entregado').reduce((a,x)=>a+x.centavos,0);
-    const pending=entries.filter(x=>x.tipo==='Solicitado').reduce((a,x)=>a+x.centavos,0);
-    return {gross,paid,pending,saldo:gross-paid};
-}
-window.saldoTrabajador=r=>nomina(r).saldo;
-function balance(r){
-    const {gross,paid,pending}=nomina(r);
-    const fmt=x=>(x/100).toLocaleString('es-VE',{minimumFractionDigits:2})+' '+r.moneda;
-    return 'Acumulado '+fmt(gross)+' · Entregado '+fmt(paid)+' · Disponible '+fmt(gross-paid)+' · Solicitado pendiente '+fmt(pending);
-}
-function showPay(r){
-    payRow=r;$('pay-settle').hidden=nomina(r).saldo<=0;$('pay-name').textContent=r.nombre;$('pay-total').textContent=balance(r);
-    const history=$('pay-history');history.replaceChildren();
-    for(const [i,x] of (r.importes||[]).entries()){
-        const line=document.createElement('p');line.textContent=x.fecha+' · '+x.tipo+' · '+(x.centavos/100).toFixed(2)+' '+r.moneda+' '+(x.nota||'');
-        if(x.metodo)line.append(' · Entregado '+(x.fechaEntrega||x.fecha)+' · '+x.metodo);
-        if(x.tipo==='Solicitado')line.append(button('Marcar entregado',async e=>{
-            e.currentTarget.disabled=true;
-            try{const pago=await window.datosPago('Entrega a '+r.nombre,x.centavos/100,r.moneda);if(!pago){e.target.disabled=false;return;}const items=r.importes.map((v,j)=>i===j?{...v,tipo:'Entregado',fechaEntrega:pago.fecha,metodo:pago.metodo}:v);await save(r,{importes:items});$('pay-dialog').close();}catch{window.mostrarToast('Reabre la ficha para verificar el importe antes de reintentar.','warning');}
-        }));
-        history.append(line);
+    function modoPago(){
+        const entrega=pay.elements.tipo.value==='Entregado';$('pay-method').hidden=!entrega;pay.elements.metodo.required=entrega;
+        $('pay-save').disabled=pagando;$('pay-save').textContent=entrega?'Registrar entrega':'Registrar solicitud';$('pay-settle').disabled=pagando;
+        msg('pay-hint',entrega?(payRow&&nom.calcular(payRow).pendiente?'La entrega cubre primero las solicitudes pendientes hasta su fecha.':'La entrega se descuenta del saldo al guardar.'):'La solicitud queda pendiente hasta que se entregue el dinero.');
     }
-    $('pay-form').reset();$('pay-form').elements.fecha.value=today();
-    $('pay-form').elements.fecha.max=today();$('pay-form').elements.fecha.min=r.inicio;
-    $('pay-dialog').showModal();
-}
-$('pay-settle').onclick=async()=>{
-    const r=payRow,s=session;
-    if(!r||!active(s))return;
-    const saldo=nomina(r).saldo;if(saldo<=0)return;
-    const p=await window.datosPago('Pagar saldo de '+r.nombre,saldo/100,r.moneda,today(),today());
-    if(!p||!active(s)||payRow!==r)return;
-    let restante=saldo;const items=[];
-    for(const x of r.importes||[]){
-        if(x.tipo!=='Solicitado'||!restante){items.push(x);continue;}
-        const abono=Math.min(restante,x.centavos);
-        items.push({...x,centavos:abono,tipo:'Entregado',fechaEntrega:p.fecha,metodo:p.metodo});
-        if(abono<x.centavos)items.push({...x,centavos:x.centavos-abono});
-        restante-=abono;
+    pay.elements.tipo.onchange=modoPago;
+    function cuenta(r){
+        payRow=r;const c=nom.calcular(r),m=x=>nom.dinero(x,r.moneda||'USD');
+        msg('pay-name',r.nombre+' · '+r.finca);msg('pay-label','Importe ('+(r.moneda||'USD')+')');
+        const total=$('pay-total');total.replaceChildren();
+        for(const [k,v] of [['Acumulado',c.bruto],['Entregado',c.entregado],['Saldo',c.saldo],['Solicitado pendiente',c.pendiente]])nom.par(total,k,m(v));
+        $('pay-settle').hidden=c.saldo<=0;
+        const list=c.entregas.map(p=>({...p,tipo:'Entregado'}));
+        (r.importes||[]).forEach((x,i)=>{if(x.tipo==='Solicitado')list.push({fecha:x.fecha,tipo:x.tipo,concepto:x.nota||'Solicitud',importe:x.centavos,i});});
+        const body=$('pay-history');body.replaceChildren();
+        for(const x of list.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)))){
+            const tr=body.insertRow();celda(tr,'Fecha',nom.fecha(x.fecha));celda(tr,'Movimiento',[x.tipo,x.metodo].filter(Boolean).join(' · '));celda(tr,'Concepto',x.concepto);
+            const td=celda(tr,'Importe',(x.tipo==='Entregado'?'−':'')+m(x.importe),'campo-money');
+            if(x.tipo==='Solicitado')td.append(boton('Entregar',()=>confirmar(r,x)));
+        }
+        if(!body.rows.length)vacia(body,4,'Todavía no hay solicitudes ni entregas.');
+        modoPago();
     }
-    if(restante)items.push({tipo:'Entregado',centavos:restante,fecha:p.fecha,nota:'Pago de saldo',metodo:p.metodo});
-    try{await save(r,{importes:items});$('pay-dialog').close();message('Pago registrado.');}
-    catch{window.mostrarToast('No se pudo registrar. Reabre la ficha para comprobar el saldo.','warning');}
-};
-bind($('pay-form'),async s=>{
-    const v=formData($('pay-form')), r=payRow;
-    const pago=v.tipo==='Entregado'?await window.datosPago('Entrega a '+r.nombre,Number(v.importe),r.moneda,v.fecha):null;
-    if(v.tipo==='Entregado'&&!pago)return;
-    await save(r,{importes:[...(r.importes||[]),{...(pago?{metodo:pago.metodo,fechaEntrega:pago.fecha}:{}),tipo:v.tipo,fecha:v.fecha,nota:v.nota,centavos:cents(v.importe)}]});
-    if(active(s)){$('pay-dialog').close();message('Importe registrado.');}
-});
-bind(per,async s=>{
-    const v=formData(per),r=editing;
-    if(v.fin&&v.fin<v.inicio)throw Error('La baja debe ser posterior o igual al ingreso.');
-    if(r?.inicio&&(r.inicio!==v.inicio||r.moneda!==v.moneda))throw Error('La fecha inicial y la moneda se conservan desde el primer cálculo.');
-    const rates=[...(r?.tarifas||[])];
-    if(!rates.length)rates.push({fecha:v.inicio,centavos:cents(v.paga)});
-    else if(rates.at(-1).centavos!==cents(v.paga)){
-        const fecha=today()<v.inicio?v.inicio:today();
-        if(rates.at(-1).fecha===fecha)rates.pop();
-        rates.push({fecha,centavos:cents(v.paga)});
+    function abrirCuenta(r){pay.reset();pay.elements.fecha.value=nom.hoy();pay.elements.fecha.min=r.inicio;pay.elements.fecha.max=nom.hoy();msg('pay-msg','');cuenta(r);$('pay-dialog').showModal();}
+    function misma(s,r){return s.activa()&&$('pay-dialog').open&&payRow?.id===r.id;}
+    async function conPago(r,fn){
+        const s=sesion;if(!r||!s||!misma(s,r)||pagando)return;pagando=true;modoPago();msg('pay-msg','');
+        try{await fn(s);}catch(err){if(misma(s,r))msg('pay-msg',error(err));}
+        finally{if(s.activa()){pagando=false;if($('pay-dialog').open&&payRow)cuenta(payRow);}}
     }
-    await save(r,{...v,periodo:'Diario',tarifas:rates});
-    if(active(s)){reset();message('Ficha guardada.');}
-});
-$('per-nuevo').onclick=reset;
-function edit(row){
-    reset();editing=row;
-    const form=session.prefix==='per'?per:pot;
-    for(const [k,v] of Object.entries(row))if(form.elements.namedItem(k))form.elements.namedItem(k).value=v??'';
-    if(form===per&&!row.inicio)form.elements.paga.value='';
-    if(form===pot){points=row.puntos.map(p=>({...p}));drawing=true;draw();if(map&&outline)map.fitBounds(outline.getBounds(),{padding:[25,25],maxZoom:19});}
-    form.elements.nombre.focus();
-}
+    async function entregar(s,r,p,c,nota,indice=null){
+        if(!misma(s,r))return;
+        const api=fb(),id=api.doc(api.collection(api.db,'personal_finca')).id;
+        await s.guardar(r,{importes:nom.aplicarEntrega(r.importes||[],{...p,centavos:c,nota,id},indice)});
+        if(misma(s,r)){pay.elements.importe.value='';pay.elements.nota.value='';msg('pay-msg','Entrega de '+nom.dinero(c,r.moneda||'USD')+' descontada del saldo.');}
+    }
+    function confirmar(r,x=null){
+        conPago(r,async s=>{
+            const c=x?x.importe:nom.calcular(r).saldo;if(c<=0)return;
+            confirmando=true;let p;
+            try{p=await window.datosPago((x?'Entregar solicitud · ':'Pagar saldo · ')+r.nombre,c/100,r.moneda,nom.hoy(),x?x.fecha:nom.hoy());}finally{confirmando=false;}
+            if(p)await entregar(s,r,p,c,x?x.concepto:'Pago de saldo',x?x.i:null);
+        });
+    }
+    $('pay-settle').onclick=()=>confirmar(payRow);$('pay-invoice').onclick=()=>{if(payRow)nom.abrir(payRow,sesion);};
+    pay.onsubmit=e=>{
+        e.preventDefault();const r=payRow;
+        conPago(r,async s=>{
+            const v=Object.fromEntries(new FormData(pay)),c=Math.round(Number(v.importe)*100),nota=v.nota.trim();
+            if(!Number.isSafeInteger(c)||c<=0||v.fecha<r.inicio||v.fecha>nom.hoy())throw Error('Revisa el importe y la fecha.');
+            if(v.tipo==='Entregado'){if(!v.metodo)throw Error('Selecciona la forma de entrega.');await entregar(s,r,{fecha:v.fecha,metodo:v.metodo},c,nota);}
+            else{await s.guardar(r,{importes:[...(r.importes||[]),{tipo:'Solicitado',fecha:v.fecha,centavos:c,nota}]});if(misma(s,r)){pay.elements.importe.value='';pay.elements.nota.value='';msg('pay-msg','Solicitud registrada.');}}
+        });
+    };
+    $('pay-dialog').addEventListener('close',()=>{if(!$('pay-dialog').open)payRow=null;});
 function openContract(row){
     contractRow=row;
     contract.querySelector('textarea').value=row.contrato??[
@@ -125,77 +155,38 @@ function openContract(row){
         '','Lugar y fecha: ____________________','','Firma del empleador: ____________________','Firma del trabajador: ____________________'
     ].join('\n\n');$('per-dialog').showModal();
 }
-bind(contract,async s=>{await save(contractRow,{contrato:contract.querySelector('textarea').value});if(active(s)){$('per-dialog').close();message('Contrato guardado.');}});
-$('per-close').onclick=()=>$('per-dialog').close();
-$('per-print').onclick=()=>{const w=window.open('','_blank');if(!w)return window.mostrarToast('Permite la ventana de impresión.','warning');w.opener=null;w.document.title='Contrato de trabajo';const p=w.document.createElement('div');p.style.cssText='white-space:pre-wrap;font:12pt Georgia;margin:2cm';p.textContent=contract.querySelector('textarea').value;w.document.body.append(p);w.print();};
-function nextDate(row){
-    if(!row.salida||row.descanso==='')return '';
-    const d=new Date(row.salida+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+Number(row.descanso));return d.toISOString().slice(0,10);
-}
-function render(){
-    const s=session, list=$(s.prefix+'-list');list.replaceChildren();
-    if(layers)layers.clearLayers();
-    for(const row of records){
-        const line=document.createElement('article'),name=document.createElement('span');
-        const next=s.prefix==='pot'?nextDate(row):'';
-        name.textContent=s.prefix==='per'?[row.nombre,row.cargo,row.paga+' '+row.moneda+' · '+row.periodo].join(' · '):
-            [row.nombre,row.lote,row.entrada&&'Entrada '+row.entrada,row.salida&&'Salida '+row.salida,next&&'Disponible '+next].filter(Boolean).join(' · ');
-        line.append(name,button('Editar',()=>edit(row)));if(s.prefix==='per'){
-            if(row.inicio){const info=document.createElement('p');info.textContent='Ingreso '+row.inicio+' · '+balance(row);line.append(info,button('Solicitudes y entregas',()=>showPay(row)));}
-            else name.textContent+=' · Completa la fecha de ingreso y la tarifa diaria.';
-            line.append(button('Contrato',()=>openContract(row)));
-        }
-        else if(map && row.puntos?.length){const shape=L.polygon(row.puntos,{color:'#ffe266'}).addTo(layers);const title=document.createElement('span');title.textContent=row.nombre;shape.bindTooltip(title);shape.on('click',()=>{if(!drawing)edit(row);});}
-        list.append(line);
+    $('per-contract-open').onclick=()=>{if(editing){msg('per-contract-msg','');openContract(editing);}};
+    contract.onsubmit=async e=>{
+        e.preventDefault();const s=sesion,r=contractRow,b=e.submitter||contract.querySelector('[type=submit]');if(!s?.activa()||!r||b.disabled)return;b.disabled=true;
+        try{const result=await s.guardar(r,{contrato:contract.querySelector('textarea').value});if(s.activa()&&editing?.id===r.id){editing=result;$('per-dialog').close();msg('per-edit-msg','Contrato guardado.');}}
+        catch(err){if(s.activa())msg('per-contract-msg',error(err));}finally{b.disabled=false;}
+    };
+    function render(){
+        if(sesion?.prefix==='pot'){pastos.actualizar(rows,listo);return;}if(sesion?.prefix!=='per')return;
+        tabla();if(payRow&&$('pay-dialog').open){const r=rows.find(x=>x.id===payRow.id);if(r)cuenta(r);else $('pay-dialog').close();}nom.actualizar(rows);
     }
-    if(!records.length)list.textContent='Sin registros en esta finca.';
-}
-function loadMap(){
-    if(!leaflet)leaflet=new Promise((resolve,reject)=>{
-        const css=document.createElement('link');css.rel='stylesheet';css.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';document.head.append(css);
-        const js=document.createElement('script');js.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';js.integrity='sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';js.crossOrigin='anonymous';js.onload=resolve;js.onerror=()=>{leaflet=null;reject(Error('No se pudo cargar el mapa. Revisa la conexión.'));};document.head.append(js);
-    });return leaflet;
-}
-function viewFarm(){if(!map)return;map.invalidateSize();const bounds=records.flatMap(r=>r.puntos||[]);if(bounds.length)map.fitBounds(L.latLngBounds(bounds),{padding:[30,30],maxZoom:19});else map.setView([8,-66],6);}
-async function initMap(s){
-    await loadMap();if(!active(s))return;
-    if(!map){map=L.map('pot-map');L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community',maxZoom:20,maxNativeZoom:19}).addTo(map);
-        layers=L.layerGroup().addTo(map);handles=L.layerGroup().addTo(map);
-        map.on('click',e=>{if(drawing&&session?.prefix==='pot'){points.push({lat:e.latlng.lat,lng:e.latlng.lng});draw();}});
-    }render();viewFarm();
-}
-function draw(){
-    $('pot-draw').textContent=drawing?'Terminar dibujo':'Dibujar límites';
-    if(!handles)return;handles.clearLayers();outline=null;
-    if(points.length)outline=L.polygon(points,{color:'#4ade80',interactive:false}).addTo(handles);
-    if(drawing)points.forEach((p,i)=>{const marker=L.marker(p,{draggable:true,icon:L.divIcon({className:'pot-vertex',iconSize:[18,18]})}).addTo(handles);
-        marker.on('drag',()=>{const pos=marker.getLatLng();points[i]={lat:pos.lat,lng:pos.lng};outline.setLatLngs(points);});});
-}
-locate.onsubmit=e=>{e.preventDefault();if(map)map.setView([Number(locate.lat.value),Number(locate.lng.value)],17);};
-$('pot-draw').onclick=()=>{drawing=!drawing;draw();};
-$('pot-new').onclick=reset;$('pot-undo').onclick=()=>{points.pop();draw();};
-bind(pot,async s=>{const values=formData(pot);
-    if(new Set(points.map(p=>p.lat+','+p.lng)).size<3)throw Error('Marca al menos tres esquinas distintas.');
-    if(values.entrada&&values.salida&&values.salida<values.entrada)throw Error('La salida debe ser igual o posterior a la entrada.');
-    await save(editing,{...values,puntos:points.map(p=>({...p}))});if(active(s)){reset();message('Potrero guardado.');}
-});
-setInterval(()=>{if(session?.prefix==='per'&&!document.hidden)render();},60000);
-window.abrirCampoModulo=name=>{
-    const prefix=name==='personal'?'per':name==='potreros'?'pot':'', uid=fb()?.auth.currentUser?.uid,farm=window.fincaActual;
-    if(session && session.prefix===prefix && session.farm===farm && session.uid===uid)return;
-    if(stop)stop();stop=null;session=null;records=[];reset();locate.reset();
-    $('per-list').replaceChildren();$('pot-list').replaceChildren();if(layers)layers.clearLayers();
-    if(!prefix||!uid)return;
-    const s=session={prefix,farm,uid,table:prefix==='per'?'personal_finca':'potreros_rotacion'};
-    const form=prefix==='per'?per:pot;form.hidden=farm==='Global';locate.hidden=farm==='Global';$('pot-map').hidden=farm==='Global';
-    $(prefix+'-scope').textContent=farm==='Global'?'Selecciona una finca para trabajar en este módulo.':farm;
-    message('');if(farm==='Global')return;
-    const api=fb();let first=true;
-    stop=api.onSnapshot(api.query(api.collection(api.db,s.table),api.where('finca','==',farm)),snap=>{
-        if(!active(s))return;records=snap.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));render();if(first&&map&&prefix==='pot')viewFarm();first=false;
-    },()=>{if(active(s))message('No se pudieron leer los registros. Revisa los permisos y la conexión.');});
-    if(prefix==='pot')initMap(s).catch(err=>{if(active(s))message(err.message);});
-};
+    function cerrar(){
+        if(stop)stop();stop=null;sesion=null;rows=[];listo=false;pastos.cerrar();
+        if(confirmando&&$('pago-dialog').open)$('pago-dialog').close();confirmando=false;pagando=false;
+        for(const id of ['per-dialog','nom-dialog','pay-dialog','per-editor'])if($(id).open)$(id).close();
+        [per,pay,contract].forEach(f=>f.reset());editing=null;payRow=null;contractRow=null;msg('per-msg','');
+        $('per-search').value='';['per-list','pay-total','pay-history'].forEach(id=>$(id).replaceChildren());
+        ['per-gross','per-paid','per-net'].forEach(id=>msg(id,'—'));
+    }
+    document.querySelectorAll('[data-campo-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+    window.abrirCampoModulo=name=>{
+        const prefix=name==='personal'?'per':name==='potreros'?'pot':'',uid=fb()?.auth.currentUser?.uid,farm=window.fincaActual;
+        if((!sesion&&!prefix)||(sesion?.prefix===prefix&&sesion.uid===uid&&sesion.farm===farm))return;
+        cerrar();if(!prefix||!uid)return;
+        const s=sesion=nuevaSesion(prefix,uid,farm),api=fb();
+        if(prefix==='pot')pastos.abrir(s);render();fechaVista=nom.hoy();
+        const filtro=farm==='Global'?api.where('finca','in',['Agua Clara','El Sur']):api.where('finca','==',farm);
+        stop=api.onSnapshot(api.query(api.collection(api.db,s.tabla),filtro),snap=>{
+            if(!s.activa())return;rows=snap.docs.map(d=>({...d.data(),id:d.id})).filter(r=>window.registroDeFinca(r,s.farm));listo=true;ordenar();render();
+        },()=>{if(s.activa()){rows=[];listo=true;render();msg(prefix+'-msg','No se pudieron leer los registros. Revisa la conexión y los permisos.');}});
+    };
+    setInterval(()=>{if(sesion && !document.hidden && fechaVista!==nom.hoy()){fechaVista=nom.hoy();render();}},30000);
+$('per-print').onclick=()=>{const w=window.open('','_blank');if(!w)return window.mostrarToast('Permite la ventana de impresión.','warning');w.opener=null;w.document.title='Contrato de trabajo';const p=w.document.createElement('div');p.style.cssText='white-space:pre-wrap;font:12pt Georgia;margin:2cm';p.textContent=contract.querySelector('textarea').value;w.document.body.append(p);w.print();};
 })();
 (()=>{
     const el=id=>document.getElementById(id),form=el('calc-form');

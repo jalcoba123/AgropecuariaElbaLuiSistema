@@ -1,14 +1,15 @@
-const CACHE = 'ganadocontrol-mobile-v20';
-const appFiles = ['./', './index.html', './manifest.json', './logo.jpg', './icon-180.png', './icon-192.png', './icon-512.png', './pagos.js', './campo-mod.js?v=20', './campo-mod.css', './max.js?v=19', './max.css', './fin-act.js?v=19'];
+const CACHE = 'ganadocontrol-mobile-v21';
+const appFiles = ['./', './index.html', './manifest.json', './logo.jpg', './icon-180.png', './icon-192.png', './icon-512.png', './pagos.js', './nomina.js?v=21', './potreros.js?v=21', './campo-mod.js?v=21', './campo-mod.css?v=21', './max.js?v=19', './max.css', './fin-act.js?v=19'];
 const sdk = ['app','auth','firestore','storage'].map(name => 'https://www.gstatic.com/firebasejs/10.9.0/firebase-' + name + '.js');
 const excel = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
-const assets = new Set([...appFiles, ...sdk, excel].map(url => new URL(url, self.registration.scope).href));
+const optional = [excel, ...['js','css'].map(ext => 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.' + ext)];
+const assets = new Set([...appFiles, ...sdk, ...optional].map(url => new URL(url, self.registration.scope).href));
 
 self.addEventListener('install', event => {
     event.waitUntil((async () => {
         const cache = await caches.open(CACHE);
         await cache.addAll([...appFiles, ...sdk].map(url => new Request(new URL(url, self.registration.scope), {cache:'reload', mode:'cors'})));
-        try { await cache.add(new Request(excel, { mode:'cors' })); } catch { /* Excel es opcional. */ }
+        await Promise.allSettled(optional.map(url => cache.add(new Request(url,{mode:'cors'}))));
         await self.skipWaiting();
     })());
 });
