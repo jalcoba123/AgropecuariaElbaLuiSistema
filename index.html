@@ -763,15 +763,10 @@
                             <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; flex-grow: 1; justify-content: flex-end;">
                                 <input type="text" id="buscador-hato" placeholder="🔍 Buscar Arete / Chip / Color..." onkeyup="window.aplicarFiltroHato()" style="padding: 6px 12px; border-radius: 6px; border: 1px solid var(--border-light); font-size: 0.85rem; width: 185px; outline: none;">
 
-                                <select id="filtro-categoria" onchange="window.aplicarFiltroHato()" style="padding: 6px; border-radius: 6px; border: 1px solid var(--border-light); font-size: 0.85rem;">
-                                    <option value="Todos">Activos: Todos</option>
-                                    <option value="Becerros">Solo Becerros(as)</option>
-                                    <option value="Mautes">Solo Mautes(as)</option>
-                                    <option value="Vacas">Solo Vacas</option>
-                                    <option value="Gestantes">Solo Gestantes</option>
-                                    <option value="Bajas">☠️ Ver Bajas/Muertes</option>
-
-                                </select>
+                                <select id="filtro-lote-hato" aria-label="Lote" onchange="window.aplicarFiltroHato()"><option value="">Todos los lotes</option></select>
+<select id="filtro-categoria" aria-label="Categoría" onchange="window.aplicarFiltroHato()"><option value="Todos">Todas las categorías</option><option value="Mautes">Mautes y mautas</option><option>Maute</option><option>Mauta</option><option value="Becerros">Becerros y becerras</option><option>Becerro</option><option>Becerra</option><option value="Vacas">Todas las vacas</option><option>Vaca Ordeño</option><option>Vaca Seca / Escampa</option><option>Novilla</option><option>Toro Reproductor</option></select>
+<select id="filtro-estado-hato" aria-label="Estado" onchange="window.aplicarFiltroHato()"><option value="activos">Activos</option><option value="todos">Todos los estados</option><option value="gestantes">Gestantes</option><option value="bajas">Bajas</option></select>
+<button type="button" class="fin-secondary" onclick="document.getElementById('filtro-lote-hato').value='';document.getElementById('filtro-categoria').value='Todos';document.getElementById('filtro-estado-hato').value='activos';document.getElementById('buscador-hato').value='';window.aplicarFiltroHato()">Limpiar filtros</button>
 
                                 <div style="display: flex; gap: 5px; border-left: 2px solid #e2e8f0; padding-left: 10px;">
                                     <button class="btn-action" onclick="window.exportarExcel('tabla-hato', 'Inventario_ElbaLui')" style="background: #10b981; color: white; font-size: 0.8rem;" title="Descargar a Excel">⬇️ Excel</button>
@@ -786,7 +781,7 @@
                         </div>
 
                         <div style="overflow-x: auto;">
-                            <table id="tabla-hato" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+                            <p id="hato-resumen-filtro" role="status" style="font-weight:600;color:#334155;padding:8px 0"></p><table id="tabla-hato" style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
                                 <thead style="background: #f1f5f9; text-align: left;">
                                     <tr>
                                         <th style="padding: 10px; border-bottom: 1px solid var(--border-light); width: 40px; text-align: center;">
@@ -3227,18 +3222,18 @@
 
             let lista = filtrarPorFinca(window.inventarioCache);
 
-            if (cat === 'Bajas') {
-                lista = lista.filter(a => (a.estado || '').includes('Baja'));
-            } else if (cat === 'Pruebas') {
-                lista = lista.filter(a => a.isTest === true);
-            } else {
-                lista = lista.filter(a => !(a.estado || '').includes('Baja'));
-                if (cat === 'Becerros') lista = lista.filter(a => ['Becerro', 'Becerra'].includes(a.categoria));
-                if (cat === 'Mautes') lista = lista.filter(a => ['Maute', 'Mauta', 'Novilla'].includes(a.categoria));
-                if (cat === 'Vacas') lista = lista.filter(a => ['Vaca Ordeño', 'Vaca Seca / Escampa'].includes(a.categoria));
-                if (cat === 'Gestantes') lista = lista.filter(a => (a.estado || '').includes('Gestante'));
-            }
-
+            const ls=document.getElementById('filtro-lote-hato'),cs=document.getElementById('filtro-categoria'),prev=ls.value;
+            const lotes=[...new Set(lista.map(a=>String(a.lote||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+            ls.replaceChildren(new Option('Todos los lotes',''),new Option('Sin lote','__sin_lote__'),...lotes.map(l=>new Option(l,l)));
+            if([...ls.options].some(o=>o.value===prev))ls.value=prev;
+            for(const c of new Set(lista.map(a=>a.categoria).filter(Boolean)))if(![...cs.options].some(o=>o.value===c))cs.add(new Option(c,c));
+            const estado=document.getElementById('filtro-estado-hato').value, baja=a=>String(a.estado||'').includes('Baja');
+            if(estado==='activos')lista=lista.filter(a=>!baja(a));
+            if(estado==='bajas')lista=lista.filter(baja);
+            if(estado==='gestantes')lista=lista.filter(a=>!baja(a)&&String(a.estado||'').includes('Gestante'));
+            if(ls.value)lista=lista.filter(a=>ls.value==='__sin_lote__'?!String(a.lote||'').trim():String(a.lote||'').trim()===ls.value);
+            const grupos={Becerros:['Becerro','Becerra'],Mautes:['Maute','Mauta'],Vacas:['Vaca Ordeño','Vaca Seca / Escampa']};
+            if(cat!=='Todos')lista=lista.filter(a=>(grupos[cat]||[cat]).includes(a.categoria));
             if (texto) {
                 lista = lista.filter(a =>
                     String(a.arete || '').toLowerCase().includes(texto) ||
@@ -3248,6 +3243,9 @@
                 );
             }
 
+            const conteos=new Map();for(const a of lista){const c=a.categoria||'Sin categoría';conteos.set(c,(conteos.get(c)||0)+1)}
+            document.getElementById('hato-resumen-filtro').textContent=lista.length+' animales · '+[...conteos].map(([c,n])=>c+': '+n).join(' · ');
+            document.getElementById('chk-all').checked=false;
             if (!lista.length) {
                 tbody.innerHTML = `<tr><td colspan="6" style="padding:18px; text-align:center; color:#64748b;">No hay animales que coincidan con el filtro actual.</td></tr>`;
                 return;
