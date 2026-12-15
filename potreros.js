@@ -130,6 +130,7 @@
         }
         function agregarEsquinaGPS(){
             if(!s?.activa() || !editor || editor.guardando || !gps?.punto)return;
+            const limite=window.gcModuleSettings?.('potreros').gps;if(limite!=null&&gps.precision>limite&&!window.confirm('Precisión GPS ±'+Math.ceil(gps.precision)+' m. Supera el margen configurado. ¿Añadir de todos modos?'))return;
             const punto=gps.punto;
             if(editor.ps.some(p=>p.lat===punto.lat && p.lng===punto.lng)){
                 limpiarGPS();msg('pot-gps-msg','Esa ubicación ya es una esquina. Mide la siguiente desde otro punto.');return;
@@ -141,7 +142,7 @@
         }
         function alertaMapa(){msg('pot-map-msg',falla||(sinImagen?'La imagen satelital necesita conexión. Los límites y la rotación se pueden consultar.':cargado&&!rows.length?'Usa tu ubicación o ingresa las coordenadas de la finca para trazar el primer potrero.':''));}
         function enfocar(ps){if(map&&ps.length){map.invalidateSize();map.fitBounds(L.latLngBounds(ps),{padding:[25,25],maxZoom:19,animate:false});}}
-        function iniciarVista(){if(!map||!primera||!cargado||editor||enRotacion)return;primera=false;const ps=rows.flatMap(puntos);if(ps.length)enfocar(ps);else{map.setView([8,-66],6,{animate:false});$('pot-position').open=true;}}
+        function iniciarVista(){if(!map||!primera||!cargado||editor||enRotacion)return;primera=false;const cfg=window.gcModuleSettings?.('potreros')||{};if(cfg.lat!=null&&cfg.lng!=null){map.setView([cfg.lat,cfg.lng],cfg.zoom??17,{animate:false});return;}const ps=rows.flatMap(puntos);if(ps.length)enfocar(ps);else{map.setView([8,-66],6,{animate:false});$('pot-position').open=true;}}
         function vista(r){
             if(r)limpiarGPS();
             enRotacion=r;$('pot-rotation-panel').hidden=!r;$('pot-map-panel').hidden=r;
@@ -247,6 +248,7 @@
         $('pot-search').oninput=tabla;$('pot-filter').onchange=tabla;
         function rellenar(){
             if(!rotando)return;const c=ciclo(rot.elements.modo.value==='nuevo'?null:rotando);
+            if(c.descanso==='')c.descanso=window.gcModuleSettings?.('potreros').descanso??'';
             for(const [k,v] of Object.entries(c))rot.elements[k].value=v;msg('pot-next-date',fecha(libre(c)));msg('pot-rotate-msg','');
         }
         function abrirRot(r){

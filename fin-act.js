@@ -360,12 +360,12 @@
             const current=btn.dataset.finTab===name;
             btn.classList.toggle('active',current);btn.setAttribute('aria-pressed',String(current));$('fin-'+btn.dataset.finTab).hidden=!current;
         }
-        const secondary=name==='activos'||name==='trabajadores';
+        const secondary=name==='activos'||name==='trabajadores'||name==='ajustes';
         if($('tab-finanzas').classList.contains('active'))window.abrirCampoModulo?.(name==='trabajadores'?'personal':'finanzas');
         $('fin-fechas').hidden=secondary;
         $('fin-filtros').hidden=secondary||$('fin-ver-filtros').getAttribute('aria-expanded')!=='true';
         $('fin-estado').hidden=secondary;
-        if(name==='activos')cargarActivos();
+        if(name==='activos')cargarActivos();if(name==='ajustes')$('fin-ajustes').refresh?.();
     }
     for(const btn of document.querySelectorAll('[data-fin-tab]'))btn.onclick=()=>abrirHoja(btn.dataset.finTab);
     abrirHoja('registro');
