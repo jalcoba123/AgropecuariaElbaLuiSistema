@@ -2490,7 +2490,14 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             return finca === 'Global' ? ['Agua Clara', 'El Sur'].includes(origen) : finca === origen;
         };
         window.inventarioCache = [];
-        window.lotesCache = ['General', 'Potrero 1', 'Potrero 2', 'Ordeño Mañana', 'Mautes Ceba', 'Becerros'];
+        window.lotesCache = ['General'];
+        let lotesPorFinca = {};
+        window.lotesDeFinca = finca => [...new Set(['General',...(lotesPorFinca[finca]||[]),...window.inventarioCache.filter(a=>(a.finca||'Agua Clara')===finca && !(a.estado||'').includes('Baja')).map(a=>String(a.lote||'').trim()).filter(Boolean)])];
+        function sincronizarLotes(){
+            const f=window.fincaActual;
+            window.lotesCache=f==='Global'?[...new Set([...window.lotesDeFinca('Agua Clara'),...window.lotesDeFinca('El Sur')])]:window.lotesDeFinca(f);
+            window.renderizarConfiguracionUI?.();
+        }
         window.vacunasCache = ['Fiebre Aftosa', 'Rabia Bovina', 'Clostridiosis (8 vías)', 'Ivermectina 3.15%', 'Complejo B + AD3E', 'Desparasitante Oral'];
 
         window.mostrarToast = (mensaje, tipo = 'success') => {
@@ -2659,6 +2666,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             fincaFactura.disabled = finca !== 'Global';
             fincaFactura.value = '';
             window.ajustesFinca?.(finca);
+            sincronizarLotes();
             if (lechTitle) lechTitle.textContent = `🥛 Lechería & Raciones (${finca})`;
 
             window.refrescarTodoElSistema();
@@ -2953,6 +2961,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                 snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
                 arr.sort((a, b) => String(a.arete || '').localeCompare(String(b.arete || ''), undefined, { numeric: true }));
                 window.inventarioCache = arr.filter(item => window.esRegistroPrueba(item) === window.modoTestActivo);
+                sincronizarLotes();
                 window.aplicarFiltroHato();
                 window.renderizarTablaBajas();
                 window.actualizarKPIsDashboard();
@@ -2962,18 +2971,19 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             unsubConfig = onSnapshot(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), (snap) => {
                 if (snap.exists()) {
                     const data = snap.data();
-                    if (Array.isArray(data.lotes) && data.lotes.length) window.lotesCache = data.lotes;
+                    lotesPorFinca = data.lotesPorFinca || {};
                     if (Array.isArray(data.vacunas) && data.vacunas.length) window.vacunasCache = data.vacunas;
                 }
-                window.renderizarConfiguracionUI();
+                sincronizarLotes();
                 window.actualizarKPIsDashboard();
             });
         };
 
         window.renderizarConfiguracionUI = () => {
             const ulLotes = document.getElementById('lista-lotes-ui');
+            if(ulLotes){const f=window.fincaActual;ulLotes.setAttribute('aria-label','Lotes de '+f);document.getElementById('input-nuevo-lote').disabled=f==='Global';}
             if (ulLotes) {
-                ulLotes.innerHTML = window.lotesCache.map(l => `
+                ulLotes.innerHTML = window.fincaActual==='Global'?['Agua Clara','El Sur'].map(f=>'<li><strong>'+f+'</strong>: '+window.lotesDeFinca(f).map(l=>{const e=document.createElement('span');e.textContent=l;return e.innerHTML}).join(' · ')+'</li>').join(''):window.lotesCache.map(l => `
                     <li style="display:flex; justify-content:space-between; align-items:center; padding:6px 4px; border-bottom:1px solid #e2e8f0;">
                         <span>📍 ${l}</span>
                         ${l !== 'General' ? `<button type="button" onclick="window.eliminarLoteConfig('${l.replace(/'/g, "\\'")}')" class="erp-btn-del">Quitar</button>` : '<span style="font-size:0.75rem; color:#94a3b8;">Base</span>'}
@@ -3025,21 +3035,18 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
         };
 
         window.agregarLoteNuevo = async () => {
-            const inp = document.getElementById('input-nuevo-lote');
-            const val = (inp?.value || '').trim();
-            if (!val) return;
-            if (!window.lotesCache.includes(val)) {
-                const nuevos = [...window.lotesCache, val];
-                await setDoc(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), { lotes: nuevos, vacunas: window.vacunasCache }, { merge: true });
-                inp.value = '';
-                window.mostrarToast(`Lote "${val}" agregado.`);
-            }
+            const inp=document.getElementById('input-nuevo-lote'),val=(inp.value||'').trim(),f=window.fincaActual;
+            if(f==='Global'){window.mostrarToast('Selecciona una finca para crear lotes.','warning');return;}
+            if(!val||window.lotesDeFinca(f).includes(val))return;
+            await setDoc(doc(db,'configuracion',window.modoTestActivo?'hato_parametros_pruebas':'hato_parametros'),{lotesPorFinca:{[f]:[...window.lotesDeFinca(f),val]}},{merge:true});
+            inp.value='';window.mostrarToast('Lote agregado en '+f);
         };
-
-        window.eliminarLoteConfig = async (nombre) => {
-            const nuevos = window.lotesCache.filter(l => l !== nombre);
-            await setDoc(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), { lotes: nuevos, vacunas: window.vacunasCache }, { merge: true });
-            window.mostrarToast(`Lote "${nombre}" eliminado.`);
+        window.eliminarLoteConfig = async nombre => {
+            const f=window.fincaActual;
+            if(f==='Global'||nombre==='General'){window.mostrarToast('Selecciona una finca.','warning');return;}
+            if(window.inventarioCache.some(a=>(a.finca||'Agua Clara')===f&&a.lote===nombre&&!(a.estado||'').includes('Baja'))){window.mostrarToast('El lote tiene animales activos. Trasládalos primero.','warning');return;}
+            await setDoc(doc(db,'configuracion',window.modoTestActivo?'hato_parametros_pruebas':'hato_parametros'),{lotesPorFinca:{[f]:window.lotesDeFinca(f).filter(l=>l!==nombre)}},{merge:true});
+            window.mostrarToast('Lote eliminado en '+f);
         };
 
         const btnAddVacuna = document.getElementById('btn-add-vacuna');
@@ -3050,7 +3057,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                 if (!val) return;
                 if (!window.vacunasCache.includes(val)) {
                     const nuevas = [...window.vacunasCache, val];
-                    await setDoc(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), { lotes: window.lotesCache, vacunas: nuevas }, { merge: true });
+                    await setDoc(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), { vacunas: nuevas }, { merge: true });
                     inp.value = '';
                     window.mostrarToast(`Tratamiento "${val}" añadido.`);
                 }
@@ -3059,7 +3066,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 
         window.eliminarVacunaConfig = async (nombre) => {
             const nuevas = window.vacunasCache.filter(v => v !== nombre);
-            await setDoc(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), { lotes: window.lotesCache, vacunas: nuevas }, { merge: true });
+            await setDoc(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), { vacunas: nuevas }, { merge: true });
             window.mostrarToast(`Tratamiento "${nombre}" eliminado.`);
         };
 
@@ -3089,7 +3096,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 
         function actualizarLotes(activos) {
             const fincas = window.fincaActual === 'Global' ? ['Agua Clara', 'El Sur'] : [window.fincaActual];
-            const grupos = new Map(fincas.map(finca => [finca, new Map(window.lotesCache.map(lote => [lote, new Map()]))]));
+            const grupos = new Map(fincas.map(finca => [finca, new Map(window.lotesDeFinca(finca).map(lote => [lote, new Map()]))]));
             for (const animal of activos) {
                 const lotes = grupos.get(fincas.length === 1 ? fincas[0] : animal.finca || 'Agua Clara');
                 const lote = String(animal.lote || '').trim() || 'General';
