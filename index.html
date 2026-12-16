@@ -576,6 +576,7 @@ body.modo-oscuro #tab-personal dialog.fin-dialog,body.modo-oscuro #tab-personal 
 
                 <dialog id="calc-dialog" class="campo-mod"><h2>Calculadora</h2><form id="calc-form"><fieldset><label>Primer valor<input name="a" type="number" step="any" required></label><label>Operación<select name="op"><option>+</option><option>−</option><option>×</option><option>÷</option></select></label><label>Segundo valor<input name="b" type="number" step="any" required></label><button>Calcular</button></fieldset><output id="calc-result"></output></form><h3>Tasas en bolívares</h3><button type="button" id="calc-rates">Consultar tasas</button><div id="calc-quotes" role="status"></div><button type="button" onclick="this.closest('dialog').close()">Cerrar</button></dialog>
                 <dialog id="pago-dialog"><form method="dialog"><h3 id="pago-titulo">Registrar pago</h3><p id="pago-monto"></p><label>Fecha de pago <input type="date" id="pago-fecha" required></label><label>Forma de pago <select id="pago-metodo" required><option value="">Selecciona</option><option>Efectivo</option><option>Transferencia</option><option>Pago móvil</option><option>USDT</option><option>Otro</option></select></label><p><button value="ok" class="btn-action">Confirmar registro</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></p></form></dialog>
+                <button type="button" id="header-rates" class="header-util-btn" title="Consultar tasas de cambio" aria-label="Consultar tasas de cambio" style="white-space:normal;text-align:left;font-size:12px;line-height:1.5;max-width:100%">BCV · Consultando…</button>
                 <button type="button" id="calc-open" class="header-util-btn">Calculadora</button>
                 <button type="button" id="max-open" class="header-util-btn"><span class="max-avatar" aria-hidden="true"></span> Max</button>
                 <button type="button" id="kpi-eye" class="header-util-btn" aria-label="Mostrar KPIs del módulo" aria-pressed="true" title="Ocultar KPIs del módulo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button>
@@ -4538,7 +4539,21 @@ body.modo-oscuro #tab-personal dialog.fin-dialog,body.modo-oscuro #tab-personal 
             const area = document.getElementById('invoice-printable-area');
             if (!area) return;
             const w = window.open('', '_blank');
-            w.document.write(`<html><head><title>Invoice</title></head><body style="font-family:Inter,sans-serif; padding:24px;">${area.outerHTML}<script>window.print();window.close();<\/script></body></html>`);
+            w.document.write(`<html><head><title>Invoice</title></head><body style="font-family:Inter,sans-serif; padding:24px;">${area.outerHTML}<script>window.print();window.close();<\/script><script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const b=document.getElementById('header-rates');if(!b)return;
+ let busy=false;
+ async function refresh(){if(busy||document.hidden)return;busy=true;
+ try{const r=await fetch('/api/tasas',{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();const q=await r.json();if(!Array.isArray(q))throw Error();
+ const fmt=n=>Number(n).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const names=['USD BCV','Euro BCV','USDT'];b.textContent=names.map(n=>{const x=q.find(v=>v.name.startsWith(n));return n+': '+(x?.value>0?'Bs. '+fmt(x.value):'—');}).join(' | ');
+ b.title=q.map(x=>x.name+' · '+(x.date?new Date(x.date).toLocaleString('es-VE',{timeZone:'America/Caracas'}):'No disponible')+' · '+x.source).join('\n');
+ }catch{b.textContent='Tasas · No disponibles';b.title='Pulsa para consultar nuevamente';}finally{busy=false;}}
+ b.onclick=()=>{document.getElementById('calc-open')?.click();document.getElementById('calc-rates')?.click();refresh();};
+ refresh();setInterval(refresh,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+});
+</script>
+</body></html>`);
             w.document.close();
         };
 
