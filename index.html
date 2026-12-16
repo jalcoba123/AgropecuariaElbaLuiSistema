@@ -4976,17 +4976,20 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                     enlace.removeAttribute('target');
                     enlace.href = '#';
                     enlace.textContent = 'Descargar archivo';
+                    const status = document.createElement('small');
+                    status.setAttribute('role','status');
+                    status.style.cssText='display:block;width:100%;overflow-wrap:anywhere;color:#64748b;margin-top:8px;font-size:12px';
+                    enlace.parentElement.after(status);
                     enlace.onclick = async event => {
                         event.preventDefault();
                         if (enlace.dataset.busy) return;
                         enlace.dataset.busy = '1';
                         enlace.setAttribute('aria-busy','true');
                         enlace.textContent = 'Descargando…';
-                        const status = document.createElement('small');
-                        status.setAttribute('role','status');
-                        enlace.after(status);
+                        status.textContent = '';
                         try {
-                            let url = d.storagePath ? await getDownloadURL(ref(storage,d.storagePath)) : d.url;
+                            let url = d.url;
+                            if(d.storagePath){try{url=await getDownloadURL(ref(storage,d.storagePath));}catch(err){if(!url)throw err;}}
                             const parsed = new URL(url);
                             if (parsed.protocol !== 'https:') throw new Error('Enlace inválido');
                             const response = await fetch(parsed.href,{signal:AbortSignal.timeout(60000)});
@@ -5003,13 +5006,14 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                             setTimeout(()=>URL.revokeObjectURL(objectURL),60000);
                             status.textContent = 'Archivo preparado para descargar.';
                         } catch (err) {
-                            status.textContent = 'No se pudo descargar. Revisa la conexión y los permisos del archivo.';
+                            status.textContent = 'No se pudo descargar: '+(err.code||err.message||'Error desconocido')+'.';
+                            if(err instanceof TypeError)status.textContent += ' Posible restricción CORS de Firebase.';
                             console.warn('Descarga de documento:',err);
                         } finally {
                             delete enlace.dataset.busy;
                             enlace.removeAttribute('aria-busy');
                             enlace.textContent = 'Descargar archivo';
-                            setTimeout(()=>status.remove(),15000);
+
                         }
                     };
                     tarjeta.querySelector('button').onclick = () => window.eliminarDocumentoERP(d.id, d.storagePath);
