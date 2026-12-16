@@ -98,7 +98,7 @@
         const finca=t.includes('consolidado')||t.includes('ambas fincas')||t.includes('las dos fincas')||(t.includes('agua clara')&&/\b(el )?sur\b/.test(t))||/compar[ae]|rentable/.test(t)?'Global':t.includes('agua clara')?'Agua Clara':/\b(el )?sur\b/.test(t)?'El Sur':t.includes('pruebas')?'Pruebas':'';
         let tema='otro';
         if(/\b(lote|lotes|hato|animales|vacas|maut[ea]s?|ganado|toros?|becerr[oa]s?|novillas?)\b/.test(t))tema='hato';
-        if(/leche|ordeno|litros de hoy/.test(t))tema='leche';
+        if(/leche|ordeno|litros de hoy|produccion semanal|resumen semanal de produccion/.test(t))tema='leche';
         if(/alimento|alimentacion|suplement|racion/.test(t))tema='alimento';
         if(/palma|racimos|cosecha/.test(t))tema='palma';
         if(/tractor|equipo|mantenim|maquina/.test(t))tema='equipo';
@@ -108,7 +108,7 @@
         const categoria=categorias.join(' y ');
         const lote=t.match(/\b(?:en |del )lote\s+([\w -]+?)(?:\s+de (?:agua clara|el sur)|[?.!]|$)/)?.[1]||'';
         const periodo=/\bayer\b/.test(t)?'ayer':/semana|ultimos siete|ultimos 7/.test(t)?'semana':/mes pasado|mes anterior/.test(t)?'mesAnterior':/\bhoy\b/.test(t)?'hoy':'';
-        return {tema,finca,categoria,lote,periodo};
+        return {tema,finca,categoria,lote,periodo,pendientes:/pendiente|vencido/.test(t)};
     }
     function answer(plan,rows){
         const mes=today().slice(0,7),msg=[];
@@ -141,12 +141,14 @@
             return [inicio+' a '+fin,(feed?'Costo de tandas iniciadas':'Resultado de movimientos (no equivale a rentabilidad contable)')+'\n'+(orden.map(([f,g])=>f+': '+money(total(g))+(feed?'':' · Ingresos: '+money(sum(g,r=>r.tipo==='Ingreso'?r.monto:0))+' · Egresos: '+money(sum(g,r=>r.tipo==='Egreso'?r.monto:0))+' · Inversión: '+money(sum(g,r=>r.tipo==='Inversión'?r.monto:0)))).join('\n')||'Sin registros en el período.')];
         }
         case 'palma':return [mes,harvest(rows).map(([l,c,n,p])=>l+': '+c+' cosechas · muestra: '+n+' · maduros: '+p).join('\n')||'Sin cosechas registradas este mes.'];
-        case 'equipo':return [mes,assets(rows).map(x=>x.equipo+': '+num(x.lectura)+' h · '+x.servicio+' · campo: '+x.cap).join('\n')||'Sin equipos registrados.'];
+        case 'equipo':return [mes,assets(rows).filter(x=>!plan.pendientes||x.servicio==='Mantenimiento pendiente').map(x=>x.equipo+': '+num(x.lectura)+' h · '+x.servicio+' · campo: '+x.cap).join('\n')||'Sin equipos registrados.'];
         }
     }
     const dialog=$('max-dialog'),reply=$('max-reply'),input=$('max-text');
-    let generation=0,recognition=null,pendingMilk=null,lastPlan=null;
-    const reset=()=>{lastPlan=null;pendingMilk=null;generation++;recognition?.abort();recognition=null;reply.replaceChildren();input.value='';};
+    let generation=0,recognition=null,pendingMilk=null,lastPlan=null,history=[];
+    const historyBox=node('details');historyBox.append(node('summary','Historial de esta sesión'));const historyList=node('div');historyBox.append(historyList);reply.before(historyBox);historyBox.hidden=true;
+    function remember(q,a){history.push([q,a]);if(history.length>20)history.shift();historyList.replaceChildren();for(const [question,answer] of history){historyList.append(node('strong',question),node('p',answer));}historyBox.hidden=false;}
+    const reset=()=>{lastPlan=null;history=[];historyList.replaceChildren();historyBox.hidden=true;pendingMilk=null;generation++;recognition?.abort();recognition=null;reply.replaceChildren();input.value='';};
     window.cerrarMax=()=>{if(dialog.open)dialog.close();reset();};
     dialog.addEventListener('close',reset);
     $('max-open').onclick=()=>{
@@ -165,8 +167,8 @@
         }
         if(!shortcut && /^(?:busca|buscar|investiga|investigar|consulta en internet|web:)\b/i.test(question.trim())){reply.textContent='La búsqueda web está desactivada. Puedo consultar los registros del ERP.';return;}
         const planLocal=shortcut?{tema:shortcut,finca:'',categoria:'',lote:''}:localPlan(question);
-        const follow=!shortcut&&lastPlan&&/^(?:y\s+|ahora\s+|compara)/i.test(question.trim())&&planLocal.tema==='otro'&&!/elimina|borra|registra|modifica|guarda/.test(clean(question));
-        if(follow)Object.assign(planLocal,{...lastPlan,finca:planLocal.finca||lastPlan.finca,periodo:planLocal.periodo||lastPlan.periodo});
+        const follow=!shortcut&&lastPlan&&/^(?:y\s+|ahora\s+|compara|en\s+|del\s+|el\s+mes)/i.test(question.trim())&&(planLocal.tema==='otro'||planLocal.tema===lastPlan.tema)&&!/elimina|borra|registra|modifica|guarda/.test(clean(question));
+        if(follow)Object.assign(planLocal,{...lastPlan,finca:planLocal.finca||lastPlan.finca,periodo:planLocal.periodo||lastPlan.periodo,categoria:planLocal.categoria||lastPlan.categoria,lote:planLocal.lote||lastPlan.lote});
         let plan=planLocal,mode='Consulta local';
         reply.textContent='Max está consultando los registros…';
         try {
@@ -188,6 +190,9 @@
             lastPlan={...plan,finca:target};
             reply.replaceChildren(node('strong',target+' · '+period),node('p',cache&&!data.length?'Sin registros disponibles en este dispositivo para esta consulta.':body),
                 node('small',source+' · '+mode+(cache?' · Copia local':' · Consulta en línea')+(last?' · Última lectura del servidor: '+new Date(last).toLocaleString('es-VE'):'')+(snapshot.metadata?.hasPendingWrites?' · Cambios pendientes':'') ));
+            remember(question,target+' · '+period+'\n'+body);
+            if(plan.tema==='leche'&&plan.periodo==='semana'){const days=milkWeek(data);table(reply,['Fecha','Litros'],days.map(d=>[d.fecha,d.count?num(d.litros):'Sin registro']),'Sin datos');}
+            if(plan.tema==='hato'&&target==='Global'){table(reply,['Finca','Animales activos'],['Agua Clara','El Sur'].map(f=>[f,answer({...plan,finca:f},data.filter(r=>farm(r)===f))[1].split(' animales activos')[0]]),'');}
             const btn=node('button','Ver '+source);btn.type='button';btn.onclick=()=>{dialog.close();if(scope!==target)window.setFinca(target);window.switchTab(tab);};reply.append(btn);
         }catch{if(active())reply.textContent='No pude leer los registros de esta cuenta. Comprueba la sesión o abre el módulo con conexión para preparar la copia local.';}
     }
