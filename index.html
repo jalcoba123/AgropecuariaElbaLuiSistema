@@ -512,7 +512,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
     <script defer src="./campo-mod.js?v=23"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=21">
     <script defer src="./ajustes-modulos.js?v=2"></script>
-    <script defer src="./fin-act.js?v=20"></script>
+    <script defer src="./fin-act.js?v=40"></script>
 <style id="rrhh-dialog-fix">
 #tab-personal dialog.fin-dialog{background:#fff!important;color:#0f172a!important;opacity:1!important;max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:14px;padding:16px;width:min(680px,calc(100vw - 24px));}
 #tab-personal dialog.fin-dialog::backdrop{background:rgba(15,23,42,.58)!important;}
@@ -1723,7 +1723,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
    <button class="lech-subtab-btn" data-fin-tab="registro" type="button">📋 Registro</button>
    <button class="lech-subtab-btn" data-fin-tab="dashboard" type="button">📊 Dashboard Semanal</button>
    
-   <button class="lech-subtab-btn" data-fin-tab="activos" type="button">🚜 Working Capital Activos</button>
+   <button class="lech-subtab-btn" data-fin-tab="productividad" type="button">Costos y producción</button><button class="lech-subtab-btn" data-fin-tab="activos" type="button">🚜 Working Capital Activos</button>
   </nav>
   <div id="fin-fechas" class="fin-toolbar">
    <label>Período <select id="fin-alcance"><option value="todos">Todo el registro</option><option value="mes">Un mes</option></select></label><input id="fin-periodo" aria-label="Mes" type="month" onchange="window.cargarFinanzas()" hidden>
@@ -1754,7 +1754,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
    <div id="fin-grafico"></div><div class="fin-bloques" id="fin-tablas"></div>
    <details class="fin-extra"><summary>Más indicadores</summary><div class="erp-kpi-grid fin-kpis"><div class="erp-kpi-card"><span class="erp-kpi-label">Saldo antes de inversiones</span><p class="erp-kpi-val" id="fin-saldo-operativo">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Movimientos</span><p class="erp-kpi-val" id="fin-libro-mov">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Semana actual</span><p class="erp-kpi-val" id="fin-libro-sem">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Última semana registrada</span><p class="erp-kpi-val" id="fin-libro-ult">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Cambio frente al mes anterior</span><p class="erp-kpi-val" id="fin-ant">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Saldo / ingresos</span><p class="erp-kpi-val" id="kpi-fin-margen">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Saldo por finca y centro</span><p class="erp-kpi-val" id="fin-centros">—</p></div></div></details>
   </section>
-  <section id="fin-activos" hidden>
+  <section id="fin-productividad" hidden><div class="fin-section-head"><h3>Costos y producción por finca</h3><button type="button" class="fin-secondary" id="fin-productivo-refresh">Actualizar</button></div><div class="fin-bloques" id="fin-productivo"></div></section><section id="fin-activos" hidden>
    <div class="fin-section-head"><h3>Valoración de activos</h3><label>Propiedad<select id="fin-prop-filtro"></select></label></div>
    <div id="fin-capital-totales" class="fin-cap-summary"></div>
    <div class="erp-table-wrap"><table class="erp-table fin-table fin-cap-table" id="fin-tabla-capital"><thead><tr><th scope="col">Propiedad</th><th scope="col">Activo</th><th scope="col">Cantidad</th><th scope="col">Unidad</th><th scope="col">Valor unitario</th><th scope="col">Valor total</th><th scope="col">Valor / ha</th><th scope="col">Acción</th></tr></thead><tbody id="fin-capital-body"></tbody></table></div>
@@ -1768,7 +1768,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
    <div class="fin-fields">
     <label>Fecha<input id="fin-fecha" type="date" required></label><label>Semana<input id="fin-semana" type="number" min="1" max="54" step="1" required></label>
     <label>Finca<select id="fin-finca-reg" required></select></label><label>Tipo<select id="fin-tipo"><option value="Ingreso">Ingreso</option><option value="Egreso">Gasto</option><option>Inversión</option></select></label>
-    <label>Monto ($)<input type="number" id="fin-monto" min=".01" step=".01" required></label><label>Centro de costo<select id="fin-centro"><option value="">Sin asignar</option><option>Lechería</option><option>Ganadería / Hato</option><option>Palma & Cultivos</option><option>Maquinaria & Nómina</option></select></label>
+    <label>Monto ($)<input type="number" id="fin-monto" min=".01" step=".01" required></label><label>Centro de costo<select id="fin-centro"><option value="">Sin asignar</option><option>Lechería</option><option>Ganadería / Hato</option><option>Palma & Cultivos</option><option>Potreros</option><option>Sanidad</option><option>Alimentación</option><option>Operaciones</option><option>Gastos generales</option><option>Nómina fija</option><option>Maquinaria & Nómina</option></select></label>
     <label>Categoría<input id="fin-categoria" maxlength="100" list="fin-cat-list"></label><label>Subcategoría<input id="fin-subcategoria" maxlength="100" list="fin-subcats"></label>
     <label class="fin-wide">Descripción<input id="fin-concepto" type="text"></label><label class="fin-wide">Activo relacionado<select id="fin-activo"><option value="">Sin activo específico</option></select></label>
    </div>
