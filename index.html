@@ -597,6 +597,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             <button class="cat-chip" onclick="switchTab('palma', this)">🌴 Palma & Agronomía</button>
             <button class="cat-chip" onclick="switchTab('operaciones', this)">🚜 Operaciones & Activos</button>
             <button class="cat-chip" onclick="switchTab('finanzas', this)">💰 Finanzas & Costos</button>
+<button class="cat-chip" onclick="switchTab('personal', this)">👥 Recursos Humanos</button>
             <button class="cat-chip" onclick="switchTab('potreros', this)">Potreros</button>
             <button class="cat-chip" onclick="switchTab('documentos', this)">📁 Documentos & Planillas</button>
             <button class="cat-chip" onclick="switchTab('bitacora', this)" style="background: #f0fdf4; border: 1px solid #16a34a; color: #166534;">📜 Bitácora General</button>
@@ -1637,6 +1638,27 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                 </div>
             </div>
 
+            <div id="tab-personal" class="section-view"><div class="fin-shell"><div class="fin-heading"><h2>👥 Recursos Humanos</h2></div><p class="campo-note">Personal, contratos, adelantos y nómina por finca.</p>  <section id="fin-trabajadores" class="campo-ui" aria-labelledby="per-title">
+<div class="fin-section-head"><div><h3 id="per-title">Trabajadores</h3><small id="per-scope"></small></div><button type="button" id="per-nuevo" class="erp-btn-primary">+ Nuevo trabajador</button></div>
+<div class="erp-kpi-grid fin-kpis campo-kpis"><div class="erp-kpi-card blue"><span class="erp-kpi-label">Acumulado</span><p class="erp-kpi-val" id="per-gross">—</p></div><div class="erp-kpi-card amber"><span class="erp-kpi-label">Entregado</span><p class="erp-kpi-val" id="per-paid">—</p></div><div class="erp-kpi-card green"><span class="erp-kpi-label">Saldo neto</span><p class="erp-kpi-val" id="per-net">—</p></div></div>
+<div class="campo-tools"><label class="fin-search">Buscar trabajador<input type="search" id="per-search" placeholder="Nombre, cédula o cargo"></label></div>
+<div class="erp-table-wrap"><table class="erp-table fin-table campo-table" aria-label="Nómina por trabajador"><thead><tr><th scope="col">Trabajador</th><th scope="col">Por día</th><th scope="col">Acumulado</th><th scope="col">Entregado</th><th scope="col">Saldo</th><th scope="col">Acciones</th></tr></thead><tbody id="per-list"></tbody></table></div><p id="per-msg" class="campo-note" role="status"></p>
+<dialog class="fin-dialog" id="per-editor" aria-labelledby="per-edit-title"><form id="per-form"><h3 id="per-edit-title">Nuevo trabajador</h3>
+<div class="fin-fields"><label>Nombre y apellido<input name="nombre" required maxlength="100"></label><label>Cédula<input name="cedula" required maxlength="30"></label><label>Cargo o rol<input name="cargo" required maxlength="80"></label><label>Tarifa diaria<input name="paga" type="number" min="0" step=".01" required></label><label>Moneda<select name="moneda"><option>USD</option><option>VES</option></select></label><label>Fecha de ingreso<input name="inicio" type="date" required></label><label>Último día trabajado<input name="fin" type="date"></label><label data-finca hidden>Finca<select name="finca"><option value="">Selecciona una finca</option><option>Agua Clara</option><option>El Sur</option></select></label></div><p id="per-note" class="campo-muted"></p><p id="per-edit-msg" class="campo-note" role="status"></p>
+<div class="fin-actions"><button type="button" id="per-contract-open" class="fin-secondary">Contrato</button><button type="button" class="fin-secondary" data-campo-close>Cancelar</button><button type="submit" class="erp-btn-primary">Guardar ficha</button></div></form></dialog>
+<dialog class="fin-dialog campo-wide" id="pay-dialog" aria-labelledby="pay-name"><div class="campo-head"><div><small>Cuenta del trabajador</small><h3 id="pay-name"></h3></div><button type="button" class="fin-secondary" data-campo-close>Cerrar</button></div>
+<dl id="pay-total" class="campo-balances"></dl><div class="campo-tools"><button type="button" id="pay-settle" class="fin-secondary">Pagar saldo completo</button><button type="button" id="pay-invoice" class="fin-secondary">Factura de nómina</button></div>
+<form id="pay-form"><div class="fin-fields"><label>Movimiento<select name="tipo"><option value="Entregado">Entrega de dinero</option><option value="Solicitado">Solicitud de dinero</option></select></label>
+<label><span id="pay-label">Importe</span><input name="importe" type="number" min=".01" step=".01" required></label><label>Fecha<input name="fecha" type="date" required></label>
+<label id="pay-method">Forma de entrega<select name="metodo" required><option value="">Selecciona</option><option>Efectivo</option><option>Transferencia</option><option>Pago móvil</option><option>USDT</option><option>Otro</option></select></label>
+<label class="fin-wide">Concepto (opcional)<input name="nota" maxlength="140"></label></div><p id="pay-hint" class="campo-muted"></p><div class="fin-actions"><button type="submit" class="erp-btn-primary" id="pay-save">Registrar entrega</button></div></form>
+<p id="pay-msg" class="campo-note" role="status"></p><h4>Movimientos del trabajador</h4><div class="erp-table-wrap"><table class="erp-table fin-table campo-table" aria-label="Movimientos del trabajador"><thead><tr><th scope="col">Fecha</th><th scope="col">Movimiento</th><th scope="col">Concepto</th><th scope="col">Importe</th></tr></thead><tbody id="pay-history"></tbody></table></div></dialog>
+<dialog class="fin-dialog campo-invoice" id="nom-dialog" aria-labelledby="nom-title"><div class="campo-head"><h3 id="nom-title">Factura de nómina</h3><button type="button" class="fin-secondary" data-campo-close>Cerrar</button></div>
+<div class="campo-tools"><label>Fecha de corte<input type="date" id="nom-cut" required></label><label>Comprobante<select id="nom-history"></select></label></div>
+<div id="nom-preview"></div><p id="nom-msg" class="campo-note" role="status"></p><div class="fin-actions"><button type="button" id="nom-issue" class="erp-btn-primary">Emitir factura</button><button type="button" id="nom-print" class="fin-secondary">Imprimir / Guardar PDF</button></div></dialog>
+<dialog class="fin-dialog campo-wide" id="per-dialog" aria-labelledby="per-contract-title"><form id="per-contract"><h3 id="per-contract-title">Contrato de trabajo</h3>
+<label>Texto del contrato<textarea required rows="15"></textarea></label><p id="per-contract-msg" class="campo-note" role="status"></p><div class="fin-actions"><button type="button" id="per-print" class="fin-secondary">Imprimir / PDF</button><button type="button" class="fin-secondary" data-campo-close>Cerrar</button><button type="submit" class="erp-btn-primary">Guardar contrato</button></div></form></dialog></section>
+</div></div>
             <!-- MÓDULO 6: FINANZAS & COSTOS -->
             <div id="tab-finanzas" class="section-view">
  <div class="fin-shell">
@@ -1644,7 +1666,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
   <nav class="lech-subtabs fin-nav" aria-label="Submódulos de Finanzas">
    <button class="lech-subtab-btn" data-fin-tab="registro" type="button">📋 Registro</button>
    <button class="lech-subtab-btn" data-fin-tab="dashboard" type="button">📊 Dashboard Semanal</button>
-   <button class="lech-subtab-btn" data-fin-tab="trabajadores" type="button">Trabajadores</button>
+   
    <button class="lech-subtab-btn" data-fin-tab="activos" type="button">🚜 Working Capital Activos</button>
   </nav>
   <div id="fin-fechas" class="fin-toolbar">
@@ -1676,26 +1698,6 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
    <div id="fin-grafico"></div><div class="fin-bloques" id="fin-tablas"></div>
    <details class="fin-extra"><summary>Más indicadores</summary><div class="erp-kpi-grid fin-kpis"><div class="erp-kpi-card"><span class="erp-kpi-label">Saldo antes de inversiones</span><p class="erp-kpi-val" id="fin-saldo-operativo">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Movimientos</span><p class="erp-kpi-val" id="fin-libro-mov">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Semana actual</span><p class="erp-kpi-val" id="fin-libro-sem">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Última semana registrada</span><p class="erp-kpi-val" id="fin-libro-ult">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Cambio frente al mes anterior</span><p class="erp-kpi-val" id="fin-ant">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Saldo / ingresos</span><p class="erp-kpi-val" id="kpi-fin-margen">—</p></div><div class="erp-kpi-card "><span class="erp-kpi-label">Saldo por finca y centro</span><p class="erp-kpi-val" id="fin-centros">—</p></div></div></details>
   </section>
-  <section id="fin-trabajadores" class="campo-ui" hidden aria-labelledby="per-title">
-<div class="fin-section-head"><div><h3 id="per-title">Trabajadores</h3><small id="per-scope"></small></div><button type="button" id="per-nuevo" class="erp-btn-primary">+ Nuevo trabajador</button></div>
-<div class="erp-kpi-grid fin-kpis campo-kpis"><div class="erp-kpi-card blue"><span class="erp-kpi-label">Acumulado</span><p class="erp-kpi-val" id="per-gross">—</p></div><div class="erp-kpi-card amber"><span class="erp-kpi-label">Entregado</span><p class="erp-kpi-val" id="per-paid">—</p></div><div class="erp-kpi-card green"><span class="erp-kpi-label">Saldo neto</span><p class="erp-kpi-val" id="per-net">—</p></div></div>
-<div class="campo-tools"><label class="fin-search">Buscar trabajador<input type="search" id="per-search" placeholder="Nombre, cédula o cargo"></label></div>
-<div class="erp-table-wrap"><table class="erp-table fin-table campo-table" aria-label="Nómina por trabajador"><thead><tr><th scope="col">Trabajador</th><th scope="col">Por día</th><th scope="col">Acumulado</th><th scope="col">Entregado</th><th scope="col">Saldo</th><th scope="col">Acciones</th></tr></thead><tbody id="per-list"></tbody></table></div><p id="per-msg" class="campo-note" role="status"></p>
-<dialog class="fin-dialog" id="per-editor" aria-labelledby="per-edit-title"><form id="per-form"><h3 id="per-edit-title">Nuevo trabajador</h3>
-<div class="fin-fields"><label>Nombre y apellido<input name="nombre" required maxlength="100"></label><label>Cédula<input name="cedula" required maxlength="30"></label><label>Cargo o rol<input name="cargo" required maxlength="80"></label><label>Tarifa diaria<input name="paga" type="number" min="0" step=".01" required></label><label>Moneda<select name="moneda"><option>USD</option><option>VES</option></select></label><label>Fecha de ingreso<input name="inicio" type="date" required></label><label>Último día trabajado<input name="fin" type="date"></label><label data-finca hidden>Finca<select name="finca"><option value="">Selecciona una finca</option><option>Agua Clara</option><option>El Sur</option></select></label></div><p id="per-note" class="campo-muted"></p><p id="per-edit-msg" class="campo-note" role="status"></p>
-<div class="fin-actions"><button type="button" id="per-contract-open" class="fin-secondary">Contrato</button><button type="button" class="fin-secondary" data-campo-close>Cancelar</button><button type="submit" class="erp-btn-primary">Guardar ficha</button></div></form></dialog>
-<dialog class="fin-dialog campo-wide" id="pay-dialog" aria-labelledby="pay-name"><div class="campo-head"><div><small>Cuenta del trabajador</small><h3 id="pay-name"></h3></div><button type="button" class="fin-secondary" data-campo-close>Cerrar</button></div>
-<dl id="pay-total" class="campo-balances"></dl><div class="campo-tools"><button type="button" id="pay-settle" class="fin-secondary">Pagar saldo completo</button><button type="button" id="pay-invoice" class="fin-secondary">Factura de nómina</button></div>
-<form id="pay-form"><div class="fin-fields"><label>Movimiento<select name="tipo"><option value="Entregado">Entrega de dinero</option><option value="Solicitado">Solicitud de dinero</option></select></label>
-<label><span id="pay-label">Importe</span><input name="importe" type="number" min=".01" step=".01" required></label><label>Fecha<input name="fecha" type="date" required></label>
-<label id="pay-method">Forma de entrega<select name="metodo" required><option value="">Selecciona</option><option>Efectivo</option><option>Transferencia</option><option>Pago móvil</option><option>USDT</option><option>Otro</option></select></label>
-<label class="fin-wide">Concepto (opcional)<input name="nota" maxlength="140"></label></div><p id="pay-hint" class="campo-muted"></p><div class="fin-actions"><button type="submit" class="erp-btn-primary" id="pay-save">Registrar entrega</button></div></form>
-<p id="pay-msg" class="campo-note" role="status"></p><h4>Movimientos del trabajador</h4><div class="erp-table-wrap"><table class="erp-table fin-table campo-table" aria-label="Movimientos del trabajador"><thead><tr><th scope="col">Fecha</th><th scope="col">Movimiento</th><th scope="col">Concepto</th><th scope="col">Importe</th></tr></thead><tbody id="pay-history"></tbody></table></div></dialog>
-<dialog class="fin-dialog campo-invoice" id="nom-dialog" aria-labelledby="nom-title"><div class="campo-head"><h3 id="nom-title">Factura de nómina</h3><button type="button" class="fin-secondary" data-campo-close>Cerrar</button></div>
-<div class="campo-tools"><label>Fecha de corte<input type="date" id="nom-cut" required></label><label>Comprobante<select id="nom-history"></select></label></div>
-<div id="nom-preview"></div><p id="nom-msg" class="campo-note" role="status"></p><div class="fin-actions"><button type="button" id="nom-issue" class="erp-btn-primary">Emitir factura</button><button type="button" id="nom-print" class="fin-secondary">Imprimir / Guardar PDF</button></div></dialog>
-<dialog class="fin-dialog campo-wide" id="per-dialog" aria-labelledby="per-contract-title"><form id="per-contract"><h3 id="per-contract-title">Contrato de trabajo</h3>
-<label>Texto del contrato<textarea required rows="15"></textarea></label><p id="per-contract-msg" class="campo-note" role="status"></p><div class="fin-actions"><button type="button" id="per-print" class="fin-secondary">Imprimir / PDF</button><button type="button" class="fin-secondary" data-campo-close>Cerrar</button><button type="submit" class="erp-btn-primary">Guardar contrato</button></div></form></dialog></section>
   <section id="fin-activos" hidden>
    <div class="fin-section-head"><h3>Valoración de activos</h3><label>Propiedad<select id="fin-prop-filtro"></select></label></div>
    <div id="fin-capital-totales" class="fin-cap-summary"></div>
@@ -2608,7 +2610,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             if (tabName === 'operaciones' && window.cargarOperaciones) window.cargarOperaciones();
             if (tabName === 'finanzas' && window.cargarFinanzas) window.cargarFinanzas();
             window.alertasPagos?.(tabName==='dashboard');
-            window.abrirCampoModulo?.(tabName==='finanzas' && !document.getElementById('fin-trabajadores').hidden?'personal':tabName);
+            window.abrirCampoModulo?.(tabName);
             if (tabName === 'documentos' && window.cargarDocumentos) window.cargarDocumentos();
             if (tabName === 'bitacora' && window.cargarBitacoraGeneral) window.cargarBitacoraGeneral();
         };
@@ -2692,7 +2694,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 
         window.refrescarTodoElSistema = () => {
             window.alertasPagos?.(document.getElementById("tab-dashboard").classList.contains("active"));
-            window.abrirCampoModulo?.(document.getElementById('tab-finanzas').classList.contains('active') && !document.getElementById('fin-trabajadores').hidden?'personal':document.querySelector(".section-view.active")?.id.slice(4));
+            window.abrirCampoModulo?.(document.querySelector(".section-view.active")?.id.slice(4));
             if (window.aplicarFiltroHato) window.aplicarFiltroHato();
             if (window.renderizarTablaBajas) window.renderizarTablaBajas();
             if (window.actualizarKPIsDashboard) window.actualizarKPIsDashboard();
