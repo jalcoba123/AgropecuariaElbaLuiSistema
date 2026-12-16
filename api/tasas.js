@@ -8,6 +8,15 @@ module.exports=async function tasas(req,res){
     const quotes=await Promise.all(sources.map(async ([name,source,url])=>{
         try{
             if(name.startsWith('USDT')){
+                try{
+                    const response=await fetch('https://www.usdt.com.ve/api/v1/rates/current',{signal:AbortSignal.timeout(4500)});
+                    if(!response.ok)throw Error();
+                    const raw=await response.json(),d=raw.data;
+                    const buy=Number(d?.binance?.buy_rate),sell=Number(d?.binance?.sell_rate),date=new Date(d?.captured_at);
+                    if(!raw.success||!(buy>0&&sell>0)||!Number.isFinite(buy+sell)||!Number.isFinite(date.getTime())||Date.now()-date.getTime()>1800000||date.getTime()>Date.now()+60000)throw Error();
+                    return {name,source:'usdt.com.ve · punto medio Binance P2P · CC BY 4.0',value:(buy+sell)/2,date:date.toISOString(),buy,sell};
+                }catch{}
+
                 const sides=await Promise.all(['BUY','SELL'].map(async tradeType=>{
                     const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({asset:'USDT',fiat:'VES',tradeType,page:1,rows:50,payTypes:[],publisherType:'merchant'}),signal:AbortSignal.timeout(8000)});
                     if(!response.ok)throw Error();
