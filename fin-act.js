@@ -229,6 +229,26 @@
         }
         root.append(fig);
     }
+    let lecturaProductiva=0;
+    async function productivo(){
+        const root=$('fin-productivo'),fb=window.__GC_FB,scope=window.fincaActual,uid=fb?.auth.currentUser?.uid,seq=++lecturaProductiva;if(!uid)return;
+        root.replaceChildren();const note=document.createElement('p');note.textContent='Consultando registros de producción y nómina…';root.append(note);
+        const vigente=()=>seq===lecturaProductiva&&scope===window.fincaActual&&uid===fb.auth.currentUser?.uid;
+        const data=await Promise.allSettled(['personal_finca','potreros_rotacion','agronomia_labores'].map(async k=>(await fb.getDocs(fb.collection(fb.db,k))).docs.map(d=>({id:d.id,...d.data()})).filter(r=>belongs(r,scope))));
+        if(!vigente())return;root.replaceChildren();
+        const table=(title,heads,lines)=>{const h=document.createElement('h4');h.textContent=title;const wrap=document.createElement('div');wrap.className='erp-table-wrap';const t=document.createElement('table');t.className='erp-table';const tr=t.createTHead().insertRow();heads.forEach(x=>{const th=document.createElement('th');th.textContent=x;tr.append(th)});const b=t.createTBody();lines.forEach(x=>row(b,x));wrap.append(t);root.append(h,wrap);};
+        const status=i=>data[i].status==='fulfilled'?data[i].value:null;
+        const ledger=movimientos.filter(r=>belongs(r,scope));
+        const centros=['Lechería','Ganadería / Hato','Potreros','Palma & Cultivos','Sanidad','Alimentación','Operaciones','Gastos generales','Nómina fija','Sin asignar'];
+        const clas=r=>r.centro==='Maquinaria & Nómina'?'Histórico sin separar':centros.includes(r.centro)?r.centro:'Sin asignar';
+        table('Movimientos registrados · todo el historial',['Centro','Ingresos','Gastos','Diferencia'],grupos(ledger,clas).map(([k,a])=>{const t=totales(a);return [k,money(t.Ingreso/100),money(t.Egreso/100),money((t.Ingreso-t.Egreso)/100)]}));
+        const workers=status(0),nom=window.nominaCampo;
+        if(workers&&nom){const g=new Map();let incomplete=0;for(const r of workers){const c=nom.calcular(r);if(!c.listo){incomplete++;continue;}const k=farm(r)+' · '+(r.moneda||'USD'),v=g.get(k)||[0,0,0,0];v[0]+=c.bruto;v[1]+=c.entregado;v[2]+=Math.max(0,c.saldo);v[3]+=Math.max(0,-c.saldo);g.set(k,v);}table('Nómina fija · acumulada desde ingreso, no sumada al libro',['Finca / moneda','Devengado','Entregado','Pendiente','Anticipos'],[...g].map(([k,v])=>[k,...v.map(x=>nom.dinero(x,k.split(' · ').at(-1)))]));if(incomplete){const p=document.createElement('p');p.textContent=incomplete+' fichas sin datos suficientes.';root.append(p);}}
+        const pots=status(1);if(pots)table('Potreros · rotación registrada',['Finca','Potrero','Lote','Entrada','Salida','Descanso (días)'],pots.map(r=>[farm(r),r.nombre,r.lote||'—',r.entrada||'—',r.salida||'—',r.descanso??'—']));
+        const palm=status(2);if(palm)table('Palma · cosechas registradas',['Finca','Fecha','Lote','Cantidad','Unidad'],palm.filter(r=>String(r.labor||'').startsWith('Cosecha')).map(r=>[farm(r),r.fecha,r.lote,r.cantidad??'—',r.unidad||'—']));
+        const p=document.createElement('p');p.className='campo-note';p.textContent='Vista informativa de todo el historial. Nómina y producción se consultan sin crear movimientos ni duplicar gastos. Los costos se clasifican según el centro registrado; no se distribuye la nómina entre actividades.'+(data.some(x=>x.status==='rejected')?' Algunas fuentes no pudieron consultarse.':'');root.append(p);
+    }
+    $('fin-productivo-refresh').onclick=productivo;
     function resumen(rows){
         const cash=c=>money(c/100),t=totales(rows),sem=r=>r.fecha?.slice(0,4)+' · Semana '+numberWeek(r);
         const ultimo=[...rows].sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)))[0];
@@ -332,7 +352,7 @@
         }
     }
     function recibir(rows){
-        movimientos=rows;const categorias=[...new Set(rows.filter(r=>belongs(r)).map(category))].sort();
+        movimientos=rows;if(!$('fin-productividad').hidden)productivo();const categorias=[...new Set(rows.filter(r=>belongs(r)).map(category))].sort();
         options($('fin-filtro-categoria'),categorias.map(c=>[c,c]),'Todas las categorías');
         const subcategorias=[...new Set(rows.filter(r=>belongs(r)).map(r=>r.subcategoria).filter(Boolean))].sort();
         options($('fin-filtro-subcategoria'),subcategorias.map(c=>[c,c]),'Todas las subcategorías');
@@ -360,12 +380,12 @@
             const current=btn.dataset.finTab===name;
             btn.classList.toggle('active',current);btn.setAttribute('aria-pressed',String(current));$('fin-'+btn.dataset.finTab).hidden=!current;
         }
-        const secondary=name==='activos'||name==='trabajadores'||name==='ajustes';
+        const secondary=name==='productividad'||name==='activos'||name==='trabajadores'||name==='ajustes';
         if($('tab-finanzas').classList.contains('active'))window.abrirCampoModulo?.(name==='trabajadores'?'personal':'finanzas');
         $('fin-fechas').hidden=secondary;
         $('fin-filtros').hidden=secondary||$('fin-ver-filtros').getAttribute('aria-expanded')!=='true';
         $('fin-estado').hidden=secondary;
-        if(name==='activos')cargarActivos();if(name==='ajustes')$('fin-ajustes').refresh?.();
+        if(name==='productividad')productivo();if(name==='activos')cargarActivos();if(name==='ajustes')$('fin-ajustes').refresh?.();
     }
     for(const btn of document.querySelectorAll('[data-fin-tab]'))btn.onclick=()=>abrirHoja(btn.dataset.finTab);
     abrirHoja('registro');
