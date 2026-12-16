@@ -503,7 +503,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 #hato-resumen-filtro{margin:.65rem 0;padding:.65rem .85rem!important;background:var(--aj-soft);border:1px solid var(--aj-line);border-radius:8px;color:var(--aj-muted)!important;font-size:.85rem;line-height:1.5}
 #tab-potreros .fin-nav{margin-bottom:1rem}#tab-potreros .pot-map-box{border-radius:12px}#tab-potreros .campo-tools{row-gap:.75rem}
 @media(max-width:600px){.ajustes-panel fieldset{grid-template-columns:1fr;padding:.75rem}.ajustes-panel .ajustes-actions button{width:100%}.hato-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}.hato-filtros label:first-child,.hato-filtros button{grid-column:1/-1}}
-</style>
+.erp-saving{opacity:.75;cursor:wait!important}.erp-saving::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:erp-spin .8s linear infinite;vertical-align:-.08em}@keyframes erp-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.erp-saving::before{animation:none}}</style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js?v=19"></script>
     <script defer src="./pagos.js"></script>
@@ -1047,7 +1047,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                             <h3 style="color: var(--green-dark); margin-top: 0; border-bottom: 2px solid #bbf7d0; padding-bottom: 10px;">📍 Administrar Lotes y Potreros</h3>
                             <div style="display: flex; gap: 10px; margin-bottom: 15px;">
                                 <input type="text" id="input-nuevo-lote" placeholder="Ej. Lote 100 Vacías + 5 Toros" style="flex-grow: 1; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.9rem; outline: none;">
-                                <button onclick="window.agregarLoteNuevo()" style="background: var(--green-primary); color: white; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; font-weight: bold;">+ Crear Lote</button>
+                                <button id="btn-crear-lote" type="button" onclick="window.agregarLoteNuevo()" style="background: var(--green-primary); color: white; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; font-weight: bold;">+ Crear Lote</button>
                             </div>
                             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px;">
                                 <ul id="lista-lotes-ui" style="list-style: none; padding: 0; margin: 0; font-size: 0.9rem; color: #1e293b; max-height: 250px; overflow-y: auto;">
@@ -3051,12 +3051,15 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             if(f==='Global'){window.mostrarToast('Selecciona una finca para crear lotes.','warning');return;}
             if(!val){window.mostrarToast('Escribe el nombre del lote.','warning');return;}
             if(window.lotesDeFinca(f).some(l=>l.toLowerCase()===val.toLowerCase())){window.mostrarToast('El lote ya existe en '+f+'.','warning');return;}
-            inp.disabled=true;
+            const btn=document.getElementById('btn-crear-lote');
+            if(btn.disabled)return;
+            const original=btn.textContent;
+            inp.disabled=true;btn.disabled=true;btn.setAttribute('aria-busy','true');btn.textContent='Guardando...';btn.classList.add('erp-saving');
             try{
                 await guardarLotesFinca(f,lista=>lista.some(l=>l.toLowerCase()===val.toLowerCase())?lista:[...lista,val]);
                 inp.value='';window.mostrarToast('Lote "'+val+'" guardado en '+f);
             }catch(err){console.error('Guardar lote',err);window.mostrarToast('No se pudo guardar el lote: '+(err.code||err.message),'error');}
-            finally{inp.disabled=window.fincaActual==='Global';}
+            finally{inp.disabled=window.fincaActual==='Global';btn.disabled=false;btn.removeAttribute('aria-busy');btn.textContent=original;btn.classList.remove('erp-saving');}
         };
         window.eliminarLoteConfig = async nombre => {
             const f=window.fincaActual;
