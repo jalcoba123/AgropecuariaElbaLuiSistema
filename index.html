@@ -5272,6 +5272,9 @@ document.addEventListener('DOMContentLoaded',()=>{
  try{const r=await fetch('/api/tasas',{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();const q=await r.json();if(!Array.isArray(q))throw Error();
  const fmt=n=>Number(n).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
  const names=['USD BCV','Euro BCV','USDT'];b.textContent=names.map(n=>{const x=q.find(v=>v.name.startsWith(n));return n+': '+(x?.value>0?'Bs. '+fmt(x.value):'—');}).join(' | ');
+ const usd=q.find(v=>v.name==='USD BCV'),usdt=q.find(v=>v.name.startsWith('USDT'));
+ if(usd?.value>0&&usdt?.value>0)b.textContent+=' | Brecha: '+((usdt.value/usd.value-1)*100).toLocaleString('es-VE',{maximumFractionDigits:2})+'%';
+ if(usdt?.source?.startsWith('usdt.com.ve'))b.textContent+=' · usdt.com.ve';
  b.title=q.map(x=>x.name+' · '+(x.date?new Date(x.date).toLocaleString('es-VE',{timeZone:'America/Caracas'}):'No disponible')+' · '+x.source).join('\n');
  }catch{b.textContent='Tasas · No disponibles';b.title='Pulsa para consultar nuevamente';}finally{busy=false;}}
  b.onclick=()=>{document.getElementById('calc-open')?.click();document.getElementById('calc-rates')?.click();refresh();};
