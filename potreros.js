@@ -31,6 +31,7 @@
         for(let i=1;i<ps.length-1;i++)doble+=giro(ps[0],ps[i],ps[i+1]);
         return Math.abs(doble)*m*m*Math.cos(ps.reduce((s,p)=>s+p.lat,0)*rad/ps.length)/20000;
     }
+    function perimetro(ps){if(ps.length<2)return 0;return ps.reduce((sum,a,i)=>{const b=ps[(i+1)%ps.length],rad=Math.PI/180,x=Math.sin((b.lat-a.lat)*rad/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((b.lng-a.lng)*rad/2)**2;return sum+12742017.6*Math.asin(Math.sqrt(Math.min(1,x)));},0);}
     function area(ps){const n=ha(ps);return (n>0&&n<.01?'< 0,01':haFmt.format(n))+' ha aprox.';}
     function verificar(ps){
         if(ps.length<3||new Set(ps.map(p=>p.lat+','+p.lng)).size!==ps.length)return 'Marca al menos tres esquinas distintas, sin repetir puntos.';
@@ -58,6 +59,12 @@
         let s=null,rows=[],cargado=false,sel='',editor=null,rotando=null,primera=true,enRotacion=false;
         let map,guardados,edicion,sinImagen=false,falla='';
         const elegido=()=>rows.find(x=>x.id===sel);
+        const ficha=document.createElement('div');ficha.className='pot-ficha-extra';$('pot-selection').after(ficha);
+        const resumen=document.createElement('div');resumen.className='pot-resumen-extra';$('pot-count').closest('.campo-kpis')?.after(resumen);if(!resumen.isConnected)$('pot-list').closest('table').parentElement.before(resumen);
+        const extra=document.createElement('div');extra.className='fin-fields';extra.innerHTML='<label>Tipo de pasto<input name="pasto" maxlength="80"></label><label>Capacidad estimada (animales)<input name="capacidad" type="number" min="0" step="1"></label><label>Infraestructura y mantenimiento<textarea name="infraestructura" maxlength="500"></textarea></label>';form.querySelector('[type=submit]').parentElement.before(extra);
+        function animales(r,c){return c.lote?(window.inventarioCache||[]).filter(a=>(a.finca||'Agua Clara')===r.finca&&a.lote===c.lote&&!String(a.estado||'').includes('Baja')).length:0;}
+        function detalle(){ficha.replaceChildren();const r=elegido();if(!r)return;const {c,e}=plan(r),n=animales(r,c),superficie=ha(puntos(r));const dias=c.salida?Math.max(0,Math.floor((Date.parse(hoy())-Date.parse(c.salida))/86400000)):0;for(const [k,v] of [['Superficie',area(puntos(r))],['Perímetro',haFmt.format(perimetro(puntos(r)))+' m'],['Pasto',r.pasto||'Sin registrar'],['Animales del lote',String(n)],['Animales/ha',superficie>0?haFmt.format(n/superficie):'—'],['Capacidad',r.capacidad??'Sin definir'],['Descanso',e==='descanso'?dias+' de '+c.descanso+' días':estados[e]],['Infraestructura',r.infraestructura||'Sin registrar']]){const item=nom.nodo('div',null);item.append(nom.nodo('small',k),nom.nodo('strong',String(v)));ficha.append(item);}if(e==='pastoreo'&&r.capacidad>0&&n>r.capacidad)ficha.append(nom.nodo('p','Alerta: lote supera la capacidad estimada.','campo-note'));}
+
         const botonGPS=boton('Usar mi ubicación',ubicar,'fin-secondary');
         const agregarGPS=boton('Añadir como esquina',agregarEsquinaGPS,'fin-secondary');
         botonGPS.id='pot-gps';agregarGPS.id='pot-gps-add';agregarGPS.hidden=true;
@@ -153,7 +160,7 @@
             controlesGPS();
             const r=elegido();$('pot-edit').disabled=!r||!!editor;$('pot-cycle').disabled=!r||!!editor;$('pot-fit').disabled=!rows.length||!!editor;
             select.disabled=!!editor;$('pot-rotation-tab').disabled=!!editor;$('pot-new').disabled=!!editor;
-            const p=r?plan(r):null;msg('pot-selection',p?[r.nombre,r.finca,area(puntos(r)),estados[p.e],p.c.lote,p.siguiente?'Próxima entrada '+fecha(p.siguiente):''].filter(Boolean).join(' · '):'');
+            detalle();const p=r?plan(r):null;msg('pot-selection',p?[r.nombre,r.finca,area(puntos(r)),estados[p.e],p.c.lote,p.siguiente?'Próxima entrada '+fecha(p.siguiente):''].filter(Boolean).join(' · '):'');
         }
         function poligonos(){
             if(!guardados)return;guardados.clearLayers();
@@ -205,7 +212,7 @@
             if(editor||!s)return;
             vista(false);primera=false;if(r)seleccionar(r.id,true);
             const ps=puntos(r);editor={base:r,ps,i:ps.length?0:-1,pasos:[],guardando:false};
-            form.reset();form.hidden=false;form.elements.nombre.value=r?.nombre||'';destino(form,s,r);
+            form.reset();form.hidden=false;form.elements.nombre.value=r?.nombre||'';for(const k of ['pasto','capacidad','infraestructura'])form.elements[k].value=r?.[k]??'';destino(form,s,r);
             $('pot-workspace').classList.add('pot-editing');msg('pot-edit-title',r?'Editar límites':'Nuevo potrero');msg('pot-edit-msg','');msg('pot-msg','');
             controles();poligonos();dibujar();if(!map)init(s);
             requestAnimationFrame(()=>{map?.invalidateSize();if(r)enfocar(ps);});form.elements.nombre.focus({preventScroll:true});
@@ -223,7 +230,7 @@
             ev.preventDefault();const e=editor,s0=s;if(!e||e.guardando||!s0?.activa())return;
             const nombre=form.elements.nombre.value.trim(),problema=verificar(e.ps);
             if(!nombre||problema){msg('pot-edit-msg',nombre?problema:'Escribe el nombre del potrero.');return;}
-            const patch={nombre,puntos:e.ps.map(p=>({...p}))};if(!e.base)Object.assign(patch,ciclo(),{finca:form.elements.finca.value});
+            const patch={nombre,puntos:e.ps.map(p=>({...p})),pasto:form.elements.pasto.value.trim(),capacidad:form.elements.capacidad.value===''?null:Number(form.elements.capacidad.value),infraestructura:form.elements.infraestructura.value.trim()};if(!e.base)Object.assign(patch,ciclo(),{finca:form.elements.finca.value});
             const b=ev.submitter||form.querySelector('[type=submit]');e.guardando=true;b.disabled=true;controlesGPS();
             try{const r=await s0.guardar(e.base,patch);if(s0.activa()&&e===editor){cancelar();seleccionar(r.id,true);$('pot-position').open=false;msg('pot-msg','Límites del potrero guardados.');}}
             catch(err){if(s0.activa())msg('pot-edit-msg',error(err));}finally{b.disabled=false;e.guardando=false;controlesGPS();}
@@ -233,7 +240,7 @@
         $('pot-locate').onsubmit=async e=>{e.preventDefault();const f=e.target,s0=s;if(!s0)return;limpiarGPS();if(!map)await init(s0);if(map&&s0.activa()){primera=false;map.invalidateSize();map.setView([Number(f.elements.lat.value),Number(f.elements.lng.value)],17);$('pot-position').open=false;}};
         $('pot-rotation-tab').onclick=()=>{if(!editor)vista(true);};$('pot-map-tab').onclick=()=>vista(false);
         function tabla(){
-            const body=$('pot-list');body.replaceChildren();const q=normal($('pot-search').value),filter=$('pot-filter').value;let grazing=0,rest=0;
+            const body=$('pot-list');body.replaceChildren();const q=normal($('pot-search').value),filter=$('pot-filter').value;let grazing=0,rest=0;resumen.textContent='Superficie total: '+haFmt.format(rows.reduce((a,r)=>a+ha(puntos(r)),0))+' ha · Disponibles: '+rows.filter(r=>plan(r).e==='disponible').length;
             for(const r of rows){
                 const {c,e,siguiente}=plan(r);if(e==='pastoreo')grazing++;if(e==='descanso')rest++;
                 if((filter&&filter!==estados[e])||(q&&!normal([r.nombre,r.finca,c.lote,r.lote].join(' ')).includes(q)))continue;
@@ -253,7 +260,7 @@
         }
         function abrirRot(r){
             if(!r||!s||editor)return;rotando=r;rot.reset();rot.elements.modo.querySelector('[value=nuevo]').disabled=!Object.values(ciclo(r)).some(v=>v!==null&&v!=='');
-            msg('pot-rotate-title','Rotación · '+r.nombre);rellenar();const box=$('pot-cycles');box.replaceChildren();
+            const input=rot.elements.lote;let dl=$('pot-lotes-finca');if(!dl){dl=document.createElement('datalist');dl.id='pot-lotes-finca';rot.append(dl);}dl.replaceChildren(...(window.lotesDeFinca?.(r.finca)||[]).map(l=>new Option(l,l)));input.setAttribute('list',dl.id);msg('pot-rotate-title','Rotación · '+r.nombre);rellenar();const box=$('pot-cycles');box.replaceChildren();
             for(const c of [...(r.historialRotaciones||[])].reverse())box.append(nom.nodo('p',[c.lote||'Sin lote',fecha(c.entrada)+' – '+fecha(c.salida),c.descanso!==''&&c.descanso!=null?c.descanso+' días de descanso':''].filter(Boolean).join(' · ')));
             if(!box.childNodes.length)box.textContent='Sin ciclos anteriores.';box.closest('details').open=false;modal.showModal();
         }
