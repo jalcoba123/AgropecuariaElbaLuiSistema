@@ -507,9 +507,9 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js?v=19"></script>
     <script defer src="./pagos.js"></script>
-    <script defer src="./nomina.js?v=21"></script>
+    <script defer src="./nomina.js?v=22"></script>
     <script defer src="./potreros.js?v=22"></script>
-    <script defer src="./campo-mod.js?v=21"></script>
+    <script defer src="./campo-mod.js?v=22"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=21">
     <script defer src="./ajustes-modulos.js?v=2"></script>
     <script defer src="./fin-act.js?v=20"></script>
@@ -4539,20 +4539,7 @@ body.modo-oscuro #tab-personal dialog.fin-dialog,body.modo-oscuro #tab-personal 
             const area = document.getElementById('invoice-printable-area');
             if (!area) return;
             const w = window.open('', '_blank');
-            w.document.write(`<html><head><title>Invoice</title></head><body style="font-family:Inter,sans-serif; padding:24px;">${area.outerHTML}<script>window.print();window.close();<\/script><script>
-document.addEventListener('DOMContentLoaded',()=>{
- const b=document.getElementById('header-rates');if(!b)return;
- let busy=false;
- async function refresh(){if(busy||document.hidden)return;busy=true;
- try{const r=await fetch('/api/tasas',{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();const q=await r.json();if(!Array.isArray(q))throw Error();
- const fmt=n=>Number(n).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
- const names=['USD BCV','Euro BCV','USDT'];b.textContent=names.map(n=>{const x=q.find(v=>v.name.startsWith(n));return n+': '+(x?.value>0?'Bs. '+fmt(x.value):'—');}).join(' | ');
- b.title=q.map(x=>x.name+' · '+(x.date?new Date(x.date).toLocaleString('es-VE',{timeZone:'America/Caracas'}):'No disponible')+' · '+x.source).join('\n');
- }catch{b.textContent='Tasas · No disponibles';b.title='Pulsa para consultar nuevamente';}finally{busy=false;}}
- b.onclick=()=>{document.getElementById('calc-open')?.click();document.getElementById('calc-rates')?.click();refresh();};
- refresh();setInterval(refresh,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
-});
-</script>
+            w.document.write(`<html><head><title>Invoice</title></head><body style="font-family:Inter,sans-serif; padding:24px;">${area.outerHTML}<script>window.print();window.close();<\/script>
 </body></html>`);
             w.document.close();
         };
@@ -5228,5 +5215,19 @@ document.addEventListener('DOMContentLoaded',()=>{
             });
         }
     </script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+ const b=document.getElementById('header-rates');if(!b)return;
+ let busy=false;
+ async function refresh(){if(busy||document.hidden)return;busy=true;
+ try{const r=await fetch('/api/tasas',{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error();const q=await r.json();if(!Array.isArray(q))throw Error();
+ const fmt=n=>Number(n).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const names=['USD BCV','Euro BCV','USDT'];b.textContent=names.map(n=>{const x=q.find(v=>v.name.startsWith(n));return n+': '+(x?.value>0?'Bs. '+fmt(x.value):'—');}).join(' | ');
+ b.title=q.map(x=>x.name+' · '+(x.date?new Date(x.date).toLocaleString('es-VE',{timeZone:'America/Caracas'}):'No disponible')+' · '+x.source).join('\n');
+ }catch{b.textContent='Tasas · No disponibles';b.title='Pulsa para consultar nuevamente';}finally{busy=false;}}
+ b.onclick=()=>{document.getElementById('calc-open')?.click();document.getElementById('calc-rates')?.click();refresh();};
+ refresh();setInterval(refresh,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});
+});
+</script>
 </body>
 </html>
