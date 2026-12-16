@@ -30,10 +30,10 @@
             const f=x.fechaEntrega||x.fecha;
             if(x.tipo!=='Entregado'||!f||f>corte)return;
             const key=x.entregaId||'legado-'+i;
-            if(!pagos.has(key))pagos.set(key,{fecha:f,metodo:x.metodo||'',conceptos:new Set(),importe:0});
+            if(!pagos.has(key))pagos.set(key,{fecha:f,metodo:x.metodo||'',conceptos:new Set(),importe:0,tasaBCV:x.tasaBCV||null,fechaTasa:x.fechaTasa||null,fuenteTasa:x.fuenteTasa||null});
             const p=pagos.get(key);p.conceptos.add(x.notaEntrega||x.nota||'Entrega');p.importe+=x.centavos;entregado+=x.centavos;
         });
-        const entregas=[...pagos.values()].map(p=>({fecha:p.fecha,metodo:p.metodo,concepto:[...p.conceptos].join(' · '),importe:p.importe})).sort((a,b)=>a.fecha.localeCompare(b.fecha));
+        const entregas=[...pagos.values()].map(p=>({fecha:p.fecha,metodo:p.metodo,concepto:[...p.conceptos].join(' · ')+(p.tasaBCV?' · BCV '+p.tasaBCV+' · Bs. '+decimal.format(Math.round(p.importe*p.tasaBCV)/100):''),importe:p.importe})).sort((a,b)=>a.fecha.localeCompare(b.fecha));
         return {listo,bruto,entregado,pendiente,saldo:bruto-entregado,tramos,entregas};
     }
     function aplicarEntrega(items,p,indice=null){
@@ -42,7 +42,7 @@
         if(indice!==null&&(solicitudes.length!==1||solicitudes[0].x.centavos!==p.centavos))throw Error('La solicitud cambió. Revisa el historial.');
         let resto=p.centavos;const partes=new Map(),nuevo=[];
         for(const {x,i} of solicitudes){if(!resto)break;const abono=Math.min(resto,x.centavos);partes.set(i,abono);resto-=abono;}
-        const base={tipo:'Entregado',fechaEntrega:p.fecha,metodo:p.metodo,entregaId:p.id,notaEntrega:p.nota||''};
+        const base={tipo:'Entregado',fechaEntrega:p.fecha,metodo:p.metodo,entregaId:p.id,notaEntrega:p.nota||'',...(p.tasaBCV?{tasaBCV:p.tasaBCV,fechaTasa:p.fechaTasa,fuenteTasa:p.fuenteTasa,monedaPago:'VES'}:{})};
         items.forEach((x,i)=>{
             const pagado=partes.get(i);if(!pagado){nuevo.push(x);return;}
             nuevo.push({...x,...base,centavos:pagado});
