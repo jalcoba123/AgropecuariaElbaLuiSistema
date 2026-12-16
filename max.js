@@ -104,7 +104,8 @@
         if(/tractor|equipo|mantenim|maquina/.test(t))tema='equipo';
         if(/finanzas|resultado del mes|saldo/.test(t))tema='finanzas';
         if(/ayer|pasad[oa]|anterior mes|semestre|\b20\d\d\b|elimina|borra|registra|modifica|guarda|\bpor que\b/.test(t))tema='otro';
-        const categoria=t.match(/\b(maut[ea]s?|toros?|becerr[oa]s?|novillas?|vacas?)\b/)?.[1]||'';
+        const categorias=[...new Set(t.match(/\b(maut[ea]s?|toros?|becerr[oa]s?|novillas?|vacas?)\b/g)||[])];
+        const categoria=categorias.join(' y ');
         const lote=t.match(/\b(?:en |del )lote\s+([\w -]+?)(?:\s+de (?:agua clara|el sur)|[?.!]|$)/)?.[1]||'';
         return {tema,finca,categoria,lote};
     }
@@ -112,9 +113,10 @@
         const mes=today().slice(0,7),msg=[];
         switch(plan.tema){
         case 'hato': {
-            const cat=normCat(plan.categoria),lote=clean(plan.lote);
-            const lista=rows.filter(r=>!String(r.estado||'').includes('Baja')&&(!cat||normCat(r.categoria).includes(cat))&&(!lote||clean(r.lote||'General')===lote));
-            msg.push(lista.length+' animales activos'+(cat?' · '+plan.categoria:'')+(lote?' · '+plan.lote:''));
+            const cats=String(plan.categoria||'').split(/\s+y\s+|\s+e\s+|[,;/]+/).map(normCat).filter(Boolean),lote=clean(plan.lote);
+            const lista=rows.filter(r=>!String(r.estado||'').includes('Baja')&&(!cats.length||cats.some(cat=>normCat(r.categoria).split(' ').includes(cat)||normCat(r.categoria)===cat))&&(!lote||clean(r.lote||'General')===lote));
+            msg.push(lista.length+' animales activos'+(cats.length?' · '+plan.categoria:'')+(lote?' · '+plan.lote:''));
+            if(cats.length>1)for(const cat of cats)msg.push(cat.charAt(0).toUpperCase()+cat.slice(1)+': '+lista.filter(r=>normCat(r.categoria).split(' ').includes(cat)||normCat(r.categoria)===cat).length);
             for(const [label,g] of groups(lista,r=>farm(r)+' · '+(r.lote||'General'))) msg.push(label+': '+g.length+' ('+groups(g,r=>r.categoria||'Sin categoría').map(([k,a])=>k+' '+a.length).join(', ')+')');
             return ['Censo disponible',msg.join('\n')];
         }
@@ -167,7 +169,9 @@
                 }catch{}
             }
             if(!active())return;
+            if(planLocal.tema==='hato' && planLocal.categoria.includes(' y ')){plan={...plan,tema:'hato',categoria:planLocal.categoria};}
             if(!catalog[plan.tema]){reply.textContent='Puedo consultar el hato por lote y categoría, leche de hoy y su tendencia, gasto mensual en alimento, calidad de cosecha, equipos y finanzas del mes. Elige una consulta o precisa la pregunta.';return;}
+            if(planLocal.tema==='hato' && planLocal.categoria.includes(' y ')){plan={...plan,tema:'hato',categoria:planLocal.categoria,finca:planLocal.finca||plan.finca,lote:planLocal.lote||plan.lote};}
             const target=plan.finca||scope;
             if(scope!==target && !(scope==='Global'&&['Agua Clara','El Sur'].includes(target))){reply.textContent='Esta consulta corresponde a '+target+'. Selecciona esa finca en el ERP y vuelve a preguntarme.';return;}
             const [col,source,tab]=catalog[plan.tema];
