@@ -12,6 +12,13 @@
     function destino(form,s,r){
         const el=form.elements.finca;el.parentElement.hidden=s.farm!=='Global';el.disabled=s.farm!=='Global'||!!r;el.required=!el.disabled;el.value=r?.finca||(s.farm==='Global'?'':s.farm);
     }
+    const rrhh=document.createElement('fieldset');rrhh.className='fin-fields';rrhh.innerHTML='<legend>Remuneración mensual · Venezuela</legend><label><input type="checkbox" id="rrhh-plan"> Usar esquema mensual en USD</label><label>Base mensual Bs.<input id="rrhh-base" type="number" min="0" step=".01" value="130"></label><label>Alimentación USD<input id="rrhh-food" type="number" min="0" step=".01" value="0"></label><label>Bonos salariales USD<input id="rrhh-bonus" type="number" min="0" step=".01" value="0"></label><label>Otros complementos USD<input id="rrhh-other" type="number" min="0" step=".01" value="0"></label><label>Objetivo mensual USD<input id="rrhh-target" type="number" min="0" step=".01" value="240"></label><label>Tasa BCV de referencia<input id="rrhh-rate" type="number" min=".000001" step="any"></label><button type="button" id="rrhh-quote">Consultar BCV</button><p id="rrhh-preview" role="status"></p>';per.querySelector('.fin-fields').after(rrhh);
+    const fields=['base','food','bonus','other','target','rate'];
+    function esquema(){return Object.fromEntries(fields.map(k=>[k,Number($('rrhh-'+k).value)]));}
+    function preview(){const v=esquema(),total=v.rate>0?v.base/v.rate+v.food+v.bonus+v.other:0;$('rrhh-preview').textContent=v.rate>0?'Total mensual: '+total.toFixed(2)+' USD · '+(total>=v.target?'Alcanza objetivo':'Por debajo del objetivo')+' · Referencia diaria: '+(total/30).toFixed(2)+' USD':'Indica tasa BCV para calcular.';return total;}
+    rrhh.addEventListener('input',preview);
+    $('rrhh-quote').onclick=async()=>{try{const q=(await window.consultarTasas()).find(x=>x.name==='USD BCV');if(!q?.value)throw Error();$('rrhh-rate').value=q.value;preview();}catch{$('rrhh-preview').textContent='No se pudo consultar BCV.';}};
+    function cargarEsquema(r){$('rrhh-plan').checked=!!r?.remuneracionVE;const v=r?.remuneracionVE||{base:130,food:0,bonus:0,other:0,target:240,rate:0};for(const k of fields)$('rrhh-'+k).value=v[k]||'';preview();}
     function ordenar(){rows.sort((a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||''),'es',{numeric:true}));}
     function nuevaSesion(prefix,uid,farm){
         const s={prefix,uid,farm,tabla:prefix==='per'?'personal_finca':'potreros_rotacion'};
@@ -70,7 +77,7 @@
         per.elements.inicio.readOnly=!!r?.inicio;per.elements.moneda.disabled=!!r?.inicio;destino(per,sesion,r);
         $('per-contract-open').hidden=!r;msg('per-edit-msg','');
         msg('per-note',r&&!r.inicio?'Pago anterior: '+(r.paga??'—')+' '+(r.moneda||'')+' · '+(r.periodo||'').trim():r?.inicio?'Los cambios de tarifa se aplican desde hoy.':'La paga se acumula por día calendario desde el ingreso.');
-        $('per-editor').showModal();per.elements.nombre.focus();
+        cargarEsquema(r);$('per-editor').showModal();per.elements.nombre.focus();
     }
     $('per-nuevo').onclick=()=>ficha();$('per-search').oninput=tabla;
     per.onsubmit=async e=>{
@@ -80,6 +87,8 @@
         if(!v.nombre||!v.cedula||!v.cargo){msg('per-edit-msg','Completa el nombre, la cédula y el cargo.');return;}
         if(r?.inicio){v.inicio=r.inicio;v.moneda=r.moneda;}
         if(v.fin&&v.fin<v.inicio){msg('per-edit-msg','La salida debe ser igual o posterior al ingreso.');return;}
+        let remuneracionVE=r?.remuneracionVE||null;
+        if($('rrhh-plan').checked){const plan=esquema();if((r?.inicio&&r.moneda!=='USD')||!(plan.rate>0)||fields.some(k=>!Number.isFinite(plan[k])||plan[k]<0)){msg('per-edit-msg','El esquema requiere cuenta USD y tasa válida.');return;}const total=preview();if(!window.confirm('Aplicar remuneración de '+total.toFixed(2)+' USD mensuales como tarifa diaria de referencia desde la fecha de vigencia?'))return;v.moneda='USD';v.paga=(total/30).toFixed(2);remuneracionVE={...plan,total,fecha:nom.hoy()};}
         const tarifas=r?nom.tarifas(r):[],centavos=Math.round(Number(v.paga)*100);
         if(!Number.isSafeInteger(centavos)||centavos<0){msg('per-edit-msg','Revisa la tarifa diaria.');return;}
         if(!tarifas.length)tarifas.push({fecha:v.inicio,centavos});
@@ -87,7 +96,7 @@
             const f=v.inicio>nom.hoy()?v.inicio:nom.hoy();if(tarifas.at(-1).fecha===f)tarifas.pop();tarifas.push({fecha:f,centavos});
         }
         btn.disabled=true;
-        try{await s.guardar(r,{...v,periodo:'Diario',tarifas});if(s.activa()&&editing===r){$('per-editor').close();msg('per-msg','Ficha guardada.');}}
+        try{await s.guardar(r,{...v,periodo:'Diario',tarifas,remuneracionVE});if(s.activa()&&editing===r){$('per-editor').close();msg('per-msg','Ficha guardada.');}}
         catch(err){if(s.activa())msg('per-edit-msg',error(err));}finally{btn.disabled=false;}
     };
     function modoPago(){
@@ -122,6 +131,13 @@
     }
     async function entregar(s,r,p,c,nota,indice=null){
         if(!misma(s,r))return;
+        if((r.moneda||'USD')==='USD'){
+            if(p.fecha!==nom.hoy())throw Error('Para pagos en bolívares registra la fecha de hoy; no se usa una tasa actual para fechas pasadas.');
+            const q=(await window.consultarTasas()).find(x=>x.name==='USD BCV');if(!(q?.value>0)||!q.date)throw Error('Tasa BCV no disponible. No se registró el pago.');
+            const bs=Math.round(c*q.value)/100;
+            if(!window.confirm('Confirmar entrega de Bs. '+bs.toFixed(2)+' a tasa BCV '+q.value+' (cotización '+new Date(q.date).toLocaleDateString('es-VE',{timeZone:'America/Caracas'})+')?'))return;
+            p={...p,tasaBCV:q.value,fechaTasa:q.date,fuenteTasa:q.source,monedaPago:'VES'};
+        }
         const api=fb(),id=api.doc(api.collection(api.db,'personal_finca')).id;
         await s.guardar(r,{importes:nom.aplicarEntrega(r.importes||[],{...p,centavos:c,nota,id},indice)});
         if(misma(s,r)){pay.elements.importe.value='';pay.elements.nota.value='';msg('pay-msg','Entrega de '+nom.dinero(c,r.moneda||'USD')+' descontada del saldo.');}
