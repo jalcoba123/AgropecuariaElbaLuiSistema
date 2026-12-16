@@ -2491,9 +2491,9 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
         };
         window.inventarioCache = [];
         window.lotesCache = ['General'];
-        let lotesPorFinca = {};
-        window.lotesDeFinca = finca => [...new Set(['General',...(lotesPorFinca[finca]||[]),...window.inventarioCache.filter(a=>(a.finca||'Agua Clara')===finca && !(a.estado||'').includes('Baja')).map(a=>String(a.lote||'').trim()).filter(Boolean)])];
-        function sincronizarLotes(){
+        window.lotesPorFinca = {};
+        window.lotesDeFinca = finca => [...new Set(['General',...(window.lotesPorFinca[finca]||[]),...window.inventarioCache.filter(a=>(a.finca||'Agua Clara')===finca && !(a.estado||'').includes('Baja')).map(a=>String(a.lote||'').trim()).filter(Boolean)])];
+        window.sincronizarLotes = function(){
             const f=window.fincaActual;
             window.lotesCache=f==='Global'?[...new Set([...window.lotesDeFinca('Agua Clara'),...window.lotesDeFinca('El Sur')])]:window.lotesDeFinca(f);
             window.renderizarConfiguracionUI?.();
@@ -2666,7 +2666,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             fincaFactura.disabled = finca !== 'Global';
             fincaFactura.value = '';
             window.ajustesFinca?.(finca);
-            sincronizarLotes();
+            window.sincronizarLotes();
             if (lechTitle) lechTitle.textContent = `🥛 Lechería & Raciones (${finca})`;
 
             window.refrescarTodoElSistema();
@@ -2961,7 +2961,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                 snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
                 arr.sort((a, b) => String(a.arete || '').localeCompare(String(b.arete || ''), undefined, { numeric: true }));
                 window.inventarioCache = arr.filter(item => window.esRegistroPrueba(item) === window.modoTestActivo);
-                sincronizarLotes();
+                window.sincronizarLotes();
                 window.aplicarFiltroHato();
                 window.renderizarTablaBajas();
                 window.actualizarKPIsDashboard();
@@ -2971,10 +2971,10 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             unsubConfig = onSnapshot(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), (snap) => {
                 if (snap.exists()) {
                     const data = snap.data();
-                    lotesPorFinca = data.lotesPorFinca || {};
+                    window.lotesPorFinca = data.lotesPorFinca || {};
                     if (Array.isArray(data.vacunas) && data.vacunas.length) window.vacunasCache = data.vacunas;
                 }
-                sincronizarLotes();
+                window.sincronizarLotes();
                 window.actualizarKPIsDashboard();
             });
         };
@@ -3043,8 +3043,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                 tx.set(ref,{lotesPorFinca:{...mapa,[f]:lista}},{merge:true});
                 return lista;
             });
-            lotesPorFinca={...lotesPorFinca,[f]:nuevos};
-            sincronizarLotes();window.aplicarFiltroHato();window.actualizarKPIsDashboard();
+            window.lotesPorFinca={...window.lotesPorFinca,[f]:nuevos};
+            window.sincronizarLotes();window.aplicarFiltroHato();window.actualizarKPIsDashboard();
         }
         window.agregarLoteNuevo = async () => {
             const inp=document.getElementById('input-nuevo-lote'),val=(inp.value||'').trim(),f=window.fincaActual;
