@@ -140,8 +140,8 @@
         }
     }
     const dialog=$('max-dialog'),reply=$('max-reply'),input=$('max-text');
-    let generation=0,recognition=null,pendingMilk=null;
-    const reset=()=>{pendingMilk=null;generation++;recognition?.abort();recognition=null;reply.replaceChildren();input.value='';};
+    let generation=0,recognition=null,pendingMilk=null,lastPlan=null;
+    const reset=()=>{lastPlan=null;pendingMilk=null;generation++;recognition?.abort();recognition=null;reply.replaceChildren();input.value='';};
     window.cerrarMax=()=>{if(dialog.open)dialog.close();reset();};
     dialog.addEventListener('close',reset);
     $('max-open').onclick=()=>{
@@ -158,11 +158,17 @@
             try{const quotes=await window.consultarTasas();if(active())reply.textContent=quotes.map(window.textoTasas).join('\n');}
             catch{if(active())reply.textContent='No se pudieron consultar las tasas.';}return;
         }
+        if(!shortcut && /^(?:busca|buscar|investiga|investigar|consulta en internet|en internet|web:)\b/i.test(question.trim())){
+            reply.textContent='Buscando en Internet…';
+            try{const r=await fetch('/api/max',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({pregunta:question,modo:'internet'}),signal:AbortSignal.timeout(35000)});const p=await r.json();if(!active())return;if(!r.ok)throw Error(p.error||'Búsqueda no disponible');reply.replaceChildren(node('strong','Información de Internet'),node('p',p.respuesta||'No se encontró una respuesta.'));for(const f of p.fuentes||[]){if(!f.url.startsWith('https://'))continue;const link=node('a',f.title);link.href=f.url;link.target='_blank';link.rel='noopener noreferrer';reply.append(node('br'),link);}}catch(e){if(active())reply.textContent=e.message||'No se pudo buscar en Internet.';}return;
+        }
         const planLocal=shortcut?{tema:shortcut,finca:'',categoria:'',lote:''}:localPlan(question);
+        const follow=!shortcut&&lastPlan&&/^(?:y\s+|ahora\s+|compara)/i.test(question.trim())&&planLocal.tema==='otro';
+        if(follow)Object.assign(planLocal,{...lastPlan,finca:planLocal.finca||lastPlan.finca});
         let plan=planLocal,mode='Consulta local';
         reply.textContent='Consultando…';
         try {
-            if(!shortcut&&navigator.onLine){
+            if(!shortcut&&!follow&&navigator.onLine){
                 try {
                     const r=await fetch('/api/max',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({pregunta:question}),signal:AbortSignal.timeout(16000)});
                     if(r.ok){const p=await r.json();if(p.tema==='otro'||Object.hasOwn(catalog,p.tema)){plan=p;mode='Interpretado por IA';}}
@@ -182,6 +188,7 @@
             const key='max-sync:'+user.uid+':'+target+':'+col;
             let last=null;try{if(!cache)localStorage.setItem(key,new Date().toISOString());last=localStorage.getItem(key);}catch{}
             const [period,body]=answer(plan,data);
+            lastPlan={...plan,finca:target};
             reply.replaceChildren(node('strong',target+' · '+period),node('p',cache&&!data.length?'Sin registros disponibles en este dispositivo para esta consulta.':body),
                 node('small',source+' · '+mode+(cache?' · Copia local':' · Consulta en línea')+(last?' · Última lectura del servidor: '+new Date(last).toLocaleString('es-VE'):'')+(snapshot.metadata?.hasPendingWrites?' · Cambios pendientes':'') ));
             const btn=node('button','Ver '+source);btn.type='button';btn.onclick=()=>{dialog.close();if(scope!==target)window.setFinca(target);window.switchTab(tab);};reply.append(btn);
@@ -190,6 +197,7 @@
     for(const [key,v] of Object.entries(catalog)){
         const b=node('button',v[3]);b.type='button';b.onclick=()=>ask(v[3],key);$('max-shortcuts').append(b);
     }
+    const webButton=node('button','Buscar en Internet');webButton.type='button';webButton.onclick=()=>{const q=input.value.trim();if(!q){input.focus();reply.textContent='Escribe qué quieres investigar en Internet.';return;}ask('Busca en Internet: '+q);};$('max-shortcuts').append(webButton);
     $('max-question').onsubmit=e=>{e.preventDefault();if(!handleMilk(input.value))ask(input.value.trim());};
     const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
     $('max-voice').onclick=()=>{
