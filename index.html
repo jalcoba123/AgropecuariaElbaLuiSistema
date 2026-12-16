@@ -519,6 +519,34 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 #tab-personal dialog.fin-dialog input,#tab-personal dialog.fin-dialog select,#tab-personal dialog.fin-dialog textarea{background:#fff!important;color:#0f172a!important;border:1px solid #cbd5e1!important;}
 body.modo-oscuro #tab-personal dialog.fin-dialog,body.modo-oscuro #tab-personal dialog.fin-dialog input,body.modo-oscuro #tab-personal dialog.fin-dialog select,body.modo-oscuro #tab-personal dialog.fin-dialog textarea{background:#172033!important;color:#f1f5f9!important;}
 </style>
+<style id="mobile-layout-v3">
+@media screen and (max-width: 700px){
+ html,body{width:100%;max-width:100%;margin:0;overflow-x:clip}
+ body{padding-bottom:env(safe-area-inset-bottom,0px)}
+ #offline-status-bar{padding:calc(env(safe-area-inset-top,0px) + 6px) 8px 6px!important;font-size:12px!important}
+ #app-container{width:100%;max-width:100%;min-width:0;margin:0}
+ #app-container>header{padding:10px max(10px,env(safe-area-inset-right)) 10px max(10px,env(safe-area-inset-left));gap:8px;width:100%;min-width:0}
+ #app-container>header .brand{width:100%;min-width:0;gap:8px}
+ #app-container>header .brand-logo-img{width:44px;height:44px;object-fit:contain}
+ #app-container>header .brand-title{font-size:clamp(16px,4.8vw,21px);overflow-wrap:anywhere}
+ #app-container>header .brand-sub{font-size:12px}
+ #header-tools{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:5px!important;min-width:0}
+ #header-tools>button{min-width:0;max-width:100%;min-height:40px;font-size:12px;padding:6px 4px;white-space:normal;justify-content:center}
+ #header-tools>#header-rates{grid-column:1/-1;text-align:center!important;font-size:11px!important;min-height:34px;overflow-wrap:anywhere}
+ #header-tools #max-open .max-avatar{width:22px;height:22px}
+ #app-container>header .finca-toggle{grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:4px;padding:4px}
+ #app-container>header .finca-btn{font-size:12px;min-width:0;min-height:40px;padding:6px 3px}
+ #app-container .category-nav{max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;padding:8px;gap:6px}
+ #app-container .container{width:100%;max-width:100%;min-width:0;margin:0;padding:8px max(8px,env(safe-area-inset-right)) 12px max(8px,env(safe-area-inset-left))}
+ #app-container .section-view,#app-container .fin-shell,#app-container .campo-ui,#app-container .erp-module-body{min-width:0;max-width:100%}
+ #tab-personal .fin-shell{padding:8px}
+ #tab-personal .campo-ident,#tab-personal .campo-money{overflow-wrap:anywhere;min-width:0}
+ #tab-personal .campo-acciones{flex-wrap:wrap}
+ #app-container dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);overflow:auto;box-sizing:border-box}
+ #app-container dialog input,#app-container dialog select,#app-container dialog textarea{min-width:0;max-width:100%;font-size:16px}
+ #app-container .erp-table-wrap{overflow-x:auto;max-width:100%;overscroll-behavior-x:contain}
+}
+</style>
 </head>
 <body>
 
@@ -572,7 +600,7 @@ body.modo-oscuro #tab-personal dialog.fin-dialog,body.modo-oscuro #tab-personal 
                 <button class="finca-btn" onclick="setFinca('Global')">🌎 Consolidado</button>
                 <button class="finca-btn" onclick="setFinca('Pruebas')">🧪 Pruebas</button>
             </div>
-            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+            <div id="header-tools" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
 
                 <dialog id="calc-dialog" class="campo-mod"><h2>Calculadora</h2><form id="calc-form"><fieldset><label>Primer valor<input name="a" type="number" step="any" required></label><label>Operación<select name="op"><option>+</option><option>−</option><option>×</option><option>÷</option></select></label><label>Segundo valor<input name="b" type="number" step="any" required></label><button>Calcular</button></fieldset><output id="calc-result"></output></form><h3>Tasas en bolívares</h3><button type="button" id="calc-rates">Consultar tasas</button><div id="calc-quotes" role="status"></div><button type="button" onclick="this.closest('dialog').close()">Cerrar</button></dialog>
                 <dialog id="pago-dialog"><form method="dialog"><h3 id="pago-titulo">Registrar pago</h3><p id="pago-monto"></p><label>Fecha de pago <input type="date" id="pago-fecha" required></label><label>Forma de pago <select id="pago-metodo" required><option value="">Selecciona</option><option>Efectivo</option><option>Transferencia</option><option>Pago móvil</option><option>USDT</option><option>Otro</option></select></label><p><button value="ok" class="btn-action">Confirmar registro</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></p></form></dialog>
