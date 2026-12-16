@@ -4973,11 +4973,45 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                     tarjeta.querySelector('strong').textContent = '📄 ' + (d.titulo || 'Documento');
                     tarjeta.querySelector('p').textContent = d.descripcion || d.nombreArchivo || '';
                     const enlace = tarjeta.querySelector('a');
-                    try {
-                        const url = new URL(d.url);
-                        if (['https:', 'http:'].includes(url.protocol)) enlace.href = url.href;
-                    } catch { /* Los documentos antiguos pueden carecer de enlace. */ }
-                    if (!enlace.hasAttribute('href')) enlace.textContent = 'Enlace no disponible';
+                    enlace.removeAttribute('target');
+                    enlace.href = '#';
+                    enlace.textContent = 'Descargar archivo';
+                    enlace.onclick = async event => {
+                        event.preventDefault();
+                        if (enlace.dataset.busy) return;
+                        enlace.dataset.busy = '1';
+                        enlace.setAttribute('aria-busy','true');
+                        enlace.textContent = 'Descargando…';
+                        const status = document.createElement('small');
+                        status.setAttribute('role','status');
+                        enlace.after(status);
+                        try {
+                            let url = d.storagePath ? await getDownloadURL(ref(storage,d.storagePath)) : d.url;
+                            const parsed = new URL(url);
+                            if (parsed.protocol !== 'https:') throw new Error('Enlace inválido');
+                            const response = await fetch(parsed.href,{signal:AbortSignal.timeout(60000)});
+                            if (!response.ok) throw new Error('HTTP '+response.status);
+                            const blob = await response.blob();
+                            if (!blob.size) throw new Error('Archivo vacío');
+                            const objectURL = URL.createObjectURL(blob);
+                            const download = document.createElement('a');
+                            download.href = objectURL;
+                            download.download = d.nombreArchivo || d.titulo || 'documento';
+                            document.body.append(download);
+                            download.click();
+                            download.remove();
+                            setTimeout(()=>URL.revokeObjectURL(objectURL),60000);
+                            status.textContent = 'Archivo preparado para descargar.';
+                        } catch (err) {
+                            status.textContent = 'No se pudo descargar. Revisa la conexión y los permisos del archivo.';
+                            console.warn('Descarga de documento:',err);
+                        } finally {
+                            delete enlace.dataset.busy;
+                            enlace.removeAttribute('aria-busy');
+                            enlace.textContent = 'Descargar archivo';
+                            setTimeout(()=>status.remove(),15000);
+                        }
+                    };
                     tarjeta.querySelector('button').onclick = () => window.eliminarDocumentoERP(d.id, d.storagePath);
                     cont.append(tarjeta);
                 }
