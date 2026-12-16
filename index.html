@@ -709,7 +709,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                     </div>
                 </div>
 
-                <div id="comparacion-fincas" hidden class="erp-table-wrap"><table class="erp-table"><caption>Comparación de fincas</caption><thead><tr><th>Finca</th><th>Activos</th><th>Leche hoy</th><th>Resultado del mes</th></tr></thead><tbody><tr><th>Agua Clara</th><td id="cmp-h0">—</td><td id="cmp-l0">—</td><td id="cmp-f0">—</td></tr><tr><th>El Sur</th><td id="cmp-h1">—</td><td id="cmp-l1">—</td><td id="cmp-f1">—</td></tr></tbody></table></div>
+                <section class="campo-panel" id="control-palma-panel"><div class="fin-section-head"><h3>Palma y agronomía</h3><button class="fin-secondary" onclick="switchTab('palma')">Ver palma</button></div><strong>En establecimiento · recién sembrada</strong><p class="campo-note">Aún no está en producción comercial. Prioridad: seguimiento de labores, desarrollo y costos de establecimiento.</p></section><section class="campo-panel" id="control-pot-panel"><div class="fin-section-head"><h3>Rotación de potreros</h3><button class="fin-secondary" onclick="switchTab('potreros')">Ver potreros</button></div><div class="erp-kpi-grid"><div class="erp-kpi-card"><span class="erp-kpi-label">En pastoreo</span><p class="erp-kpi-val" id="control-past">—</p></div><div class="erp-kpi-card"><span class="erp-kpi-label">En descanso</span><p class="erp-kpi-val" id="control-rest">—</p></div><div class="erp-kpi-card"><span class="erp-kpi-label">Disponibles</span><p class="erp-kpi-val" id="control-free">—</p></div><div class="erp-kpi-card"><span class="erp-kpi-label">Programados</span><p class="erp-kpi-val" id="control-next">—</p></div><div class="erp-kpi-card"><span class="erp-kpi-label">Sin planificación</span><p class="erp-kpi-val" id="control-unplanned">—</p></div></div><p class="campo-note" id="control-pot-status"></p></section><div id="comparacion-fincas" hidden class="erp-table-wrap"><table class="erp-table"><caption>Comparación de fincas</caption><thead><tr><th>Finca</th><th>Activos</th><th>Leche hoy</th><th>Resultado del mes</th></tr></thead><tbody><tr><th>Agua Clara</th><td id="cmp-h0">—</td><td id="cmp-l0">—</td><td id="cmp-f0">—</td></tr><tr><th>El Sur</th><td id="cmp-h1">—</td><td id="cmp-l1">—</td><td id="cmp-f1">—</td></tr></tbody></table></div>
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
                     <div style="display: flex; flex-direction: column; gap: 20px;">
                         <div style="background: white; border-radius: 12px; border: 1px solid var(--border-light); padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
@@ -2665,7 +2665,8 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
             if (tabName === 'palma' && window.cargarAgronomia) window.cargarAgronomia();
             if (tabName === 'operaciones' && window.cargarOperaciones) window.cargarOperaciones();
             if (tabName === 'finanzas' && window.cargarFinanzas) window.cargarFinanzas();
-            window.alertasPagos?.(tabName==='dashboard');
+            if(tabName==='dashboard')window.cargarControlProductivo?.();
+ window.alertasPagos?.(tabName==='dashboard');
             window.abrirCampoModulo?.(tabName);
             if (tabName === 'documentos' && window.cargarDocumentos) window.cargarDocumentos();
             if (tabName === 'bitacora' && window.cargarBitacoraGeneral) window.cargarBitacoraGeneral();
@@ -2748,7 +2749,9 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
             }
         };
 
-        window.refrescarTodoElSistema = () => {
+        window.cargarControlProductivo=async function(){const fb=window.__GC_FB,scope=window.fincaActual,uid=fb?.auth.currentUser?.uid;if(!uid)return;const seq=window.controlProductivoSeq=(window.controlProductivoSeq||0)+1;const ids=['control-past','control-rest','control-free','control-next','control-unplanned'];ids.forEach(id=>document.getElementById(id).textContent='—');const status=document.getElementById('control-pot-status');status.textContent='Consultando rotaciones…';try{const snap=await fb.getDocs(fb.collection(fb.db,'potreros_rotacion'));if(seq!==window.controlProductivoSeq||scope!==window.fincaActual||uid!==fb.auth.currentUser?.uid)return;const today=window.hoyISO(),counts={pastoreo:0,descanso:0,disponible:0,programado:0,sinplan:0};function state(c){if(c.entrada&&c.entrada>today)return 'programado';if(c.salida&&c.salida<=today){const d=Date.parse(c.salida+'T00:00:00Z'),n=Number(c.descanso);if(c.descanso==null||c.descanso===''||!Number.isFinite(d)||!Number.isInteger(n)||n<0)return 'sinplan';return today<new Date(d+n*86400000).toISOString().slice(0,10)?'descanso':'disponible';}return c.entrada?'pastoreo':'sinplan';}for(const doc of snap.docs){const r=doc.data();if(!window.registroDeFinca(r,scope))continue;let e=state(r);if(e==='programado'){const c=[...(r.historialRotaciones||[])].reverse().find(c=>c.entrada&&c.entrada<=today);if(c&&['pastoreo','descanso'].includes(state(c)))e=state(c);}counts[e]++;}ids.forEach((id,i)=>document.getElementById(id).textContent=Object.values(counts)[i]);status.textContent='Rotaciones registradas al '+today;}catch(e){if(seq===window.controlProductivoSeq)status.textContent='No se pudieron consultar las rotaciones.';}};
+window.refrescarTodoElSistema = () => {
+ window.cargarControlProductivo?.();
             window.alertasPagos?.(document.getElementById("tab-dashboard").classList.contains("active"));
             window.abrirCampoModulo?.(document.querySelector(".section-view.active")?.id.slice(4));
             if (window.aplicarFiltroHato) window.aplicarFiltroHato();
