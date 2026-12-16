@@ -95,22 +95,26 @@
     const normCat = v=>clean(v).split(/\W+/).map(w=>w.length>3?w.replace(/s$/,''):w).join(' ');
     function localPlan(q){
         const t=clean(q);
-        const finca=t.includes('consolidado')||t.includes('ambas fincas')?'Global':t.includes('agua clara')?'Agua Clara':/\b(el )?sur\b/.test(t)?'El Sur':t.includes('pruebas')?'Pruebas':'';
+        const finca=t.includes('consolidado')||t.includes('ambas fincas')||t.includes('las dos fincas')||(t.includes('agua clara')&&/\b(el )?sur\b/.test(t))||/compar[ae]|rentable/.test(t)?'Global':t.includes('agua clara')?'Agua Clara':/\b(el )?sur\b/.test(t)?'El Sur':t.includes('pruebas')?'Pruebas':'';
         let tema='otro';
         if(/\b(lote|lotes|hato|animales|vacas|maut[ea]s?|ganado|toros?|becerr[oa]s?|novillas?)\b/.test(t))tema='hato';
         if(/leche|ordeno|litros de hoy/.test(t))tema='leche';
         if(/alimento|alimentacion|suplement|racion/.test(t))tema='alimento';
         if(/palma|racimos|cosecha/.test(t))tema='palma';
         if(/tractor|equipo|mantenim|maquina/.test(t))tema='equipo';
-        if(/finanzas|resultado del mes|saldo/.test(t))tema='finanzas';
-        if(/ayer|pasad[oa]|anterior mes|semestre|\b20\d\d\b|elimina|borra|registra|modifica|guarda|\bpor que\b/.test(t))tema='otro';
+        if(/finanzas|resultado del mes|saldo|rentab|ingresos|egresos|ganancia|gastos/.test(t)&&tema!=='alimento')tema='finanzas';
+        if(/elimina|borra|registra|modifica|guarda|\bpor que\b/.test(t))tema='otro';
         const categorias=[...new Set(t.match(/\b(maut[ea]s?|toros?|becerr[oa]s?|novillas?|vacas?)\b/g)||[])];
         const categoria=categorias.join(' y ');
         const lote=t.match(/\b(?:en |del )lote\s+([\w -]+?)(?:\s+de (?:agua clara|el sur)|[?.!]|$)/)?.[1]||'';
-        return {tema,finca,categoria,lote};
+        const periodo=/\bayer\b/.test(t)?'ayer':/semana|ultimos siete|ultimos 7/.test(t)?'semana':/mes pasado|mes anterior/.test(t)?'mesAnterior':/\bhoy\b/.test(t)?'hoy':'';
+        return {tema,finca,categoria,lote,periodo};
     }
     function answer(plan,rows){
         const mes=today().slice(0,7),msg=[];
+        const anterior=window.fechaMasDias(mes+'-01',-1).slice(0,7);
+        const inicio=plan.periodo==='ayer'?window.fechaMasDias(today(),-1):plan.periodo==='hoy'?today():plan.periodo==='semana'?window.fechaMasDias(today(),-6):plan.periodo==='mesAnterior'?anterior+'-01':mes+'-01';
+        const fin=plan.periodo==='ayer'?inicio:plan.periodo==='mesAnterior'?window.fechaMasDias(mes+'-01',-1):today();
         switch(plan.tema){
         case 'hato': {
             const cats=String(plan.categoria||'').split(/\s+y\s+|\s+e\s+|[,;/]+/).map(normCat).filter(Boolean),lote=clean(plan.lote);
@@ -121,6 +125,7 @@
             return ['Censo disponible',msg.join('\n')];
         }
         case 'leche': {
+            if(plan.periodo||plan.finca==='Global'){const registros=rows.filter(r=>r.fecha>=inicio&&r.fecha<=fin);return [inicio+' a '+fin,'Total registrado: '+num(sum(registros,r=>r.litros))+' L\n'+groups(registros,farm).map(([f,g])=>f+': '+num(sum(g,r=>r.litros))+' L · '+new Set(g.map(r=>r.fecha)).size+' días con datos').join('\n')];}
             const d=milkWeek(rows).at(-1),inicio=window.fechaMasDias(today(),-7),prev=rows.filter(r=>r.fecha>=inicio && r.fecha<today());
             const dias=new Set(prev.map(r=>r.fecha)).size,media=dias?sum(prev,r=>r.litros)/dias:0;
             msg.push(d.count?'Hoy: '+num(d.litros)+' L · '+d.turnos:'Sin ordeño registrado hoy.');
@@ -130,10 +135,10 @@
         }
         case 'alimento':case 'finanzas': {
             const feed=plan.tema==='alimento';
-            const period=rows.filter(r=>String(feed?r.fechaInicio:r.fecha).startsWith(mes)&&(feed?r.fechaInicio:r.fecha)<=today());
+            const period=rows.filter(r=>(feed?r.fechaInicio:r.fecha)>=inicio&&(feed?r.fechaInicio:r.fecha)<=fin);
             const total=g=>sum(g,r=>feed?r.costo:r.tipo==='Ingreso'?r.monto:['Egreso','Inversión'].includes(r.tipo)?-r.monto:0);
             const orden=groups(period,farm).sort((a,b)=>total(b[1])-total(a[1]));
-            return [mes,(feed?'Costo de tandas iniciadas':'Resultado de movimientos')+'\n'+(orden.map(([f,g])=>f+': '+money(total(g))).join('\n')||'Sin registros en el período.')];
+            return [inicio+' a '+fin,(feed?'Costo de tandas iniciadas':'Resultado de movimientos (no equivale a rentabilidad contable)')+'\n'+(orden.map(([f,g])=>f+': '+money(total(g))+(feed?'':' · Ingresos: '+money(sum(g,r=>r.tipo==='Ingreso'?r.monto:0))+' · Egresos: '+money(sum(g,r=>r.tipo==='Egreso'?r.monto:0))+' · Inversión: '+money(sum(g,r=>r.tipo==='Inversión'?r.monto:0)))).join('\n')||'Sin registros en el período.')];
         }
         case 'palma':return [mes,harvest(rows).map(([l,c,n,p])=>l+': '+c+' cosechas · muestra: '+n+' · maduros: '+p).join('\n')||'Sin cosechas registradas este mes.'];
         case 'equipo':return [mes,assets(rows).map(x=>x.equipo+': '+num(x.lectura)+' h · '+x.servicio+' · campo: '+x.cap).join('\n')||'Sin equipos registrados.'];
@@ -158,28 +163,19 @@
             try{const quotes=await window.consultarTasas();if(active())reply.textContent=quotes.map(window.textoTasas).join('\n');}
             catch{if(active())reply.textContent='No se pudieron consultar las tasas.';}return;
         }
-        if(!shortcut && /^(?:busca|buscar|investiga|investigar|consulta en internet|en internet|web:)\b/i.test(question.trim())){
-            reply.textContent='Buscando en Internet…';
-            try{const r=await fetch('/api/max',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({pregunta:question,modo:'internet'}),signal:AbortSignal.timeout(35000)});const p=await r.json();if(!active())return;if(!r.ok)throw Error(p.error||'Búsqueda no disponible');reply.replaceChildren(node('strong','Información de Internet'),node('p',p.respuesta||'No se encontró una respuesta.'));for(const f of p.fuentes||[]){if(!f.url.startsWith('https://'))continue;const link=node('a',f.title);link.href=f.url;link.target='_blank';link.rel='noopener noreferrer';reply.append(node('br'),link);}}catch(e){if(active())reply.textContent=e.message||'No se pudo buscar en Internet.';}return;
-        }
+        if(!shortcut && /^(?:busca|buscar|investiga|investigar|consulta en internet|web:)\b/i.test(question.trim())){reply.textContent='La búsqueda web está desactivada. Puedo consultar los registros del ERP.';return;}
         const planLocal=shortcut?{tema:shortcut,finca:'',categoria:'',lote:''}:localPlan(question);
-        const follow=!shortcut&&lastPlan&&/^(?:y\s+|ahora\s+|compara)/i.test(question.trim())&&planLocal.tema==='otro';
-        if(follow)Object.assign(planLocal,{...lastPlan,finca:planLocal.finca||lastPlan.finca});
+        const follow=!shortcut&&lastPlan&&/^(?:y\s+|ahora\s+|compara)/i.test(question.trim())&&planLocal.tema==='otro'&&!/elimina|borra|registra|modifica|guarda/.test(clean(question));
+        if(follow)Object.assign(planLocal,{...lastPlan,finca:planLocal.finca||lastPlan.finca,periodo:planLocal.periodo||lastPlan.periodo});
         let plan=planLocal,mode='Consulta local';
-        reply.textContent='Consultando…';
+        reply.textContent='Max está consultando los registros…';
         try {
-            if(!shortcut&&!follow&&navigator.onLine){
-                try {
-                    const r=await fetch('/api/max',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+await user.getIdToken()},body:JSON.stringify({pregunta:question}),signal:AbortSignal.timeout(16000)});
-                    if(r.ok){const p=await r.json();if(p.tema==='otro'||Object.hasOwn(catalog,p.tema)){plan=p;mode='Interpretado por IA';}}
-                }catch{}
-            }
             if(!active())return;
             if(planLocal.tema==='hato' && planLocal.categoria.includes(' y ')){plan={...plan,tema:'hato',categoria:planLocal.categoria};}
             if(!catalog[plan.tema]){reply.textContent='Puedo consultar el hato por lote y categoría, leche de hoy y su tendencia, gasto mensual en alimento, calidad de cosecha, equipos y finanzas del mes. Elige una consulta o precisa la pregunta.';return;}
             if(planLocal.tema==='hato' && planLocal.categoria.includes(' y ')){plan={...plan,tema:'hato',categoria:planLocal.categoria,finca:planLocal.finca||plan.finca,lote:planLocal.lote||plan.lote};}
             const target=plan.finca||scope;
-            if(scope!==target && !(scope==='Global'&&['Agua Clara','El Sur'].includes(target))){reply.textContent='Esta consulta corresponde a '+target+'. Selecciona esa finca en el ERP y vuelve a preguntarme.';return;}
+            if(scope!==target && !(['Global','Agua Clara','El Sur'].includes(scope)&&['Global','Agua Clara','El Sur'].includes(target))){reply.textContent='Esta consulta corresponde a '+target+'. Selecciona esa finca en el ERP y vuelve a preguntarme.';return;}
             const [col,source,tab]=catalog[plan.tema];
             const snapshot=await fb.getDocs(fb.collection(fb.db,col));
             if(!active())return;
@@ -187,6 +183,7 @@
             const cache=snapshot.metadata?.fromCache||!navigator.onLine;
             const key='max-sync:'+user.uid+':'+target+':'+col;
             let last=null;try{if(!cache)localStorage.setItem(key,new Date().toISOString());last=localStorage.getItem(key);}catch{}
+            plan.finca=target;
             const [period,body]=answer(plan,data);
             lastPlan={...plan,finca:target};
             reply.replaceChildren(node('strong',target+' · '+period),node('p',cache&&!data.length?'Sin registros disponibles en este dispositivo para esta consulta.':body),
@@ -197,7 +194,6 @@
     for(const [key,v] of Object.entries(catalog)){
         const b=node('button',v[3]);b.type='button';b.onclick=()=>ask(v[3],key);$('max-shortcuts').append(b);
     }
-    const webButton=node('button','Buscar en Internet');webButton.type='button';webButton.onclick=()=>{const q=input.value.trim();if(!q){input.focus();reply.textContent='Escribe qué quieres investigar en Internet.';return;}ask('Busca en Internet: '+q);};$('max-shortcuts').append(webButton);
     $('max-question').onsubmit=e=>{e.preventDefault();if(!handleMilk(input.value))ask(input.value.trim());};
     const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
     $('max-voice').onclick=()=>{
