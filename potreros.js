@@ -94,7 +94,7 @@
             L.circleMarker(gps.punto,{...opciones,radius:7,color:'#fff',weight:3,
                 fillColor:'#1261bc',fillOpacity:1,className:'pot-gps-punto'}).addTo(capaGPS);
             map.invalidateSize();
-            map.fitBounds(radio.getBounds(),{padding:[24,24],maxZoom:18,animate:false});
+            map.fitBounds(radio.getBounds(),{padding:[24,24],maxZoom:17,animate:false});
         }
         function ubicar(){
             const sesionGPS=s;
@@ -148,7 +148,7 @@
             msg('pot-gps-msg','Esquina '+editor.ps.length+' añadida. Toca «Usar mi ubicación» en la siguiente esquina.');
         }
         function alertaMapa(){msg('pot-map-msg',falla||(sinImagen?'La imagen satelital necesita conexión. Los límites y la rotación se pueden consultar.':cargado&&!rows.length?'Usa tu ubicación o ingresa las coordenadas de la finca para trazar el primer potrero.':''));}
-        function enfocar(ps){if(map&&ps.length){map.invalidateSize();map.fitBounds(L.latLngBounds(ps),{padding:[25,25],maxZoom:19,animate:false});}}
+        function enfocar(ps){if(map&&ps.length){map.invalidateSize();map.fitBounds(L.latLngBounds(ps),{padding:[25,25],maxZoom:17,animate:false});}}
         function iniciarVista(){if(!map||!primera||!cargado||editor||enRotacion)return;primera=false;const cfg=window.gcModuleSettings?.('potreros')||{};if(cfg.lat!=null&&cfg.lng!=null){map.setView([cfg.lat,cfg.lng],cfg.zoom??17,{animate:false});return;}const ps=rows.flatMap(puntos);if(ps.length)enfocar(ps);else{map.setView([8,-66],6,{animate:false});$('pot-position').open=true;}}
         function vista(r){
             if(r)limpiarGPS();
@@ -197,7 +197,11 @@
                 falla='';alertaMapa();
                 if(!map){
                     map=L.map('pot-map',{scrollWheelZoom:false}).setView([8,-66],6);
-                    const imagen=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community',maxNativeZoom:19,maxZoom:20}).addTo(map);
+                    const imagen=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community',maxNativeZoom:17,maxZoom:20}).addTo(map);
+                    const calles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxNativeZoom:19,maxZoom:20});
+                    L.control.layers({'Satélite':imagen,'Mapa de referencia':calles},null,{position:'topright',collapsed:false}).addTo(map);
+                    const reintentar=L.control({position:'bottomleft'});
+                    reintentar.onAdd=()=>{const b=L.DomUtil.create('button','fin-secondary');b.type='button';b.textContent='Recargar mapa';b.style.background='#fff';b.style.color='#17334a';L.DomEvent.disableClickPropagation(b);L.DomEvent.on(b,'click',()=>{if(map.hasLayer(imagen))imagen.redraw();else calles.redraw();});return b;};reintentar.addTo(map);
                     imagen.on('tileerror',()=>{if(s){sinImagen=true;alertaMapa();}});imagen.on('tileload',()=>{if(s&&sinImagen){sinImagen=false;alertaMapa();}});
                     guardados=L.layerGroup().addTo(map);edicion=L.layerGroup().addTo(map);
                     const paneGPS=map.createPane('potGPS');
