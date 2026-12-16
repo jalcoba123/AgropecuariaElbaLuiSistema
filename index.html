@@ -547,6 +547,27 @@ body.modo-oscuro #tab-personal dialog.fin-dialog,body.modo-oscuro #tab-personal 
  #app-container .erp-table-wrap{overflow-x:auto;max-width:100%;overscroll-behavior-x:contain}
 }
 </style>
+<style id="utility-dialog-design">
+#calc-dialog,#pago-dialog{--u-bg:#fff;--u-soft:#f1f5f9;--u-text:#172e42;--u-line:#d5e1e7;--u-accent:#067647;background:var(--u-bg)!important;color:var(--u-text)!important;width:min(460px,calc(100vw - 24px));max-height:min(85dvh,680px);padding:16px;border:1px solid var(--u-line);border-radius:18px;box-shadow:0 18px 60px #0004;overflow:auto;font-size:14px}
+body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-soft:#1e293b;--u-text:#e2e8f0;--u-line:#334155;--u-accent:#15803d}
+#calc-dialog::backdrop,#pago-dialog::backdrop{background:#0f172a99}
+#calc-dialog .util-modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+#calc-dialog h2,#calc-dialog h3{margin:0;color:var(--u-text);font-size:20px}
+#calc-dialog h3{font-size:15px}
+#calc-dialog small{font-size:10px;letter-spacing:.09em;font-weight:700;color:var(--u-accent)}
+#calc-dialog button,#pago-dialog button{appearance:none;border:1px solid var(--u-line);border-radius:9px;padding:9px 12px;font:inherit;font-weight:600;background:var(--u-soft);color:var(--u-text);cursor:pointer}
+#calc-dialog .util-close{font-size:22px;line-height:1;padding:6px 10px}
+#calc-dialog fieldset{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);gap:8px;border:0;padding:0;margin:0;min-width:0}
+#calc-dialog label,#pago-dialog label{display:flex;flex-direction:column;gap:5px;font-size:11px;font-weight:600;min-width:0}
+#calc-dialog input,#calc-dialog select,#pago-dialog input,#pago-dialog select{appearance:none;width:100%;min-width:0;background:var(--u-soft);color:var(--u-text);border:1px solid var(--u-line);border-radius:8px;padding:10px 7px;font-size:16px;box-sizing:border-box}
+#calc-dialog select{text-align:center}
+#calc-dialog .util-primary,#pago-dialog button[value=ok]{background:var(--u-accent);color:white;border-color:transparent;grid-column:1/-1}
+#calc-result{display:block;text-align:right;font-size:24px;font-weight:700;overflow-wrap:anywhere;padding:8px 0;color:var(--u-text)}
+#calc-dialog .util-rates-head{display:flex;justify-content:space-between;align-items:center;gap:8px;border-top:1px solid var(--u-line);padding-top:12px}
+#calc-quotes p{display:grid;gap:8px;background:var(--u-soft);border:1px solid var(--u-line);border-radius:10px;padding:10px;margin:8px 0;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+#calc-quotes p button{justify-self:end;background:var(--u-bg);font-size:12px;padding:6px 10px}
+#pago-dialog form{display:grid;gap:12px}#pago-dialog h3,#pago-dialog p{margin:0}
+</style>
 </head>
 <body>
 
@@ -602,7 +623,7 @@ body.modo-oscuro #tab-personal dialog.fin-dialog,body.modo-oscuro #tab-personal 
             </div>
             <div id="header-tools" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
 
-                <dialog id="calc-dialog" class="campo-mod"><h2>Calculadora</h2><form id="calc-form"><fieldset><label>Primer valor<input name="a" type="number" step="any" required></label><label>Operación<select name="op"><option>+</option><option>−</option><option>×</option><option>÷</option></select></label><label>Segundo valor<input name="b" type="number" step="any" required></label><button>Calcular</button></fieldset><output id="calc-result"></output></form><h3>Tasas en bolívares</h3><button type="button" id="calc-rates">Consultar tasas</button><div id="calc-quotes" role="status"></div><button type="button" onclick="this.closest('dialog').close()">Cerrar</button></dialog>
+                <dialog id="calc-dialog" class="campo-mod"><div class="util-modal-head"><div><small>HERRAMIENTAS</small><h2>Calculadora</h2></div><button type="button" class="util-close" aria-label="Cerrar calculadora" onclick="this.closest('dialog').close()">×</button></div><form id="calc-form"><fieldset><label>Primer valor<input name="a" type="number" step="any" required placeholder="0"></label><label>Operación<select name="op"><option>+</option><option>−</option><option>×</option><option>÷</option></select></label><label>Segundo valor<input name="b" type="number" step="any" required placeholder="0"></label><button class="util-primary">Calcular</button></fieldset><output id="calc-result" aria-live="polite"></output></form><div class="util-rates-head"><h3>Tasas en bolívares</h3><button type="button" id="calc-rates">Actualizar</button></div><div id="calc-quotes" role="status"></div></dialog>
                 <dialog id="pago-dialog"><form method="dialog"><h3 id="pago-titulo">Registrar pago</h3><p id="pago-monto"></p><label>Fecha de pago <input type="date" id="pago-fecha" required></label><label>Forma de pago <select id="pago-metodo" required><option value="">Selecciona</option><option>Efectivo</option><option>Transferencia</option><option>Pago móvil</option><option>USDT</option><option>Otro</option></select></label><p><button value="ok" class="btn-action">Confirmar registro</button><button type="button" onclick="this.closest('dialog').close()">Cancelar</button></p></form></dialog>
                 <button type="button" id="header-rates" class="header-util-btn" title="Consultar tasas de cambio" aria-label="Consultar tasas de cambio" style="white-space:normal;text-align:left;font-size:12px;line-height:1.5;max-width:100%">BCV · Consultando…</button>
                 <button type="button" id="calc-open" class="header-util-btn">Calculadora</button>
