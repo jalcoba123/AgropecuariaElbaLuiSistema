@@ -3034,19 +3034,36 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             });
         };
 
+        async function guardarLotesFinca(f, transformar) {
+            const ref=doc(db,'configuracion',window.modoTestActivo?'hato_parametros_pruebas':'hato_parametros');
+            const nuevos=await runTransaction(db,async tx=>{
+                const snap=await tx.get(ref),data=snap.exists()?snap.data():{};
+                const mapa=data.lotesPorFinca||{};
+                const lista=transformar([...new Set(['General',...(mapa[f]||[]),...window.lotesDeFinca(f)])]);
+                tx.set(ref,{lotesPorFinca:{...mapa,[f]:lista}},{merge:true});
+                return lista;
+            });
+            lotesPorFinca={...lotesPorFinca,[f]:nuevos};
+            sincronizarLotes();window.aplicarFiltroHato();window.actualizarKPIsDashboard();
+        }
         window.agregarLoteNuevo = async () => {
             const inp=document.getElementById('input-nuevo-lote'),val=(inp.value||'').trim(),f=window.fincaActual;
             if(f==='Global'){window.mostrarToast('Selecciona una finca para crear lotes.','warning');return;}
-            if(!val||window.lotesDeFinca(f).includes(val))return;
-            await setDoc(doc(db,'configuracion',window.modoTestActivo?'hato_parametros_pruebas':'hato_parametros'),{lotesPorFinca:{[f]:[...window.lotesDeFinca(f),val]}},{merge:true});
-            inp.value='';window.mostrarToast('Lote agregado en '+f);
+            if(!val){window.mostrarToast('Escribe el nombre del lote.','warning');return;}
+            if(window.lotesDeFinca(f).some(l=>l.toLowerCase()===val.toLowerCase())){window.mostrarToast('El lote ya existe en '+f+'.','warning');return;}
+            inp.disabled=true;
+            try{
+                await guardarLotesFinca(f,lista=>lista.some(l=>l.toLowerCase()===val.toLowerCase())?lista:[...lista,val]);
+                inp.value='';window.mostrarToast('Lote "'+val+'" guardado en '+f);
+            }catch(err){console.error('Guardar lote',err);window.mostrarToast('No se pudo guardar el lote: '+(err.code||err.message),'error');}
+            finally{inp.disabled=window.fincaActual==='Global';}
         };
         window.eliminarLoteConfig = async nombre => {
             const f=window.fincaActual;
             if(f==='Global'||nombre==='General'){window.mostrarToast('Selecciona una finca.','warning');return;}
             if(window.inventarioCache.some(a=>(a.finca||'Agua Clara')===f&&a.lote===nombre&&!(a.estado||'').includes('Baja'))){window.mostrarToast('El lote tiene animales activos. Trasládalos primero.','warning');return;}
-            await setDoc(doc(db,'configuracion',window.modoTestActivo?'hato_parametros_pruebas':'hato_parametros'),{lotesPorFinca:{[f]:window.lotesDeFinca(f).filter(l=>l!==nombre)}},{merge:true});
-            window.mostrarToast('Lote eliminado en '+f);
+            try{await guardarLotesFinca(f,lista=>lista.filter(l=>l!==nombre));window.mostrarToast('Lote eliminado en '+f);}
+            catch(err){window.mostrarToast('No se pudo eliminar: '+(err.code||err.message),'error');}
         };
 
         const btnAddVacuna = document.getElementById('btn-add-vacuna');
@@ -3249,7 +3266,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             let lista = filtrarPorFinca(window.inventarioCache);
 
             const ls=document.getElementById('filtro-lote-hato'),cs=document.getElementById('filtro-categoria'),prev=ls.value;
-            const lotes=[...new Set(lista.map(a=>String(a.lote||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es'));
+            const lotes=[...new Set([...window.lotesCache,...lista.map(a=>String(a.lote||'').trim()).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,'es'));
             ls.replaceChildren(new Option('Todos los lotes',''),new Option('Sin lote','__sin_lote__'),...lotes.map(l=>new Option(l,l)));
             if([...ls.options].some(o=>o.value===prev))ls.value=prev;
             for(const c of new Set(lista.map(a=>a.categoria).filter(Boolean)))if(![...cs.options].some(o=>o.value===c))cs.add(new Option(c,c));
