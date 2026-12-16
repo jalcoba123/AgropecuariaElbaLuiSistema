@@ -56,7 +56,7 @@
             if(c.listo){const g=grupos.get(moneda)||{bruto:0,entregado:0,saldo:0};for(const k of Object.keys(g))g[k]+=c[k];grupos.set(moneda,g);}
             if(q&&!normal([r.nombre,r.cedula,r.cargo,r.finca].join(' ')).includes(q))continue;
             const tr=body.insertRow(),nombre=celda(tr,'Trabajador',null,'campo-ident');
-            nombre.append(nom.nodo('strong',r.nombre),nom.nodo('small',[r.cedula,r.cargo,r.finca].filter(Boolean).join(' · ')));
+            nombre.append(nom.nodo('strong',r.nombre),nom.nodo('small',r.fin?(r.fin<nom.hoy()?'Retirado':'Salida programada'):'Fijo · activo'),nom.nodo('small',[r.cedula,r.cargo,r.finca].filter(Boolean).join(' · ')));
             if(!c.listo)nombre.append(nom.nodo('small','Completa la tarifa diaria y la fecha de ingreso.'));
             const hoy=nom.hoy(),tarifa=nom.tarifas(r).filter(t=>t.fecha<=hoy).at(-1)||nom.tarifas(r)[0];
             celda(tr,'Por día',c.listo&&tarifa?m(tarifa.centavos):'—','campo-money');
@@ -69,6 +69,8 @@
         for(const [id,k] of [['per-gross','bruto'],['per-paid','entregado'],['per-net','saldo']])msg(id,[...grupos].sort(([a],[b])=>a.localeCompare(b)).map(([m,v])=>nom.dinero(v[k],m)).join('\n')||'—');
         msg('per-scope','Nómina al '+nom.fecha(nom.hoy()));
     }
+    function estadoLaboral(){const ended=$('per-employment-status').value==='ended';$('per-end-field').hidden=!ended;per.elements.fin.disabled=!ended;per.elements.fin.required=ended;}
+    $('per-employment-status').onchange=estadoLaboral;
     function ficha(r=null){
         if(!sesion?.activa())return;
         editing=r;per.reset();msg('per-edit-title',r?'Editar trabajador':'Nuevo trabajador');
@@ -77,6 +79,7 @@
         per.elements.inicio.readOnly=!!r?.inicio;per.elements.moneda.disabled=!!r?.inicio;destino(per,sesion,r);
         $('per-contract-open').hidden=!r;msg('per-edit-msg','');
         msg('per-note',r&&!r.inicio?'Pago anterior: '+(r.paga??'—')+' '+(r.moneda||'')+' · '+(r.periodo||'').trim():r?.inicio?'Los cambios de tarifa se aplican desde hoy.':'La paga se acumula por día calendario desde el ingreso.');
+        $('per-employment-status').value=r?.fin?'ended':'active';estadoLaboral();
         cargarEsquema(r);$('per-editor').showModal();per.elements.nombre.focus();
     }
     $('per-nuevo').onclick=()=>ficha();$('per-search').oninput=tabla;
@@ -86,6 +89,8 @@
         const v=Object.fromEntries(new FormData(per));v.nombre=v.nombre.trim();v.cedula=v.cedula.trim();v.cargo=v.cargo.trim();
         if(!v.nombre||!v.cedula||!v.cargo){msg('per-edit-msg','Completa el nombre, la cédula y el cargo.');return;}
         if(r?.inicio){v.inicio=r.inicio;v.moneda=r.moneda;}
+        v.fin=$('per-employment-status').value==='ended'?v.fin:'';
+        if(r?.fin&&!v.fin&&!window.confirm('Reactivar trabajador sin fecha de salida? Se acumulará la remuneración desde el ingreso sin interrupción.'))return;
         if(v.fin&&v.fin<v.inicio){msg('per-edit-msg','La salida debe ser igual o posterior al ingreso.');return;}
         let remuneracionVE=r?.remuneracionVE||null;
         if($('rrhh-plan').checked){const plan=esquema();if((r?.inicio&&r.moneda!=='USD')||!(plan.rate>0)||fields.some(k=>!Number.isFinite(plan[k])||plan[k]<0)){msg('per-edit-msg','El esquema requiere cuenta USD y tasa válida.');return;}const total=preview();if(!window.confirm('Aplicar remuneración de '+total.toFixed(2)+' USD mensuales como tarifa diaria de referencia desde la fecha de vigencia?'))return;v.moneda='USD';v.paga=(total/30).toFixed(2);remuneracionVE={...plan,total,fecha:nom.hoy()};}
