@@ -503,7 +503,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 #hato-resumen-filtro{margin:.65rem 0;padding:.65rem .85rem!important;background:var(--aj-soft);border:1px solid var(--aj-line);border-radius:8px;color:var(--aj-muted)!important;font-size:.85rem;line-height:1.5}
 #tab-potreros .fin-nav{margin-bottom:1rem}#tab-potreros .pot-map-box{border-radius:12px}#tab-potreros .campo-tools{row-gap:.75rem}
 @media(max-width:600px){.ajustes-panel fieldset{grid-template-columns:1fr;padding:.75rem}.ajustes-panel .ajustes-actions button{width:100%}.hato-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}.hato-filtros label:first-child,.hato-filtros button{grid-column:1/-1}}
-.erp-saving{opacity:.75;cursor:wait!important}.erp-saving::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:erp-spin .8s linear infinite;vertical-align:-.08em}@keyframes erp-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.erp-saving::before{animation:none}}</style>
+.erp-saving{opacity:.75;cursor:wait!important}.erp-saving::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:erp-spin .8s linear infinite;vertical-align:-.08em}@keyframes erp-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.erp-saving::before{animation:none}}.erp-loading-skeleton{padding:16px;border:1px solid var(--aj-line,#d8e2e8);border-radius:12px;background:var(--aj-paper,#fff);color:var(--aj-ink,#172e42);margin:12px 0}.erp-loading-skeleton[hidden]{display:none!important}.erp-loading-skeleton .sk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:16px 0}.erp-loading-skeleton .sk-card{border:1px solid var(--aj-line,#d8e2e8);padding:14px;border-radius:8px}.erp-loading-skeleton .sk-bar{height:14px;border-radius:5px;background:currentColor;opacity:.12;animation:erp-sk-pulse 1.4s ease-in-out infinite}.erp-loading-skeleton .sk-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:12px 0;border-bottom:1px solid var(--aj-line,#d8e2e8)}.section-view[data-erp-loading] .erp-kpi-grid,.section-view[data-erp-loading] .campo-kpis,.section-view[data-erp-loading] .erp-table-wrap,.section-view[data-erp-loading] table{visibility:hidden}.section-view[data-erp-loading] .erp-loading-skeleton{visibility:visible}@keyframes erp-sk-pulse{50%{opacity:.24}}@media(prefers-reduced-motion:reduce){.erp-loading-skeleton .sk-bar{animation:none}}</style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js?v=19"></script>
     <script defer src="./pagos.js"></script>
@@ -513,7 +513,9 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
     <link rel="stylesheet" href="./campo-mod.css?v=21">
     <script defer src="./ajustes-modulos.js?v=2"></script>
     <script defer src="./fin-act.js?v=20"></script>
-</head>
+<script>
+window.erpLoading=(()=>{const counts=new Map();function start(name){const root=document.getElementById('tab-'+name);if(!root)return()=>{};let n=counts.get(name)||0;counts.set(name,n+1);let panel=root.querySelector(':scope > .erp-loading-skeleton');if(!panel){panel=document.createElement('div');panel.className='erp-loading-skeleton';panel.setAttribute('role','status');panel.innerHTML='<strong class="sk-status"></strong><div class="sk-grid" aria-hidden="true">'+Array.from({length:4},()=>'<div class="sk-card"><div class="sk-bar" style="width:80%;margin-bottom:14px"></div><div class="sk-bar" style="width:45%;height:25px"></div></div>').join('')+'</div><div aria-hidden="true">'+Array.from({length:5},()=>'<div class="sk-row">'+Array.from({length:4},()=>'<div class="sk-bar"></div>').join('')+'</div>').join('')+'</div>';root.prepend(panel)}panel.querySelector('.sk-status').textContent='Cargando información de '+(window.fincaActual||'la finca')+'…';panel.hidden=false;root.setAttribute('data-erp-loading','');root.setAttribute('aria-busy','true');let done=false;return()=>{if(done)return;done=true;const left=Math.max(0,(counts.get(name)||1)-1);counts.set(name,left);if(!left){panel.hidden=true;root.removeAttribute('data-erp-loading');root.removeAttribute('aria-busy')}}}return{start}})();
+</script></head>
 <body>
 
     <!-- BARRA DE ESTADO OFFLINE / ONLINE -->
@@ -2956,6 +2958,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             if (unsubAnimales) unsubAnimales();
             if (unsubConfig) unsubConfig();
 
+            const finCargaHato=window.erpLoading.start('hato'),finCargaControl=window.erpLoading.start('dashboard');
             unsubAnimales = onSnapshot(collection(db, 'animales'), (snap) => {
                 const arr = [];
                 snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
@@ -2966,7 +2969,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                 window.renderizarTablaBajas();
                 window.actualizarKPIsDashboard();
                 window.actualizarContadoresManga();
-            });
+                finCargaHato();finCargaControl();
+            },err=>{finCargaHato();finCargaControl();window.mostrarToast('No se pudo cargar el inventario: '+err.message,'error');});
 
             unsubConfig = onSnapshot(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), (snap) => {
                 if (snap.exists()) {
@@ -4234,6 +4238,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
         };
 
         window.cargarLecheria = async () => {
+            const finalizarCargaERP=window.erpLoading.start('lecheria');
+            try {
             const tbody = document.getElementById('tbody-lecheria');
             if (!tbody) return;
             try {
@@ -4295,6 +4301,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             } catch (err) {
                 console.warn('Error cargando lechería:', err);
             }
+            } finally { finalizarCargaERP(); }
         };
 
         const formLech = document.getElementById('form-lecheria');
@@ -4621,6 +4628,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
         });
 
         window.cargarAlimentacion = async () => {
+            const finalizarCargaERP=window.erpLoading.start('alimentacion');
+            try {
             const tbody = document.getElementById('tbody-alimentacion');
             if (!tbody) return;
             try {
@@ -4691,6 +4700,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             } catch (err) {
                 console.warn('Error cargando alimentación:', err);
             }
+            } finally { finalizarCargaERP(); }
         };
 
         const formAlim = document.getElementById('form-alimentacion');
@@ -4731,6 +4741,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 
         // PALMA & AGRONOMÍA
         window.cargarAgronomia = async () => {
+            const finalizarCargaERP=window.erpLoading.start('palma');
+            try {
             const tbody = document.getElementById('tbody-agronomia');
             if (!tbody) return;
             document.getElementById('kpi-palma-cantidad').textContent = '—';
@@ -4769,6 +4781,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             } catch (err) {
                 console.warn('Error cargando agronomía:', err);
             }
+            } finally { finalizarCargaERP(); }
         };
 
         document.getElementById('form-agronomia')?.addEventListener('submit', async (e) => {
@@ -4803,6 +4816,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 
         // OPERACIONES & MAQUINARIA
         window.cargarOperaciones = async () => {
+            const finalizarCargaERP=window.erpLoading.start('operaciones');
+            try {
             const tbody = document.getElementById('tbody-operaciones');
             if (!tbody) return;
             document.getElementById('kpi-operaciones-cantidad').textContent = '—';
@@ -4846,6 +4861,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             } catch (err) {
                 console.warn('Error cargando operaciones:', err);
             }
+            } finally { finalizarCargaERP(); }
         };
 
         document.getElementById('form-operaciones')?.addEventListener('submit', async (e) => {
@@ -4877,6 +4893,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
         // FINANZAS & COSTOS
         let lecturaFinanzas = 0;
         window.cargarFinanzas = async () => {
+            const finalizarCargaERP=window.erpLoading.start('finanzas');
+            try {
             const lectura = ++lecturaFinanzas, usuario = window.__GC_FB.auth.currentUser?.uid, finca = window.fincaActual;
             const tbody = document.getElementById('tbody-finanzas');
             if (!tbody) return;
@@ -4921,6 +4939,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                 }
                 console.warn('Error cargando finanzas:', err);
             }
+            } finally { finalizarCargaERP(); }
         };
 
         // DOCUMENTOS & PLANILLAS IMPRIMIBLES
@@ -4948,6 +4967,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
         };
 
         window.cargarDocumentos = async () => {
+            const finalizarCargaERP=window.erpLoading.start('documentos');
+            try {
             const cont = document.getElementById('contenedor-documentos');
             if (!cont) return;
             document.getElementById('kpi-documentos-cantidad').textContent = '—';
@@ -4985,6 +5006,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
                 cont.textContent = 'No se pudieron cargar los documentos. Revisa la conexión o los permisos de esta sesión.';
                 console.warn('Error cargando documentos:', err);
             }
+            } finally { finalizarCargaERP(); }
         };
 
         const formDocumento = document.getElementById('form-subir-doc');
@@ -5098,6 +5120,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 
         // BITÁCORA GENERAL
         window.cargarBitacoraGeneral = async () => {
+            const finalizarCargaERP=window.erpLoading.start('bitacora');
+            try {
             const tbody = document.getElementById('tabla-bitacora-body');
             if (!tbody) return;
             document.getElementById('kpi-bitacora-cantidad').textContent = '—';
@@ -5129,6 +5153,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
             } catch (err) {
                 console.warn('Error cargando bitácora:', err);
             }
+            } finally { finalizarCargaERP(); }
         };
 
         window.borrarDocColeccion = async (col, id, callback) => {
