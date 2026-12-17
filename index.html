@@ -2549,6 +2549,14 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
             return finca === 'Global' ? ['Agua Clara', 'El Sur'].includes(origen) : finca === origen;
         };
         window.inventarioCache = [];
+        window.validarIdentidadAnimal = (arete,chip,finca,id='',lista=window.inventarioCache) => {
+            const norm=v=>String(v??'').trim(); const ar=norm(arete),ch=norm(chip);
+            const otros=lista.filter(a=>a.id!==id);
+            const usado=ch&&otros.find(a=>norm(a.chipRfid)===ch);
+            if(usado){window.mostrarToast('Chip RFID ya asignado al arete '+usado.arete+' ('+usado.finca+').','error');return false;}
+            const iguales=otros.filter(a=>ar&&(a.finca||'Agua Clara')===finca&&norm(a.arete)===ar);
+            if(iguales.length){if(!ch||iguales.some(a=>!norm(a.chipRfid))){window.mostrarToast('Arete repetido: ambos animales deben tener chips distintos.','error');return false;}return confirm('El arete '+ar+' ya existe en '+finca+'. ¿Confirmas que es otro animal con chip diferente?');}return true;
+        };
         window.lotesCache = ['General'];
         window.lotesPorFinca = {};
         window.lotesDeFinca = finca => [...new Set(['General',...(window.lotesPorFinca[finca]||[]),...window.inventarioCache.filter(a=>(a.finca||'Agua Clara')===finca && !(a.estado||'').includes('Baja')).map(a=>String(a.lote||'').trim()).filter(Boolean)])];
@@ -2957,7 +2965,10 @@ window.refrescarTodoElSistema = () => {
                 const idxColor = headers.findIndex(h => h.includes('color') || h.includes('pelaje'));
                 const idxFinca = headers.findIndex(h => h.includes('finca'));
 
-                let creados = 0;
+                let creados = 0, omitidos=0;
+                if(!navigator.onLine){window.mostrarToast('Conéctate para verificar duplicados antes de importar.','warning');return;}
+                const snap=await getDocs(collection(db,'animales'));
+                const existentes=snap.docs.map(d=>({id:d.id,...d.data()})).filter(a=>window.esRegistroPrueba(a)===window.modoTestActivo);
                 const fincaDefecto = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
 
                 for (let i = 1; i < filas.length; i++) {
@@ -2966,8 +2977,11 @@ window.refrescarTodoElSistema = () => {
                     if (!arete) continue;
                     const pesoNum = idxPeso >= 0 ? parseFloat(cols[idxPeso]) : NaN;
                     const pesoVal = !isNaN(pesoNum) ? pesoNum : 0;
-                    await guardarNuevo(collection(db, 'animales'), {
-                        finca: window.modoTestActivo ? 'Pruebas' : (idxFinca >= 0 && cols[idxFinca]) ? cols[idxFinca] : fincaDefecto,
+                    const finca=window.modoTestActivo?'Pruebas':(idxFinca>=0&&cols[idxFinca])?cols[idxFinca]:fincaDefecto;
+                    const chip=idxChip>=0?cols[idxChip]||'':'';
+                    if(!window.validarIdentidadAnimal(arete,chip,finca,'',existentes)){omitidos++;continue;}
+                    const nuevo=await guardarNuevo(collection(db, 'animales'), {
+                        finca,
                         arete,
                         categoria: (idxCat >= 0 && cols[idxCat]) ? cols[idxCat] : 'Maute',
                         color: idxColor >= 0 ? cols[idxColor] : '',
@@ -2981,10 +2995,11 @@ window.refrescarTodoElSistema = () => {
                         creadoEn: serverTimestamp(),
                         isTest: Boolean(window.modoTestActivo)
                     });
+                    existentes.push({id:nuevo.id,arete,chipRfid:chip,finca});
                     creados++;
                 }
                 event.target.value = '';
-                window.mostrarToast(`Se importaron ${creados} animales desde ${file.name}.`, 'success');
+                window.mostrarToast(`Se importaron ${creados} animales; ${omitidos} omitidos por identificación.`, 'success');
                 await window.registrarBitacora('Inventario', `Importación masiva (${esExcel ? 'Excel' : 'CSV'}): ${creados} animales (${file.name})`);
             } catch (err) {
                 console.error('Error importando archivo:', err);
@@ -3397,7 +3412,7 @@ window.refrescarTodoElSistema = () => {
             document.querySelectorAll('.chk-animal').forEach(c => { c.checked = master.checked; });
         };
 
-        window.identificarNacimiento=async id=>{const a=window.inventarioCache.find(x=>x.id===id);if(!a?.pendienteIdentificacion)return;const arete=prompt('Arete definitivo (dejar vacío si solo tiene chip):','');if(arete===null)return;const chip=prompt('Chip RFID (opcional):','');if(chip===null)return;const ar=arete.trim(),ch=chip.trim();if(!ar&&!ch)return;if(window.inventarioCache.some(x=>x.id!==id&&x.finca===a.finca&&((ar&&x.arete===ar)||(ch&&x.chipRfid===ch)))){window.mostrarToast('Identificación ya utilizada en esta finca.','error');return;}if(!confirm('Confirmar identificación de '+a.arete+' como '+(ar||ch)+'?'))return;try{await updateDoc(doc(db,'animales',id),{arete:ar||ch,chipRfid:ch,pendienteIdentificacion:false,fechaIdentificacion:window.hoyISO()});window.mostrarToast('Identificación actualizada.','success');}catch(e){window.mostrarToast('No se pudo actualizar la identificación.','error');}};
+        window.identificarNacimiento=async id=>{const a=window.inventarioCache.find(x=>x.id===id);if(!a?.pendienteIdentificacion)return;const arete=prompt('Arete definitivo (dejar vacío si solo tiene chip):','');if(arete===null)return;const chip=prompt('Chip RFID (opcional):','');if(chip===null)return;const ar=arete.trim(),ch=chip.trim();if(!ar&&!ch)return;if(!window.validarIdentidadAnimal(ar||ch,ch,a.finca||'Agua Clara',id))return;if(!confirm('Confirmar identificación de '+a.arete+' como '+(ar||ch)+'?'))return;try{await updateDoc(doc(db,'animales',id),{arete:ar||ch,chipRfid:ch,pendienteIdentificacion:false,fechaIdentificacion:window.hoyISO()});window.mostrarToast('Identificación actualizada.','success');}catch(e){window.mostrarToast('No se pudo actualizar la identificación.','error');}};
         // GUARDAR NUEVO ANIMAL
         const formAnimal = document.getElementById('form-animal');
         if (formAnimal) {
@@ -3420,6 +3435,7 @@ window.refrescarTodoElSistema = () => {
                 if(!arete&&!esNacimiento){window.mostrarToast('Indica el arete del animal.','error');return;}
                 if(esNacimiento&&!nacimiento)nacimiento=window.hoyISO();
                 if(!arete)arete=pendienteIdentificacion?'NAC-'+crypto.randomUUID().slice(0,12).toUpperCase():chipRfid;
+                if(!window.validarIdentidadAnimal(arete,chipRfid,finca))return;
                 const pesajes = peso > 0 ? [{ fecha: window.hoyISO(), peso }] : [];
 
                 await addDoc(collection(db, 'animales'), {
@@ -3529,6 +3545,7 @@ window.refrescarTodoElSistema = () => {
                 if (!animalFichaActual) return;
                 const lote = document.getElementById('f-lote-select').value;
                 const chipRfid = document.getElementById('f-chip-input').value.trim();
+                if(!window.validarIdentidadAnimal(animalFichaActual.arete,chipRfid,animalFichaActual.finca||'Agua Clara',animalFichaActual.id))return;
                 await updateDoc(doc(db, 'animales', animalFichaActual.id), { lote, chipRfid });
                 formLoteChip.style.display = 'none';
                 window.mostrarToast('Lote y Chip RFID actualizados.');
@@ -3575,7 +3592,7 @@ window.refrescarTodoElSistema = () => {
                     const madre=animalFichaActual, ar=document.getElementById('r-cria-arete').value.trim(),chip=document.getElementById('r-cria-chip').value.trim(),sexo=document.getElementById('r-cria-sexo').value, peso=parseFloat(document.getElementById('r-cria-peso').value)||0, viva=document.getElementById('r-cria-resultado').value==='viva';
                     const finca=madre.finca||'Agua Clara', pendiente=viva&&!ar&&!chip, codigo=ar||chip||'NAC-'+crypto.randomUUID().slice(0,12).toUpperCase();
                     if(viva&&!sexo){window.mostrarToast('Selecciona el sexo de la cría antes de guardar.','error');return;}
-                    if(viva&&window.inventarioCache.some(a=>a.finca===finca&&((ar&&a.arete===ar)||(chip&&a.chipRfid===chip)))){window.mostrarToast('Identificación ya registrada.','error');return;}
+                    if(viva&&!window.validarIdentidadAnimal(ar||chip,chip,finca))return;
                     const btn=formRepro.querySelector('button[type="submit"]');if(btn.disabled)return;btn.disabled=true;
                     try{
                         const refMadre=doc(db,'animales',madre.id),refCria=doc(db,'animales','nacimiento-'+madre.id+'-'+fecha);
