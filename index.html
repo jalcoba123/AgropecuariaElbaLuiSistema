@@ -841,7 +841,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
 
                                 <label>Lote<select id="filtro-lote-hato" aria-label="Lote" onchange="window.aplicarFiltroHato()"><option value="">Todos los lotes</option></select></label>
 <label>Categoría<select id="filtro-categoria" aria-label="Categoría" onchange="window.aplicarFiltroHato()"><option value="Todos">Todas las categorías</option><option value="Mautes">Mautes y mautas</option><option>Maute</option><option>Mauta</option><option value="Becerros">Becerros y becerras</option><option>Becerro</option><option>Becerra</option><option value="Vacas">Todas las vacas</option><option>Vaca Ordeño</option><option>Vaca Seca / Escampa</option><option>Novilla</option><option>Toro Reproductor</option></select></label>
-<label>Estado<select id="filtro-estado-hato" aria-label="Estado" onchange="window.aplicarFiltroHato()"><option value="activos">Activos</option><option value="todos">Todos los estados</option><option value="gestantes">Gestantes</option><option value="bajas">Bajas</option></select></label>
+<label>Estado<select id="filtro-estado-hato" aria-label="Estado" onchange="window.aplicarFiltroHato()"><option value="activos">Activos</option><option value="todos">Todos los estados</option><option value="gestantes">Gestantes</option><option value="bajas">Bajas</option><option value="identificacion">Pendientes de identificación</option></select></label>
 <button type="button" class="fin-secondary" onclick="document.getElementById('filtro-lote-hato').value='';document.getElementById('filtro-categoria').value='Todos';document.getElementById('filtro-estado-hato').value='activos';document.getElementById('buscador-hato').value='';window.aplicarFiltroHato()">Limpiar filtros</button></div>
 
                                 <div style="display: flex; gap: 5px; border-left: 2px solid #e2e8f0; padding-left: 10px;">
@@ -2119,7 +2119,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                 <input type="hidden" id="a-doc-id" value="">
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
                     <div class="form-field"><label>Finca</label><select id="a-finca-select"><option value="Agua Clara">Agua Clara</option><option value="El Sur">El Sur</option></select></div>
-                    <div class="form-field"><label>Arete / ID</label><input type="text" id="a-arete" required></div>
+                    <div class="form-field"><label>Arete / ID</label><input type="text" id="a-arete" placeholder="Opcional para nacimiento sin identificar"></div>
                 </div>
 
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -3254,7 +3254,7 @@ window.refrescarTodoElSistema = () => {
             const sinFecha = gestantes.filter(a => !a.partoPrevisto).length;
             window.kpiTexto('h-partos', proximos.length + (sinFecha ? ' · ' + sinFecha + ' sin fecha prevista' : ''));
             const nacidos = lista.filter(a => (a.origenAlta === 'Nacimiento en finca' || (!a.origenAlta && a.madre)) && enMes(a.nacimiento)).length;
-            window.kpiTexto('h-mov', ['Crías identificadas: ' + nacidos, 'Compras registradas: ' + compras, 'Ventas: ' + salidas.filter(a => a.tipoSalida?.startsWith('Venta')).length, 'Muertes: ' + muertesMes, 'Traslados externos: ' + salidas.filter(a => a.tipoSalida === 'Traslado').length].join('\n'));
+            window.kpiTexto('h-mov', ['Nacimientos registrados: ' + nacidos, 'Pendientes de identificación: ' + activos.filter(a=>a.pendienteIdentificacion).length, 'Compras registradas: ' + compras, 'Ventas: ' + salidas.filter(a => a.tipoSalida?.startsWith('Venta')).length, 'Muertes: ' + muertesMes, 'Traslados externos: ' + salidas.filter(a => a.tipoSalida === 'Traslado').length].join('\n'));
             const gdpProm = conteoGDP > 0 ? (sumaGDP / conteoGDP).toFixed(3) : '0.000';
 
             const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -3294,6 +3294,7 @@ window.refrescarTodoElSistema = () => {
                     : `<span style="color:#065f46; font-weight:600;">✅ Todo el rebaño activo reporta estado sanitario normal.</span>`;
             }
 
+            if(panelAlertas){for(const a of activos.filter(a=>a.pendienteIdentificacion)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Identificación pendiente · '+a.arete+' · '+a.finca;b.onclick=()=>window.identificarNacimiento(a.id);panelAlertas.append(b);}}
             // Próximos partos / secados
             const listSecado = document.getElementById('dash-list-secado');
             setText('dash-count-secado', proximos.length);
@@ -3337,6 +3338,7 @@ window.refrescarTodoElSistema = () => {
             const estado=document.getElementById('filtro-estado-hato').value, baja=a=>String(a.estado||'').includes('Baja');
             if(estado==='activos')lista=lista.filter(a=>!baja(a));
             if(estado==='bajas')lista=lista.filter(baja);
+            if(estado==='identificacion')lista=lista.filter(a=>!baja(a)&&a.pendienteIdentificacion);
             if(estado==='gestantes')lista=lista.filter(a=>!baja(a)&&String(a.estado||'').includes('Gestante'));
             if(ls.value)lista=lista.filter(a=>ls.value==='__sin_lote__'?!String(a.lote||'').trim():String(a.lote||'').trim()===ls.value);
             const grupos={Becerros:['Becerro','Becerra'],Mautes:['Maute','Mauta'],Vacas:['Vaca Ordeño','Vaca Seca / Escampa']};
@@ -3368,7 +3370,7 @@ window.refrescarTodoElSistema = () => {
                     <tr>
                         <td style="padding:10px; text-align:center;"><input type="checkbox" class="chk-animal" value="${a.id}"></td>
                         <td style="padding:10px;">
-                            <strong>#${a.arete}</strong> ${a.isTest ? '<span style="background:#fef3c7; color:#92400e; font-size:0.68rem; padding:1px 5px; border-radius:4px;">TEST</span>' : ''}
+                            <strong>#${a.arete}</strong> ${a.pendienteIdentificacion ? '<span style="color:#92400e;background:#fef3c7;padding:3px 6px;border-radius:6px">Pendiente de identificación</span>' : ''} ${a.isTest ? '<span style="background:#fef3c7; color:#92400e; font-size:0.68rem; padding:1px 5px; border-radius:4px;">TEST</span>' : ''}
                             <div style="font-size:0.76rem; color:#64748b;">📍 ${a.lote || 'General'} • ${a.finca || 'Agua Clara'} ${a.chipRfid ? '• 🏷️ ' + a.chipRfid : ''}</div>
                         </td>
                         <td style="padding:10px;">
@@ -3381,6 +3383,7 @@ window.refrescarTodoElSistema = () => {
                         </td>
                         <td style="padding:10px;">${badgeSalud}</td>
                         <td style="padding:10px; text-align:center; white-space:nowrap;">
+                            ${a.pendienteIdentificacion ? `<button type="button" class="btn-action" onclick="window.identificarNacimiento('${a.id}')">Identificar</button>` : ''}
                             <button type="button" onclick="window.abrirFichaAnimal('${a.id}')" style="background:#0ea5e9; color:white; border:none; padding:5px 9px; border-radius:6px; cursor:pointer; font-weight:700; font-size:0.78rem;" title="Ver Ficha Clínica">👁️ Ficha</button>
                             <button type="button" onclick="window.abrirModalNovedad('${a.id}', '${String(a.arete).replace(/'/g, "\\'")}')" style="background:#ffe4e6; color:#be123c; border:1px solid #fecdd3; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem;" title="Novedad Médica">🏥</button>
                         </td>
@@ -3393,27 +3396,33 @@ window.refrescarTodoElSistema = () => {
             document.querySelectorAll('.chk-animal').forEach(c => { c.checked = master.checked; });
         };
 
+        window.identificarNacimiento=async id=>{const a=window.inventarioCache.find(x=>x.id===id);if(!a?.pendienteIdentificacion)return;const arete=prompt('Arete definitivo (dejar vacío si solo tiene chip):','');if(arete===null)return;const chip=prompt('Chip RFID (opcional):','');if(chip===null)return;const ar=arete.trim(),ch=chip.trim();if(!ar&&!ch)return;if(window.inventarioCache.some(x=>x.id!==id&&x.finca===a.finca&&((ar&&x.arete===ar)||(ch&&x.chipRfid===ch)))){window.mostrarToast('Identificación ya utilizada en esta finca.','error');return;}if(!confirm('Confirmar identificación de '+a.arete+' como '+(ar||ch)+'?'))return;try{await updateDoc(doc(db,'animales',id),{arete:ar||ch,chipRfid:ch,pendienteIdentificacion:false,fechaIdentificacion:window.hoyISO()});window.mostrarToast('Identificación actualizada.','success');}catch(e){window.mostrarToast('No se pudo actualizar la identificación.','error');}};
         // GUARDAR NUEVO ANIMAL
         const formAnimal = document.getElementById('form-animal');
         if (formAnimal) {
             formAnimal.addEventListener('submit', async (e) => {
                 e.preventDefault();
-                const arete = document.getElementById('a-arete').value.trim();
+                let arete = document.getElementById('a-arete').value.trim();
                 const finca = document.getElementById('a-finca-select').value;
                 const lote = document.getElementById('a-lote').value || 'General';
                 const chipRfid = document.getElementById('a-chip-rfid').value.trim();
                 const categoria = document.getElementById('a-categoria').value;
                 const color = document.getElementById('a-color').value.trim();
-                const nacimiento = document.getElementById('a-nacimiento').value;
+                let nacimiento = document.getElementById('a-nacimiento').value;
                 const peso = parseFloat(document.getElementById('a-peso').value) || 0;
                 const padre = document.getElementById('a-padre').value.trim();
                 const madre = document.getElementById('a-madre').value.trim();
                 const estado = document.getElementById('a-estado').value;
 
+                const esNacimiento=document.getElementById('a-origen').value==='Nacimiento en finca';
+                const pendienteIdentificacion=esNacimiento&&!arete&&!chipRfid;
+                if(!arete&&!esNacimiento){window.mostrarToast('Indica el arete del animal.','error');return;}
+                if(esNacimiento&&!nacimiento)nacimiento=window.hoyISO();
+                if(!arete)arete=pendienteIdentificacion?'NAC-'+crypto.randomUUID().slice(0,12).toUpperCase():chipRfid;
                 const pesajes = peso > 0 ? [{ fecha: window.hoyISO(), peso }] : [];
 
                 await addDoc(collection(db, 'animales'), {
-                    arete, finca, lote, chipRfid, categoria, color, nacimiento,
+                    arete, finca, lote, chipRfid, categoria, color, nacimiento, pendienteIdentificacion, codigoProvisional:pendienteIdentificacion?arete:'',
                     origenAlta: document.getElementById("a-origen").value, fechaIngreso: document.getElementById("a-ingreso").value || window.hoyISO(),
                     pesoActual: peso,
                     pesajes,
