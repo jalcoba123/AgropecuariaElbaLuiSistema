@@ -2400,14 +2400,15 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                     </select>
                 </div>
                 <div id="div-parto-cria" style="display: none; background: white; padding: 10px; border-radius: 6px; margin-top: 8px;">
-                    <strong style="font-size: 0.8rem; color: #0369a1;">Registrar Cría Nacida (Opcional):</strong>
+                    <strong style="font-size: 0.8rem; color: #0369a1;">Cría nacida · se registra automáticamente:</strong>
                     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 6px;">
-                        <input type="text" id="r-cria-arete" placeholder="Arete Cría">
-                        <select id="r-cria-sexo">
+                        <input type="text" id="r-cria-arete" placeholder="Arete (opcional)">
+                        <select id="r-cria-sexo"><option value="">Sexo por confirmar</option>
                             <option value="Becerro">Becerro (M)</option>
                             <option value="Becerra">Becerra (H)</option>
                         </select>
-                        <input type="number" id="r-cria-peso" placeholder="Peso Kg">
+                        <input type="number" id="r-cria-peso" min="0" step="0.1" placeholder="Peso Kg (opcional)">
+                        <label>Resultado<select id="r-cria-resultado"><option value="viva">Cría viva</option><option value="muerta">Nacida muerta</option></select></label><input id="r-cria-chip" placeholder="Chip (opcional)">
                     </div>
                 </div>
                 <button type="submit" class="btn-action" style="width: 100%; margin-top: 10px; background: #0284c7;">Guardar Evento Reproductivo</button>
@@ -3571,28 +3572,24 @@ window.refrescarTodoElSistema = () => {
                 } else if (tipo === 'Parto') {
                     nuevoEstado = 'Vacía';
                     nuevaCategoria = 'Vaca Ordeño';
-                    const criaArete = document.getElementById('r-cria-arete').value.trim();
-                    const criaSexo = document.getElementById('r-cria-sexo').value;
-                    const criaPeso = parseFloat(document.getElementById('r-cria-peso').value) || 32;
-                    if (criaArete) {
-                        detalle = `Parto - Cría #${criaArete} (${criaSexo}, ${criaPeso} kg)`;
-                        await addDoc(collection(db, 'animales'), {
-                            arete: criaArete,
-                            finca: window.modoTestActivo ? 'Pruebas' : animalFichaActual.finca || 'Agua Clara',
-                            lote: animalFichaActual.lote || 'General',
-                            categoria: criaSexo,
-                            color: animalFichaActual.color || '',
-                            nacimiento: fecha, origenAlta: "Nacimiento en finca",
-                            pesoActual: criaPeso,
-                            pesajes: [{ fecha, peso: criaPeso }],
-                            madre: animalFichaActual.arete,
-                            estado: 'Activo/Creciendo',
-                            estadoSalud: '🟢 Sano',
-                            eventosRepro: [],
-                            isTest: window.modoTestActivo,
-                            creadoEn: serverTimestamp()
+                    const madre=animalFichaActual, ar=document.getElementById('r-cria-arete').value.trim(),chip=document.getElementById('r-cria-chip').value.trim(),sexo=document.getElementById('r-cria-sexo').value, peso=parseFloat(document.getElementById('r-cria-peso').value)||0, viva=document.getElementById('r-cria-resultado').value==='viva';
+                    const finca=madre.finca||'Agua Clara', pendiente=viva&&!ar&&!chip, codigo=ar||chip||'NAC-'+crypto.randomUUID().slice(0,12).toUpperCase();
+                    if(viva&&!sexo){window.mostrarToast('Selecciona el sexo de la cría antes de guardar.','error');return;}
+                    if(viva&&window.inventarioCache.some(a=>a.finca===finca&&((ar&&a.arete===ar)||(chip&&a.chipRfid===chip)))){window.mostrarToast('Identificación ya registrada.','error');return;}
+                    const btn=formRepro.querySelector('button[type="submit"]');if(btn.disabled)return;btn.disabled=true;
+                    try{
+                        const refMadre=doc(db,'animales',madre.id),refCria=doc(collection(db,'animales'));
+                        detalle=viva?'Parto - Cría #'+codigo+(pendiente?' (pendiente de identificación)':''):'Parto - Cría nacida muerta';
+                        await window.__GC_FB.runTransaction(db,async tx=>{
+                            const snap=await tx.get(refMadre);if(!snap.exists())throw Error('Madre no encontrada');
+                            const actual=snap.data(),eventos=actual.eventosRepro||[];
+                            if(eventos.some(e=>e.tipo==='Parto'&&e.fecha===fecha))throw Error('Ya existe un parto registrado en esta fecha.');
+                            if(viva)tx.set(refCria,{arete:codigo,chipRfid:chip,pendienteIdentificacion:pendiente,codigoProvisional:pendiente?codigo:'',finca,lote:madre.lote||'General',categoria:sexo,color:'',nacimiento:fecha,fechaIngreso:fecha,origenAlta:'Nacimiento en finca',pesoActual:peso,pesajes:peso>0?[{fecha,peso}]:[],madre:madre.arete,madreId:madre.id,estado:'Activo/Creciendo',estadoSalud:'🟢 Sano',eventosRepro:[],isTest:!!window.modoTestActivo,creadoEn:serverTimestamp()});
+                            tx.update(refMadre,{eventosRepro:[...eventos,{tipo,fecha,detalle,criaId:viva?refCria.id:'',resultadoCria:viva?'Viva':'Nacida muerta'}],estado:nuevoEstado,categoria:nuevaCategoria,partoPrevisto:''});
                         });
-                    }
+                        formRepro.reset();formRepro.style.display='none';window.mostrarToast(viva?'Parto y cría registrados.':'Parto registrado sin alta de cría viva.','success');window.abrirFichaAnimal(madre.id);
+                        try{await window.registrarBitacora('Inventario','Parto de '+madre.arete+': '+detalle);}catch{}
+                    }catch(err){window.mostrarToast('No se pudo registrar el parto: '+err.message,'error');}finally{btn.disabled=false;}return;
                 }
 
                 const eventosRepro = [...(animalFichaActual.eventosRepro || []), { tipo, fecha, detalle }];
