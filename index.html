@@ -2479,7 +2479,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
     <script type="module">
         import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-auth.js";
-        import { getFirestore, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc, query, orderBy, where, serverTimestamp, onSnapshot, enableMultiTabIndexedDbPersistence, getDocFromCache, getDocsFromCache, writeBatch, runTransaction, waitForPendingWrites } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
+        import { getFirestore, collection, doc, addDoc, getDoc, getDocs, updateDoc, deleteDoc, setDoc, query, orderBy, where, serverTimestamp, onSnapshot, enableMultiTabIndexedDbPersistence, getDocFromCache, getDocsFromCache, writeBatch, runTransaction, arrayUnion, waitForPendingWrites } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-firestore.js";
         import { getStorage, ref, uploadBytesResumable, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/10.9.0/firebase-storage.js";
 
         const firebaseConfig = {
@@ -2534,7 +2534,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
             await saveLocally(reference, () => batch.commit());
         }
 
-        window.__GC_FB = { app, auth, db, runTransaction, storage, guardarOperacion, collection, doc, addDoc: guardarNuevo, getDoc: r => navigator.onLine ? getDoc(r) : getDocFromCache(r), getDocs: q => navigator.onLine ? getDocs(q) : getDocsFromCache(q), updateDoc: (r, data) => saveLocally(r, () => updateDoc(r, data)), deleteDoc, setDoc: (r, ...args) => saveLocally(r, () => setDoc(r, ...args)), query, orderBy, where, serverTimestamp, onSnapshot, ref, uploadBytesResumable, getDownloadURL, deleteObject };
+        window.__GC_FB = { app, auth, db, runTransaction, writeBatch, arrayUnion, saveLocally, storage, guardarOperacion, collection, doc, addDoc: guardarNuevo, getDoc: r => navigator.onLine ? getDoc(r) : getDocFromCache(r), getDocs: q => navigator.onLine ? getDocs(q) : getDocsFromCache(q), updateDoc: (r, data) => saveLocally(r, () => updateDoc(r, data)), deleteDoc, setDoc: (r, ...args) => saveLocally(r, () => setDoc(r, ...args)), query, orderBy, where, serverTimestamp, onSnapshot, ref, uploadBytesResumable, getDownloadURL, deleteObject };
 
         // ESTADO GLOBAL DEL ERP
         window.fincaActual = localStorage.getItem('gc_modo_test') === 'true'
@@ -3578,16 +3578,24 @@ window.refrescarTodoElSistema = () => {
                     if(viva&&window.inventarioCache.some(a=>a.finca===finca&&((ar&&a.arete===ar)||(chip&&a.chipRfid===chip)))){window.mostrarToast('Identificación ya registrada.','error');return;}
                     const btn=formRepro.querySelector('button[type="submit"]');if(btn.disabled)return;btn.disabled=true;
                     try{
-                        const refMadre=doc(db,'animales',madre.id),refCria=doc(collection(db,'animales'));
+                        const refMadre=doc(db,'animales',madre.id),refCria=doc(db,'animales','nacimiento-'+madre.id+'-'+fecha);
                         detalle=viva?'Parto - Cría #'+codigo+(pendiente?' (pendiente de identificación)':''):'Parto - Cría nacida muerta';
-                        await window.__GC_FB.runTransaction(db,async tx=>{
+                        const fb=window.__GC_FB;
+                        if(navigator.onLine){await fb.runTransaction(db,async tx=>{
                             const snap=await tx.get(refMadre);if(!snap.exists())throw Error('Madre no encontrada');
                             const actual=snap.data(),eventos=actual.eventosRepro||[];
                             if(eventos.some(e=>e.tipo==='Parto'&&e.fecha===fecha))throw Error('Ya existe un parto registrado en esta fecha.');
                             if(viva)tx.set(refCria,{arete:codigo,chipRfid:chip,pendienteIdentificacion:pendiente,codigoProvisional:pendiente?codigo:'',finca,lote:madre.lote||'General',categoria:sexo,color:'',nacimiento:fecha,fechaIngreso:fecha,origenAlta:'Nacimiento en finca',pesoActual:peso,pesajes:peso>0?[{fecha,peso}]:[],madre:madre.arete,madreId:madre.id,estado:'Activo/Creciendo',estadoSalud:'🟢 Sano',eventosRepro:[],isTest:!!window.modoTestActivo,creadoEn:serverTimestamp()});
                             tx.update(refMadre,{eventosRepro:[...eventos,{tipo,fecha,detalle,criaId:viva?refCria.id:'',resultadoCria:viva?'Viva':'Nacida muerta'}],estado:nuevoEstado,categoria:nuevaCategoria,partoPrevisto:''});
-                        });
-                        formRepro.reset();formRepro.style.display='none';window.mostrarToast(viva?'Parto y cría registrados.':'Parto registrado sin alta de cría viva.','success');window.abrirFichaAnimal(madre.id);
+                        });}else{
+                            const actual=await fb.getDoc(refMadre);if(!actual.exists())throw Error('La ficha de la madre no está disponible sin conexión.');
+                            if((actual.data().eventosRepro||[]).some(e=>e.tipo==='Parto'&&e.fecha===fecha))throw Error('Ya existe un parto registrado en esta fecha.');
+                            const tx=fb.writeBatch(db);
+                            if(viva)tx.set(refCria,{arete:codigo,chipRfid:chip,pendienteIdentificacion:pendiente,codigoProvisional:pendiente?codigo:'',finca,lote:madre.lote||'General',categoria:sexo,color:'',nacimiento:fecha,fechaIngreso:fecha,origenAlta:'Nacimiento en finca',pesoActual:peso,pesajes:peso>0?[{fecha,peso}]:[],madre:madre.arete,madreId:madre.id,estado:'Activo/Creciendo',estadoSalud:'🟢 Sano',eventosRepro:[],isTest:!!window.modoTestActivo,creadoEn:serverTimestamp()});
+                            tx.update(refMadre,{eventosRepro:fb.arrayUnion({tipo,fecha,detalle,criaId:viva?refCria.id:'',resultadoCria:viva?'Viva':'Nacida muerta'}),estado:nuevoEstado,categoria:nuevaCategoria,partoPrevisto:''});
+                            await fb.saveLocally(refMadre,()=>tx.commit());
+                        }
+                        formRepro.reset();formRepro.style.display='none';window.mostrarToast(navigator.onLine?(viva?'Parto y cría registrados.':'Parto registrado sin alta de cría viva.'):'Parto guardado en el dispositivo. Pendiente de sincronización.','success');window.abrirFichaAnimal(madre.id);
                         try{await window.registrarBitacora('Inventario','Parto de '+madre.arete+': '+detalle);}catch{}
                     }catch(err){window.mostrarToast('No se pudo registrar el parto: '+err.message,'error');}finally{btn.disabled=false;}return;
                 }
