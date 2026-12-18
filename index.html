@@ -841,7 +841,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
 
                                 <label>Lote<select id="filtro-lote-hato" aria-label="Lote" onchange="window.aplicarFiltroHato()"><option value="">Todos los lotes</option></select></label>
 <label>Categoría<select id="filtro-categoria" aria-label="Categoría" onchange="window.aplicarFiltroHato()"><option value="Todos">Todas las categorías</option><option value="Mautes">Mautes y mautas</option><option>Maute</option><option>Mauta</option><option value="Becerros">Becerros y becerras</option><option>Becerro</option><option>Becerra</option><option value="Vacas">Todas las vacas</option><option>Vaca Ordeño</option><option>Vaca Seca / Escampa</option><option>Novilla</option><option>Toro Reproductor</option></select></label>
-<label>Estado<select id="filtro-estado-hato" aria-label="Estado" onchange="window.aplicarFiltroHato()"><option value="activos">Activos</option><option value="todos">Todos los estados</option><option value="gestantes">Gestantes</option><option value="bajas">Bajas</option><option value="identificacion">Pendientes de identificación</option></select></label>
+<label>Estado<select id="filtro-estado-hato" aria-label="Estado" onchange="window.aplicarFiltroHato()"><option value="activos">Activos</option><option value="todos">Todos los estados</option><option value="gestantes">Gestantes</option><option value="bajas">Bajas</option><option value="identificacion">Pendientes de identificación</option><option value="manipulacion">Pendientes de manipulación</option></select></label>
 <button type="button" class="fin-secondary" onclick="document.getElementById('filtro-lote-hato').value='';document.getElementById('filtro-categoria').value='Todos';document.getElementById('filtro-estado-hato').value='activos';document.getElementById('buscador-hato').value='';window.aplicarFiltroHato()">Limpiar filtros</button></div>
 
                                 <div style="display: flex; gap: 5px; border-left: 2px solid #e2e8f0; padding-left: 10px;">
@@ -3310,6 +3310,7 @@ window.refrescarTodoElSistema = () => {
                     : `<span style="color:#065f46; font-weight:600;">✅ Todo el rebaño activo reporta estado sanitario normal.</span>`;
             }
 
+            if(panelAlertas){for(const a of activos.filter(a=>a.manipulacionPendiente?.activa)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Manipulación · '+a.arete+' · '+a.manipulacionPendiente.motivo;b.onclick=()=>window.abrirFichaAnimal(a.id);panelAlertas.append(b);}}
             if(panelAlertas){for(const a of activos.filter(a=>a.pendienteIdentificacion)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Identificación pendiente · '+a.arete+' · '+a.finca;b.onclick=()=>window.identificarNacimiento(a.id);panelAlertas.append(b);}}
             // Próximos partos / secados
             const listSecado = document.getElementById('dash-list-secado');
@@ -3327,7 +3328,7 @@ window.refrescarTodoElSistema = () => {
                 const dias = b.nacimiento ? Math.floor((hoy - new Date(b.nacimiento)) / 86400000) : 0;
                 return pesoOk || dias >= 210;
             });
-            window.kpiTexto('dash-alertas', new Set([...enfermos,...proximos,...destetables].map(a=>a.id)).size);
+            window.kpiTexto('dash-alertas', new Set([...enfermos,...proximos,...destetables,...activos.filter(a=>a.manipulacionPendiente?.activa)].map(a=>a.id)).size);
             const listDestete = document.getElementById('dash-list-destete');
             setText('dash-count-destete', destetables.length);
             if (listDestete) {
@@ -3354,6 +3355,7 @@ window.refrescarTodoElSistema = () => {
             const estado=document.getElementById('filtro-estado-hato').value, baja=a=>String(a.estado||'').includes('Baja');
             if(estado==='activos')lista=lista.filter(a=>!baja(a));
             if(estado==='bajas')lista=lista.filter(baja);
+            if(estado==='manipulacion')lista=lista.filter(a=>!baja(a)&&a.manipulacionPendiente?.activa);
             if(estado==='identificacion')lista=lista.filter(a=>!baja(a)&&a.pendienteIdentificacion);
             if(estado==='gestantes')lista=lista.filter(a=>!baja(a)&&String(a.estado||'').includes('Gestante'));
             if(ls.value)lista=lista.filter(a=>ls.value==='__sin_lote__'?!String(a.lote||'').trim():String(a.lote||'').trim()===ls.value);
@@ -3386,7 +3388,7 @@ window.refrescarTodoElSistema = () => {
                     <tr>
                         <td style="padding:10px; text-align:center;"><input type="checkbox" class="chk-animal" value="${a.id}"></td>
                         <td style="padding:10px;">
-                            <strong>#${a.arete}</strong> ${a.pendienteIdentificacion ? '<span style="color:#92400e;background:#fef3c7;padding:3px 6px;border-radius:6px">Pendiente de identificación</span>' : ''} ${a.isTest ? '<span style="background:#fef3c7; color:#92400e; font-size:0.68rem; padding:1px 5px; border-radius:4px;">TEST</span>' : ''}
+                            <strong>#${a.arete}</strong> ${a.manipulacionPendiente?.activa ? '<span style="color:#92400e;background:#fef3c7;padding:3px 6px;border-radius:6px">Manipulación pendiente</span>' : ''} ${a.pendienteIdentificacion ? '<span style="color:#92400e;background:#fef3c7;padding:3px 6px;border-radius:6px">Pendiente de identificación</span>' : ''} ${a.isTest ? '<span style="background:#fef3c7; color:#92400e; font-size:0.68rem; padding:1px 5px; border-radius:4px;">TEST</span>' : ''}
                             <div style="font-size:0.76rem; color:#64748b;">📍 ${a.lote || 'General'} • ${a.finca || 'Agua Clara'} ${a.chipRfid ? '• 🏷️ ' + a.chipRfid : ''}</div>
                         </td>
                         <td style="padding:10px;">
@@ -3399,6 +3401,7 @@ window.refrescarTodoElSistema = () => {
                         </td>
                         <td style="padding:10px;">${badgeSalud}</td>
                         <td style="padding:10px; text-align:center; white-space:nowrap;">
+                            ${!String(a.estado||'').includes('Baja') ? `<button type="button" class="fin-secondary" onclick="window.gestionarManipulacion('${a.id}')">${a.manipulacionPendiente?.activa?'Resolver pendiente':'Marcar pendiente'}</button>` : ''}
                             ${a.pendienteIdentificacion ? `<button type="button" class="btn-action" onclick="window.identificarNacimiento('${a.id}')">Identificar</button>` : ''}
                             <button type="button" onclick="window.abrirFichaAnimal('${a.id}')" style="background:#0ea5e9; color:white; border:none; padding:5px 9px; border-radius:6px; cursor:pointer; font-weight:700; font-size:0.78rem;" title="Ver Ficha Clínica">👁️ Ficha</button>
                             <button type="button" onclick="window.abrirModalNovedad('${a.id}', '${String(a.arete).replace(/'/g, "\\'")}')" style="background:#ffe4e6; color:#be123c; border:1px solid #fecdd3; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem;" title="Novedad Médica">🏥</button>
@@ -3412,7 +3415,24 @@ window.refrescarTodoElSistema = () => {
             document.querySelectorAll('.chk-animal').forEach(c => { c.checked = master.checked; });
         };
 
-        window.identificarNacimiento=async id=>{const a=window.inventarioCache.find(x=>x.id===id);if(!a?.pendienteIdentificacion)return;const arete=prompt('Arete definitivo (dejar vacío si solo tiene chip):','');if(arete===null)return;const chip=prompt('Chip RFID (opcional):','');if(chip===null)return;const ar=arete.trim(),ch=chip.trim();if(!ar&&!ch)return;if(!window.validarIdentidadAnimal(ar||ch,ch,a.finca||'Agua Clara',id))return;if(!confirm('Confirmar identificación de '+a.arete+' como '+(ar||ch)+'?'))return;try{await updateDoc(doc(db,'animales',id),{arete:ar||ch,chipRfid:ch,pendienteIdentificacion:false,fechaIdentificacion:window.hoyISO()});window.mostrarToast('Identificación actualizada.','success');}catch(e){window.mostrarToast('No se pudo actualizar la identificación.','error');}};
+        window.gestionarManipulacion=async id=>{
+ const a=window.inventarioCache.find(x=>x.id===id);if(!a||String(a.estado||'').includes('Baja'))return;
+ const fb=window.__GC_FB, anterior=a.manipulacionPendiente, fecha=new Date().toISOString();
+ let cambios;
+ if(anterior?.activa){
+ const nota=prompt('Pendiente: '+anterior.motivo+' | '+(anterior.observaciones||'')+'\nIndica el trabajo realizado para cerrar la alerta:','');
+ if(!nota?.trim())return;
+ cambios={manipulacionPendiente:{...anterior,activa:false,resueltoEn:fecha,resolucion:nota.trim()},historialManipulacion:fb.arrayUnion({...anterior,activa:false,resueltoEn:fecha,resolucion:nota.trim()})};
+ }else{
+ const motivo=prompt('Motivo de manipulación (ej. Verificar chip RFID, pesaje, revisión sanitaria):','Verificar chip RFID');if(!motivo?.trim())return;
+ const prioridad=prompt('Prioridad: Alta, Media o Baja','Media');if(prioridad===null)return;
+ const p=prioridad.trim().toLowerCase();if(!['alta','media','baja'].includes(p)){window.mostrarToast('Prioridad inválida.','error');return;}
+ const observaciones=prompt('Observaciones adicionales:','');if(observaciones===null)return;
+ cambios={manipulacionPendiente:{activa:true,motivo:motivo.trim(),prioridad:p,observaciones:observaciones.trim(),fecha}};
+ }
+ try{await fb.updateDoc(fb.doc(fb.db,'animales',id),cambios);window.mostrarToast(anterior?.activa?'Manipulación resuelta.':'Manipulación pendiente registrada.','success');}catch(e){window.mostrarToast('No se pudo guardar: '+e.message,'error');}
+};
+window.identificarNacimiento=async id=>{const a=window.inventarioCache.find(x=>x.id===id);if(!a?.pendienteIdentificacion)return;const arete=prompt('Arete definitivo (dejar vacío si solo tiene chip):','');if(arete===null)return;const chip=prompt('Chip RFID (opcional):','');if(chip===null)return;const ar=arete.trim(),ch=chip.trim();if(!ar&&!ch)return;if(!window.validarIdentidadAnimal(ar||ch,ch,a.finca||'Agua Clara',id))return;if(!confirm('Confirmar identificación de '+a.arete+' como '+(ar||ch)+'?'))return;try{await updateDoc(doc(db,'animales',id),{arete:ar||ch,chipRfid:ch,pendienteIdentificacion:false,fechaIdentificacion:window.hoyISO()});window.mostrarToast('Identificación actualizada.','success');}catch(e){window.mostrarToast('No se pudo actualizar la identificación.','error');}};
         // GUARDAR NUEVO ANIMAL
         const formAnimal = document.getElementById('form-animal');
         if (formAnimal) {
@@ -3471,6 +3491,12 @@ window.refrescarTodoElSistema = () => {
             document.getElementById('f-estado').textContent = animal.estado || '--';
             document.getElementById('f-lote').textContent = animal.lote || 'General';
             document.getElementById('f-chip-rfid').textContent = animal.chipRfid || 'Sin chip';
+            const chipBox=document.getElementById('f-chip-rfid').parentElement;
+            document.getElementById('f-manipulacion')?.remove();
+            const mp=document.createElement('div');mp.id='f-manipulacion';mp.style.cssText='grid-column:1/-1;padding:10px;border:1px solid var(--border-light);border-radius:8px';
+            const info=document.createElement('div');const pend=animal.manipulacionPendiente;info.textContent=pend?.activa?'Pendiente: '+pend.motivo+' · Prioridad '+pend.prioridad+' · '+pend.observaciones:'Sin manipulación pendiente';mp.append(info);
+            if(!String(animal.estado||'').includes('Baja')){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent=pend?.activa?'Resolver pendiente':'Marcar pendiente';b.onclick=()=>window.gestionarManipulacion(animal.id);mp.append(b);}
+            for(const h of (animal.historialManipulacion||[]).slice(-5).reverse()){const d=document.createElement('div');d.textContent='Resuelto: '+h.motivo+' · '+h.resolucion+' · '+String(h.resueltoEn||'').slice(0,10);mp.append(d);}chipBox.after(mp);
             document.getElementById('f-padre').textContent = animal.padre || '--';
             document.getElementById('f-madre').textContent = animal.madre || '--';
 
