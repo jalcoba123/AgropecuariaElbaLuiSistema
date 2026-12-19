@@ -12,7 +12,7 @@ documentos:[['categorias','Categorías documentales'],['vencen','Categorías con
 bitacora:[['eventos','Eventos preferidos'],['periodo','Período inicial']]
 };
 schemas.personal=[['cargos','Cargos de trabajadores'],['conceptos','Conceptos de remuneración'],['liquidacion','Frecuencia de liquidación']];
-schemas.finanzas=schemas.finanzas.filter(x=>!['cargos','liquidacion','factura','dashboard'].includes(x[0]));
+schemas.finanzas=schemas.finanzas.filter(x=>!['ingresos','gastos','inversiones','cargos','liquidacion','factura','dashboard'].includes(x[0]));
 schemas.hato=schemas.hato.filter(x=>x[0]!=='categorias');
 schemas.dashboard=[['kpis','Indicadores visibles','checks'],['alertas','Paneles de alertas visibles','checks']];
 schemas.potreros.push(['vista','Vista inicial del mapa','choice']);
@@ -25,7 +25,7 @@ const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=
 const personal=m=>m==='dashboard'||m==='bitacora';
 function ref(m,f){const b=window.__GC_FB;return b.doc(b.db,'configuracion','ajustes_modulo_'+m+'_'+f+(personal(m)?'_'+b.auth.currentUser.uid:''))}
 async function load(m,f){const b=window.__GC_FB;if(!b?.auth.currentUser||!f||f==='Global')return {};const k=key(m,f);const snap=await b.getDoc(ref(m,f));const data=snap.exists()?snap.data():{};cache.set(k,data);if(m==='dashboard')aplicarControl(data);return data}
-function panel(m){const box=el('section','campo-panel ajustes-panel');const nombres={dashboard:'Torre de Control',hato:'Hato y Sanidad',lecheria:'Lechería y Raciones',alimentacion:'Alimentación',palma:'Palma y Agronomía',potreros:'Potreros',operaciones:'Operaciones y Activos',finanzas:'Finanzas y trabajadores',documentos:'Documentos y Planillas',bitacora:'Bitácora General',personal:'Recursos Humanos'};box.append(el('h3','','Ajustes · '+nombres[m]),el('p','campo-note',m==='potreros'?'Los valores se aplican a nuevos ciclos y avisos GPS.':'Configuración por finca. Los catálogos de esta pantalla son propuestas guardadas; todavía no sustituyen los catálogos operativos.'));
+function panel(m){const box=el('section','campo-panel ajustes-panel');const nombres={dashboard:'Torre de Control',hato:'Hato y Sanidad',lecheria:'Lechería y Raciones',alimentacion:'Alimentación',palma:'Palma y Agronomía',potreros:'Potreros',operaciones:'Operaciones y Activos',finanzas:'Finanzas y trabajadores',documentos:'Documentos y Planillas',bitacora:'Bitácora General',personal:'Recursos Humanos'};box.append(el('h3','','Ajustes · '+nombres[m]),el('p','campo-note',m==='finanzas'?'Otras preferencias por finca. Las formas de pago y grupos de capital se guardan como referencia.':m==='potreros'?'Los valores se aplican a nuevos ciclos y avisos GPS.':'Configuración por finca. Los catálogos de esta pantalla son propuestas guardadas; todavía no sustituyen los catálogos operativos.'));
 const form=el('form',''), fields=el('fieldset',''), status=el('p','campo-note');status.setAttribute('role','status');fields.disabled=true;const inputs={};
 for(const [id,label,type] of schemas[m]){
 if(type==='checks'){const wrap=el('div','ajustes-lista'),title=el('strong','',label);wrap.append(title);const checks=Object.entries(checksets[id]).map(([v,name])=>{const l=el('label','ajustes-check'),c=el('input');c.type='checkbox';c.value=v;c.checked=true;l.append(c,document.createTextNode(name));wrap.append(l);return c;});fields.append(wrap);inputs[id]={get value(){return checks.filter(c=>c.checked).map(c=>c.value)},set value(v){checks.forEach(c=>c.checked=!Array.isArray(v)||v.includes(c.value))}};continue;}
