@@ -511,7 +511,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
     <script defer src="./potreros.js?v=31"></script>
     <script defer src="./campo-mod.js?v=23"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=21">
-    <script defer src="./ajustes-modulos.js?v=6"></script>
+    <script defer src="./ajustes-modulos.js?v=7"></script>
     <script defer src="./fin-act.js?v=41"></script>
 <style id="rrhh-dialog-fix">
 #tab-personal dialog.fin-dialog{background:#fff!important;color:#0f172a!important;opacity:1!important;max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:14px;padding:16px;width:min(680px,calc(100vw - 24px));}
@@ -734,27 +734,27 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                     </div>
 
                     <div style="background: white; border-radius: 12px; border: 1px solid var(--border-light); padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-                        <div style="border-bottom: 2px solid #bbf7d0; padding-bottom: 10px; margin-bottom: 15px;">
-                            <h3 style="color: var(--green-dark); margin: 0; font-size: 1.1rem;">📅 Calendario Sanitario Anual</h3>
-                            <p style="margin: 5px 0 0 0; font-size: 0.8rem; color: var(--text-muted);">Programa preventivo oficial de Agropecuaria ElbaLui.</p>
-                        </div>
-                        <div style="display: flex; flex-direction: column; gap: 12px;">
-                            <div style="background: #f8fafc; border-left: 4px solid #ef4444; padding: 12px; border-radius: 4px;">
-                                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-                                    <strong style="color: #1e293b; font-size: 0.9rem;">Vacunación Fiebre Aftosa & Rabia</strong>
-                                    <span style="font-size: 0.8rem; color: #ef4444; font-weight: bold;">Mayo y Noviembre</span>
-                                </div>
-                                <p style="margin: 0; font-size: 0.8rem; color: var(--text-muted);">Aplicación obligatoria a todo el rebaño y registro en manga.</p>
-                            </div>
-                            <div style="background: #f8fafc; border-left: 4px solid #0ea5e9; padding: 12px; border-radius: 4px;">
-                                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-                                    <strong style="color: #1e293b; font-size: 0.9rem;">Clostridiosis (8 Vías) & Desparasitación</strong>
-                                    <span style="font-size: 0.8rem; color: #0284c7; font-weight: bold;">Trimestral</span>
-                                </div>
-                                <p style="margin: 0; font-size: 0.8rem; color: var(--text-muted);">Refuerzo en becerros destetados, mautes en levante y vientres.</p>
-                            </div>
-                        </div>
-                        <button onclick="switchTab('hato')" style="width: 100%; margin-top: 15px; background: white; border: 1px solid var(--green-primary); color: var(--green-dark); padding: 8px; border-radius: 6px; cursor: pointer; font-weight: 600;">Ir a Ejecutar Vacunación Masiva 💉</button>
+<h3>Calendario sanitario y pesajes</h3><div id="plan-dash"></div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                     </div>
                 </div>
             </div>
@@ -970,7 +970,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                                 <label style="font-weight: bold; color: #0f172a; display: block; font-size: 0.85rem; margin-bottom: 5px;">⚙️ Modo de Trabajo en Manga:</label>
                                 <select id="manga-modo-operacion" onchange="window.cambiarModoManga(this.value)" style="padding: 8px; border-radius: 6px; border: 2px solid #0ea5e9; font-weight: bold; color: #0369a1; background: #f0f9ff;">
                                     <option value="conteo">📊 Modo Conteo & Expediente (Ver Ficha)</option>
-                                    <option value="rafaga">⚡ Modo Ráfaga (Vacunación Masiva Automática)</option>
+                                    <option value="rafaga">⚡ Modo Ráfaga (Vacunación Masiva Automática)</option><option value="plan">Ejecutar protocolo</option>
                                 </select>
                             </div>
 
@@ -988,7 +988,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                             </div>
                         </div>
 
-                        <div id="manga-alerta-banner" style="display: none; background: #fef2f2; border: 2px solid #ef4444; color: #991b1b; padding: 12px; border-radius: 8px; font-weight: bold; text-align: center; margin-bottom: 15px; font-size: 1.1rem;">
+<div id="plan-manga" hidden></div>                        <div id="manga-alerta-banner" style="display: none; background: #fef2f2; border: 2px solid #ef4444; color: #991b1b; padding: 12px; border-radius: 8px; font-weight: bold; text-align: center; margin-bottom: 15px; font-size: 1.1rem;">
                             ⚠️ ALERTA EN MANGA
                         </div>
 
@@ -1130,25 +1130,25 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
 
                 <!-- SUB-PÁGINA 4: CALENDARIO DE ACTIVIDADES -->
                 <div id="subtab-calendario" class="modulo-hato" style="display: none;">
-                    <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
-                        <h3 style="color: var(--green-dark); margin-top: 0; border-bottom: 2px solid #bbf7d0; padding-bottom: 10px;">📅 Calendario Anual de Actividades Sanitarias y Operativas</h3>
-                        <p style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 20px;">Programación oficial de vacunaciones, baños, desparasitaciones y labores en Agropecuaria ElbaLui.</p>
+<h3>Plan sanitario y pesajes</h3><p>Abre una actividad para consultar vencimientos por animal. Los registros de protocolos requieren conexión.</p><div id="plan-cal"></div>
 
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 15px;">
-                            <div style="background: #f8fafc; border-left: 4px solid #ef4444; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0;">
-                                <strong style="color: #1e293b; font-size: 0.95rem;">Mayo & Noviembre</strong>
-                                <p style="margin: 5px 0 0 0; font-size: 0.85rem; color: var(--text-muted);">Vacunación oficial obligatoria contra Fiebre Aftosa y Rabia bovina.</p>
-                            </div>
-                            <div style="background: #f8fafc; border-left: 4px solid #3b82f6; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0;">
-                                <strong style="color: #1e293b; font-size: 0.95rem;">Trimestral</strong>
-                                <p style="margin: 5px 0 0 0; font-size: 0.85rem; color: var(--text-muted);">Control de parásitos internos y externos (Ivermectina / baños).</p>
-                            </div>
-                            <div style="background: #f8fafc; border-left: 4px solid #eab308; padding: 15px; border-radius: 6px; border: 1px solid #e2e8f0;">
-                                <strong style="color: #1e293b; font-size: 0.95rem;">Permanente / Mensual</strong>
-                                <p style="margin: 5px 0 0 0; font-size: 0.85rem; color: var(--text-muted);">Palpaciones de control, pesajes en balanza y revisión de lotes listos para destete.</p>
-                            </div>
-                        </div>
-                    </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                 </div>
 
                 <!-- SUB-PÁGINA 5: PLANIFICACIÓN BOVINA (MOVIMIENTO DE REBAÑO DINÁMICO) -->
@@ -3044,7 +3044,214 @@ window.aplicarReglasHato=()=>{
     }
     window.actualizarKPIsDashboard?.();
 };
-const reglasBase={kgDestete:170,diasDestete:210,diasChipMes:30,diasPeso:30,diasAbierta:90,diasDiagnostico:45,diasGestacion:283,diasTarea:7};
+const planEl=id=>document.getElementById(id);
+const fincaPlan=a=>window.esRegistroPrueba(a)?'Pruebas':a.finca||'Agua Clara';
+const planPeso={id:'peso90',nombre:'Pesaje',peso:true,activo:true,categorias:['Maute','Mauta'],lote:'',intervalo:90,unidad:'dias',aviso:15,segundo:7,inicio:'',modo:'individual'};
+let catalogosPlan={},seleccionPlan='',filasPlan=[],scopePlan='',diaPlan='';
+function planesFinca(f){
+    const lista=catalogosPlan[f]||[];
+    return lista.some(p=>p.id===planPeso.id)?lista:[planPeso,...lista];
+}
+function avanzarPlan(p,desde,n=1){
+    if(p.unidad==='dias')return window.fechaMasDias(desde,n*p.intervalo);
+    const d=new Date(desde+'T12:00:00Z'),dia=d.getUTCDate();
+    d.setUTCMonth(d.getUTCMonth()+n*p.intervalo,1);
+    const fin=new Date(d);fin.setUTCMonth(fin.getUTCMonth()+1,0);
+    d.setUTCDate(Math.min(dia,fin.getUTCDate()));
+    return d.toISOString().slice(0,10);
+}
+function evaluarPlan(p,a,hoy){
+    if(!p||!p.activo||String(a.estado).includes('Baja')||(p.lote&&p.lote!==(a.lote||'General'))||
+        (p.categorias.length&&!p.categorias.includes(a.categoria)))return null;
+    const edad=diasHato(a.nacimiento,hoy);
+    if((p.min||p.max)&&(edad==null||edad<p.min||(p.max&&edad>p.max)))return null;
+    const ultima=p.peso?serieHato(a).at(-1)?.fecha:(a.eventosRepro||[]).filter(e=>e.planId===p.id&&e.fecha<=hoy).map(e=>e.fecha).sort().at(-1);
+    let fecha=ultima?avanzarPlan(p,ultima):p.inicio||a.fechaIngreso||a.nacimiento||hoy;
+    if(p.inicio&&fecha<p.inicio)fecha=p.inicio;
+    if(p.modo==='lote'){
+        // Una jornada común. Los ausentes conservan el primer vencimiento incumplido.
+        const base=ultima?window.fechaMasDias(ultima,Math.min(p.aviso,Math.floor(p.intervalo*(p.unidad==='dias'?1:28)/2))):'';
+        const desde=base||((a.fechaIngreso||'')>p.inicio?window.fechaMasDias(a.fechaIngreso,-1):'');
+        let n=0;
+        if(desde>=p.inicio){
+            const dif=p.unidad==='dias'?diasHato(p.inicio,desde):(Number(desde.slice(0,4))-Number(p.inicio.slice(0,4)))*12+Number(desde.slice(5,7))-Number(p.inicio.slice(5,7));
+            n=Math.floor(dif/p.intervalo);
+            if(avanzarPlan(p,p.inicio,n)<=desde)n++;
+        }
+        fecha=avanzarPlan(p,p.inicio,n);
+    }
+    const dias=diasHato(hoy,fecha);
+    const estado=dias<0?'Vencido':dias===0?'Hoy':dias<=p.segundo?'Segundo aviso':dias<=p.aviso?'Próximo':'Programado';
+    return {a,p,fecha,dias,ultima,estado,f:fincaPlan(a)};
+}
+function avisoPeso(a){
+    const r=evaluarPlan(planesFinca(fincaPlan(a)).find(x=>x.peso),a,window.hoyISO());
+    return r?r.estado+' · '+r.fecha:'';
+}
+function pn(tag,t='',cl=''){const el=document.createElement(tag);el.textContent=t;el.className=cl;return el}
+function pb(t,fn){const b=pn('button',t,'fin-secondary');b.type='button';b.onclick=fn;return b}
+function abrirPlanTab(id){
+    window.switchTab('hato');
+    const b=[...document.querySelectorAll('.tabs-hato-container button')].find(x=>id==='ajustes'?x.textContent.includes('Ajustes'):x.getAttribute('onclick')?.includes(id));
+    b?.click();
+}
+function editarPlan(p){
+    const f=window.fincaActual,fb=window.__GC_FB,usuario=fb.auth.currentUser?.uid;
+    if(f==='Global'||!usuario)return;
+    const viejo=p,base=JSON.stringify(catalogosPlan[f]||[]);
+    p=p||{id:crypto.randomUUID(),categorias:[],activo:true,inicio:window.hoyISO(),aviso:15,segundo:7};
+    const dialog=pn('dialog'),form=pn('form'),campos={};
+    dialog.style.cssText='width:min(610px,94vw);max-height:88vh;overflow:auto;border:0;border-radius:16px;padding:18px;color:#153930';
+    form.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:12px';
+    dialog.append(pn('h3',(viejo?'Editar protocolo':'Nuevo protocolo')+' · '+f),form);
+    function campo(k,label,t='text',opts){
+        const l=pn('label',label),el=pn(opts?'select':'input');l.style.cssText='display:grid;gap:4px;font-size:14px';el.style.cssText='padding:9px;border:1px solid #baccca;border-radius:7px;width:100%;min-width:0';
+        if(opts)for(const [v,n] of opts)el.add(new Option(n,v));else el.type=t;
+        if(t==='number'){el.min='0';el.max='36500';el.step='1'}
+        if(p[k]!=null)el.value=p[k];l.append(el);form.append(l);campos[k]=el;return el;
+    }
+    const nombre=campo('nombre','Actividad');nombre.placeholder='Ej. Mineralización o desparasitación';nombre.required=true;nombre.readOnly=!!p.peso;
+    const dl=pn('datalist');dl.id='sugerencias-plan';for(const v of ['Mineralización','Desparasitación','Vitaminización','Vacunación','Baño garrapaticida','Palpación'])dl.append(new Option(v,v));nombre.setAttribute('list',dl.id);form.append(dl);
+    const animales=window.inventarioCache.filter(a=>fincaPlan(a)===f);
+    const lotes=[...new Set([...window.lotesDeFinca(f),...animales.map(a=>a.lote||'General'),p.lote].filter(Boolean))];
+    campo('lote','Lote','text',[['','Todos'],...lotes.map(v=>[v,v])]);
+    const cats=pn('fieldset');cats.style.gridColumn='1/-1';cats.append(pn('legend','Categorías · sin selección incluye todas'));
+    const checks=[];
+    for(const c of new Set([...planEl('a-categoria').options].map(o=>o.value).concat(animales.map(a=>a.categoria),p.categorias).filter(Boolean))){
+        const lab=pn('label'),box=pn('input');box.type='checkbox';box.style.width='auto';box.checked=p.categorias.includes(c);box.value=c;checks.push(box);lab.style.cssText='display:inline-flex;align-items:center;gap:4px;margin:5px';lab.append(box,document.createTextNode(c));cats.append(lab);
+    }
+    form.append(cats);
+    campo('min','Edad mínima en días','number');campo('max','Edad máxima en días','number');
+    campo('modo','Programación','text',[['individual','Individual desde última actividad'],['lote','Fecha común por lote']]);
+    campo('inicio','Primera fecha prevista','date').required=!p.peso;
+    const inter=campo('intervalo','Repetir cada','number');inter.min='1';inter.required=true;
+    campo('unidad','Unidad','text',[['dias','Días'],['meses','Meses']]);
+    campo('aviso','Primer aviso (días antes)','number').required=true;campo('segundo','Segundo aviso (días antes)','number').required=true;
+    if(!p.peso){campo('producto','Producto');campo('dosis','Dosis según indicación veterinaria')}
+    campo('responsable','Responsable');
+    const activo=campo('activo','Estado','text',[['true','Activo'],['false','Pausado']]);
+    const msg=pn('p');msg.style.gridColumn='1/-1';
+    const save=pn('button','Guardar protocolo','erp-btn-primary');save.type='submit';
+    form.append(msg,pb('Cancelar',()=>dialog.close()),save);dialog.onclose=()=>dialog.remove();
+    form.onsubmit=async e=>{
+        e.preventDefault();
+        const config={...p,categorias:checks.filter(b=>b.checked).map(b=>b.value)};
+        for(const [k,el] of Object.entries(campos))config[k]=el.type==='number'?Number(el.value):el.value.trim();
+        config.version=crypto.randomUUID();config.activo=activo.value==='true';
+        if(!config.nombre||config.segundo>config.aviso||(config.max&&config.min>config.max)||(config.modo==='lote'&&!config.inicio)){
+            msg.textContent='Revisa nombre, edades, orden de avisos y fecha inicial de lote.';return
+        }
+        if(planesFinca(f).some(x=>x.id!==p.id&&x.nombre.toLowerCase()===config.nombre.toLowerCase()&&x.lote===config.lote)){msg.textContent='Ya existe esta actividad en el lote. Usa un nombre distinto.';return}
+        save.disabled=true;
+        try{
+            const ref=refPlanes(f);
+            await fb.runTransaction(db,async tx=>{
+                const docPlan=(await tx.get(ref)).data()||{},lista=docPlan.planesHato?.[f]||[];
+                if(f!==window.fincaActual||usuario!==fb.auth.currentUser?.uid||JSON.stringify(lista)!==base)throw Error();
+                tx.set(ref,{planesHato:{[f]:[...lista.filter(x=>x.id!==p.id),config]}},{merge:true});
+            });
+            dialog.close();window.mostrarToast('Protocolo guardado.','success');
+        }catch{msg.textContent='No se guardó. Reabre el protocolo y revisa conexión, finca y permisos.';save.disabled=false}
+    };
+    document.body.append(dialog);dialog.showModal();
+}
+function refPlanes(f){return doc(db,'configuracion',f==='Pruebas'?'hato_parametros_pruebas':'hato_parametros')}
+function pintarPlanes(activos){
+    const f=window.fincaActual,hoy=window.hoyISO(),cal=planEl('plan-cal'),dash=planEl('plan-dash'),manga=planEl('plan-manga');
+    if(!cal||!dash||!manga)return;
+    const ajustes=planEl('subtab-ajustes-hato');
+    let box=planEl('plan-config');
+    if(ajustes&&!box){box=pn('section');box.id='plan-config';ajustes.prepend(box)}
+    if(scopePlan!==f){seleccionPlan='';scopePlan=f;if(planEl('manga-modo-operacion').value==='plan')planEl('manga-modo-operacion').value='conteo'}
+    diaPlan=hoy;
+    const abiertos=new Set([...cal.querySelectorAll('details[open]')].map(x=>x.dataset.key));
+    cal.replaceChildren();dash.replaceChildren();manga.replaceChildren();filasPlan=[];
+    if(box){
+        box.replaceChildren(pn('h3','Plan sanitario y pesajes'));
+        if(f==='Global')box.append(pn('p','Selecciona una finca para editar sus protocolos.'));
+        else{
+            box.append(pn('p',f+' · Los protocolos se guardan por separado. Define la frecuencia sanitaria con el veterinario.'),pb('+ Nuevo protocolo',()=>editarPlan()));
+            for(const p of planesFinca(f)){
+                const line=pn('p');line.append(pb('Editar · '+p.nombre,()=>editarPlan(p)),document.createTextNode(' '+(p.activo?'Activo':'Pausado')+' · '+(p.lote||'Todos los lotes')+' · '+p.intervalo+' '+(p.unidad==='dias'?'días':'meses')));box.append(line);
+            }
+        }
+    }
+    cal.append(pb('Configurar protocolos',()=>abrirPlanTab('ajustes')));
+    const select=pn('select');select.add(new Option('Selecciona un protocolo',''));
+    for(const finca of f==='Global'?['Agua Clara','El Sur']:[f]){
+        for(const p of planesFinca(finca).filter(x=>x.activo)){
+            const key=finca+'|'+p.id,rows=activos.filter(a=>fincaPlan(a)===finca).map(a=>evaluarPlan(p,a,hoy)).filter(Boolean).sort((a,b)=>a.dias-b.dias);
+            filasPlan.push(...rows);
+            const titulo=p.nombre+' · '+finca+' · '+(p.lote||'Todos los lotes');
+            select.add(new Option(titulo,key));
+            const bloque=pn('details');bloque.dataset.key=key;bloque.open=abiertos.has(key);bloque.style.cssText='margin:14px 0;border:1px solid #c6dcd4;border-radius:12px;padding:14px';
+            const pendientes=rows.filter(r=>r.dias<=0),hechos=rows.filter(r=>r.ultima&&r.dias>0).length;
+            const sum=pn('summary',titulo+' · '+rows.length+' animales · '+pendientes.length+' vencen hoy o están atrasados');
+            sum.style.cssText='font-weight:700;cursor:pointer';bloque.append(sum);
+            bloque.append(pn('p',[p.categorias.join(', ')||'Todas las categorías',p.responsable,p.producto,p.dosis,'Cada '+p.intervalo+(p.unidad==='dias'?' días':' meses'),p.modo==='lote'?'Por lote':'Individual'].filter(Boolean).join(' · ')));
+            if(rows.length)bloque.append(pn('p','Al día con registro: '+hechos+'/'+rows.length+' · '+Math.round(100*hechos/rows.length)+'% · Próxima fecha pendiente: '+rows[0].fecha));
+            bloque.append(pb('Ejecutar en manga',()=>{
+                seleccionPlan=key;select.value=key;
+                planEl('manga-modo-operacion').value='plan';window.cambiarModoManga('plan');
+                planEl('manga-lote-esperado').value=p.lote||'';window.seleccionarLoteEsperadoManga(p.lote||'');
+                abrirPlanTab('subtab-lector');
+            }));
+            const wrap=pn('div'),table=pn('table');wrap.style.cssText='max-height:390px;overflow:auto';table.style.cssText='white-space:nowrap;width:100%';
+            const head=table.createTHead().insertRow();for(const t of ['Arete · chip','Lote','Última','Vence','Estado','Acción'])head.append(pn('th',t));
+            const body=table.createTBody();
+            for(const r of rows){
+                const tr=body.insertRow();
+                for(const t of ['#'+r.a.arete+' · '+(r.a.chipRfid||'Sin chip'),r.a.lote||'General',r.ultima||'—',r.fecha,r.ultima===hoy?'Realizado hoy':r.estado])tr.insertCell().textContent=t;
+                const b=pb('Registrar',async()=>{b.disabled=true;try{await completarPlan(r)}finally{b.disabled=false}});
+                b.disabled=r.ultima===hoy;tr.insertCell().append(b);
+            }
+            wrap.append(table);bloque.append(wrap);cal.append(bloque);
+        }
+    }
+    if(![...select.options].some(o=>o.value===seleccionPlan))seleccionPlan='';
+    select.value=seleccionPlan;select.onchange=()=>{seleccionPlan=select.value;planEl('rfid-scanner-input').focus()};
+    manga.append(pn('strong','Actividad a registrar tras confirmar'),select);
+    manga.hidden=planEl('manga-modo-operacion').value!=='plan';
+    const venc=filasPlan.filter(r=>r.dias<0),proximas=filasPlan.filter(r=>r.dias>=0&&r.dias<=15),pend=filasPlan.filter(r=>r.dias<=0);
+    const alDia=filasPlan.filter(r=>r.ultima&&r.dias>0).length;
+    dash.append(pn('p',venc.length+' vencidas · '+proximas.length+' entre hoy y los próximos 15 días'),
+        pn('p',pend.filter(r=>r.p.peso).length+' pesajes pendientes · '+new Set(pend.filter(r=>!r.p.peso).map(r=>r.a.id)).size+' animales con tareas sanitarias pendientes'),
+        pn('p','Actividades al día con registro: '+(filasPlan.length?Math.round(100*alDia/filasPlan.length)+'%':'—')));
+    for(const r of filasPlan.filter(x=>x.dias<=x.p.aviso).sort((a,b)=>a.dias-b.dias).slice(0,6))dash.append(pn('div',r.estado+' · '+r.fecha+' · '+r.p.nombre+' · #'+r.a.arete+' · '+r.f));
+    dash.append(pb('Ver calendario',()=>abrirPlanTab('subtab-calendario')));
+}
+const planEnCurso=new Set();
+async function completarPlan(r){
+    const {a,p,f}=r,fb=window.__GC_FB,uid=fb.auth.currentUser?.uid,scope=window.fincaActual,fecha=window.hoyISO();
+    if(planEnCurso.has(a.id)||!uid)return false;
+    if(r.ultima===fecha){window.mostrarToast('Ya registrado hoy.','warning');return false}
+    const info=[p.nombre,'#'+a.arete,a.chipRfid,f,a.lote,p.producto,p.dosis,p.responsable,'Vence '+r.fecha].filter(Boolean).join(' · ');
+    let peso;
+    if(p.peso){
+        const valor=prompt(info+' · Peso medido hoy en kg');if(valor==null)return false;
+        peso=Number(valor.replace(',','.'));if(!Number.isFinite(peso)||peso<=0){window.mostrarToast('Peso inválido.','warning');return false}
+    }
+    if(!confirm(info+(peso?' · '+peso+' kg':'')+' ¿Confirmas que se realizó hoy?'))return false;
+    planEnCurso.add(a.id);
+    try{
+        const ref=doc(db,'animales',a.id);
+        await fb.runTransaction(db,async tx=>{
+            const actual=(await tx.get(ref)).data(),cfg=(await tx.get(refPlanes(f))).data();
+            const vigente=cfg?.planesHato?.[f]?.find(x=>x.id===p.id)||(p.peso?planPeso:null);
+            if(!actual||scope!==window.fincaActual||uid!==fb.auth.currentUser?.uid||!window.registroDeFinca(actual)||fincaPlan(actual)!==f||
+               actual.arete!==a.arete||actual.chipRfid!==a.chipRfid||!vigente||vigente.version!==p.version)throw Error();
+            const estado=evaluarPlan(p,actual,fecha);if(!estado||estado.ultima!==r.ultima||estado.ultima===fecha)throw Error();
+            const evento={tipo:p.peso?'Pesaje':'Sanidad / Protocolo',planId:p.id,fecha,detalle:[p.nombre,p.producto,p.dosis,p.responsable,peso?peso+' kg':''].filter(Boolean).join(' · '),registradoPor:uid};
+            const patch={eventosRepro:fb.arrayUnion(evento)};
+            if(p.peso){patch.pesajes=fb.arrayUnion({fecha,peso});patch.pesoActual=peso}
+            tx.update(ref,patch);
+        });
+        window.mostrarToast('Registrado · '+p.nombre+' #'+a.arete,'success');return true;
+    }catch{window.mostrarToast('No se registró. Revisa conexión y datos actualizados.','error');return false}
+    finally{planEnCurso.delete(a.id)}
+}
+setInterval(()=>{if(diaPlan&&diaPlan!==window.hoyISO())window.actualizarKPIsDashboard?.()},60000);
+const reglasBase={kgDestete:170,diasDestete:210,diasChipMes:30,diasAbierta:90,diasDiagnostico:45,diasGestacion:283,diasTarea:7};
 function regla(k){return Number(window.gcModuleSettings?.('hato')?.[k])||reglasBase[k]}
 function diasHato(desde,hasta=window.hoyISO()){
     const d=(Date.parse(hasta)-Date.parse(desde))/86400000;
@@ -3081,7 +3288,7 @@ function pintarHato(activos,lista){
         const pesoDestete=a.pesoDestete||p.find(x=>x.fecha===dest?.fecha)?.peso;
         const compra=a.origenAlta==='Compra'?p.find(x=>x.fecha===a.fechaIngreso):null;
         tablas.pesajes.push([a,lote,kg(ultimo?.peso||a.pesoActual),ultimo?.fecha||'—',textoGDP(g),textoGDP(ganancia(pNac,ultimo)),textoGDP(ganancia(compra,ultimo)),
-            [g<0?'Pérdida de peso':'',!ultimo?'Sin pesaje':dias(ultimo.fecha)>=regla('diasPeso')?'Pesaje pendiente':''].filter(Boolean).join(' · ')||'—',g]);
+            [g<0?'Pérdida de peso':'',avisoPeso(a)].filter(Boolean).join(' · ')||'—',g]);
         if(/^Becerr/i.test(a.categoria)||window.criaSinChip(a)||dest||a.fechaDestete){
             const chip=a.chipRfid?'Identificada':(edad==null?'Sin fecha':edad+' días sin chip')+(alertaChipVencida(a)?' · Revisar':'');
             tablas.crianza.push([a,a.madre||'—',nac||'—',chip,kg(a.pesoNacimiento||pNac?.peso),kg(a.pesoActual),kg(pesoDestete),
@@ -3152,6 +3359,7 @@ function pintarHato(activos,lista){
             });
 
             unsubConfig = onSnapshot(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), (snap) => {
+catalogosPlan=snap.data()?.planesHato||{};
                 if (snap.exists()) {
                     const data = snap.data();
                     window.lotesPorFinca = data.lotesPorFinca || {};
@@ -3332,6 +3540,7 @@ function pintarHato(activos,lista){
         window.actualizarKPIsDashboard = () => {
             const lista = filtrarPorFinca(window.inventarioCache);
             const activos = lista.filter(a => !(a.estado || '').includes('Baja'));
+pintarPlanes(activos);
 pintarHato(activos,lista);
             actualizarLotes(activos);
             document.getElementById('comparacion-fincas').hidden = window.fincaActual !== 'Global';
@@ -4080,6 +4289,7 @@ tx.update(refSalida,salida);
 
         // LECTOR RFID EN MANGA + AUDITORÍA DE REZAGADOS
         window.cambiarModoManga = (modo) => {
+planEl('plan-manga').hidden=modo!=='plan';
             const box = document.getElementById('manga-container-rafaga');
             if (box) box.style.display = modo === 'rafaga' ? 'flex' : 'none';
             document.getElementById('rfid-scanner-input')?.focus();
@@ -4145,9 +4355,17 @@ if(sesionManga.loteEsperado&&(animal.lote||'General')!==sesionManga.loteEsperado
 
 
                 const modo = document.getElementById('manga-modo-operacion').value;
+const asignadas=filasPlan.filter(r=>r.a.id===animal.id);
+const pendientesPlan=asignadas.filter(r=>r.dias<=r.p.aviso);
+if(pendientesPlan.length)aviso(identidad+' · '+pendientesPlan.map(r=>r.p.nombre+' '+r.estado+' '+r.fecha).join(' · '));
                 let accionTxt = 'Verificación Conteo';
 
-                if (modo === 'rafaga') {
+if(modo==='plan'){
+    const fila=asignadas.find(r=>r.f+'|'+r.p.id===seleccionPlan);
+    if(!fila)return aviso('Selecciona un protocolo aplicable a '+identidad);
+    if(!await completarPlan(fila))return;
+    accionTxt=fila.p.nombre;aviso('Realizado · '+identidad+' · '+accionTxt);
+}else if(modo==='rafaga'){
                     const vac = document.getElementById('manga-vacuna-rafaga').value || 'Tratamiento Manga';
                     const dosis = document.getElementById('manga-dosis-ml').value;
                     accionTxt = `💉 ${vac}${dosis ? ' (' + dosis + ' ml)' : ''}`;
@@ -4162,7 +4380,7 @@ await window.__GC_FB.updateDoc(doc(db,'animales',animal.id),{eventosRepro:window
                 }
 
 const anteriorLectura=sesionManga.procesados.find(p=>p.id===animal.id);
-if(anteriorLectura&&modo==='rafaga')anteriorLectura.accion=accionTxt;
+if(anteriorLectura&&modo!=='conteo')anteriorLectura.accion=accionTxt;
 if(!anteriorLectura){
                     sesionManga.procesados.push({
                         id: animal.id,
