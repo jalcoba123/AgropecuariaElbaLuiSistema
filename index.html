@@ -505,8 +505,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 @media(max-width:600px){.ajustes-panel fieldset{grid-template-columns:1fr;padding:.75rem}.ajustes-panel .ajustes-actions button{width:100%}.hato-filtros{grid-template-columns:repeat(2,minmax(0,1fr))}.hato-filtros label:first-child,.hato-filtros button{grid-column:1/-1}}
 .erp-saving{opacity:.75;cursor:wait!important}.erp-saving::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:erp-spin .8s linear infinite;vertical-align:-.08em}@keyframes erp-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.erp-saving::before{animation:none}}</style>
 <link rel="stylesheet" href="./max.css">
-    <script defer src="./max.js?v=19"></script>
-    <script defer src="./pagos.js"></script>
+    <script defer src="./max.js?v=20"></script>
+    <script defer src="./pagos.js?v=2"></script>
     <script defer src="./nomina.js?v=22"></script>
     <script defer src="./potreros.js?v=31"></script>
     <script defer src="./campo-mod.js?v=23"></script>
@@ -841,7 +841,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
 
                                 <label>Lote<select id="filtro-lote-hato" aria-label="Lote" onchange="window.aplicarFiltroHato()"><option value="">Todos los lotes</option></select></label>
 <label>Categoría<select id="filtro-categoria" aria-label="Categoría" onchange="window.aplicarFiltroHato()"><option value="Todos">Todas las categorías</option><option value="Mautes">Mautes y mautas</option><option>Maute</option><option>Mauta</option><option value="Becerros">Becerros y becerras</option><option>Becerro</option><option>Becerra</option><option value="Vacas">Todas las vacas</option><option>Vaca Ordeño</option><option>Vaca Seca / Escampa</option><option>Novilla</option><option>Toro Reproductor</option></select></label>
-<label>Estado<select id="filtro-estado-hato" aria-label="Estado" onchange="window.aplicarFiltroHato()"><option value="activos">Activos</option><option value="todos">Todos los estados</option><option value="gestantes">Gestantes</option><option value="bajas">Bajas</option><option value="identificacion">Pendientes de identificación</option><option value="manipulacion">Pendientes de manipulación</option></select></label>
+<label>Estado<select id="filtro-estado-hato" aria-label="Estado" onchange="window.aplicarFiltroHato()"><option value="activos">Activos</option><option value="todos">Todos los estados</option><option value="gestantes">Gestantes</option><option value="bajas">Bajas</option><option value="sinchip">Crías sin chip</option><option value="identificacion">Pendientes de identificación</option><option value="manipulacion">Pendientes de manipulación</option></select></label>
 <button type="button" class="fin-secondary" onclick="document.getElementById('filtro-lote-hato').value='';document.getElementById('filtro-categoria').value='Todos';document.getElementById('filtro-estado-hato').value='activos';document.getElementById('buscador-hato').value='';window.aplicarFiltroHato()">Limpiar filtros</button></div>
 
                                 <div style="display: flex; gap: 5px; border-left: 2px solid #e2e8f0; padding-left: 10px;">
@@ -1377,7 +1377,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:1rem;">
                                 <div>
                                     <h3 style="margin:0; font-size:1.05rem; color:var(--green-dark, #064e3b);">Emitir factura de leche</h3>
-                                    <p style="margin:2px 0 0 0; font-size:0.8rem; color:var(--text-muted, #64748b);">Al emitir la factura, su total se registra como ingreso en Finanzas.</p>
+                                    <p style="margin:2px 0 0 0; font-size:0.8rem; color:var(--text-muted, #64748b);">La factura queda por cobrar. Finanzas registra el ingreso con la fecha del cobro al marcarla como cobrada.</p>
                                 </div>
                                 <span id="inv-correlativo-preview" style="background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; padding:4px 10px; border-radius:20px; font-size:0.78rem; font-weight:700;">N° INV-0001</span>
                             </div>
@@ -3270,7 +3270,7 @@ window.refrescarTodoElSistema = () => {
             const sinFecha = gestantes.filter(a => !a.partoPrevisto).length;
             window.kpiTexto('h-partos', proximos.length + (sinFecha ? ' · ' + sinFecha + ' sin fecha prevista' : ''));
             const nacidos = lista.filter(a => (a.origenAlta === 'Nacimiento en finca' || (!a.origenAlta && a.madre)) && enMes(a.nacimiento)).length;
-            window.kpiTexto('h-mov', ['Nacimientos registrados: ' + nacidos, 'Pendientes de identificación: ' + activos.filter(a=>a.pendienteIdentificacion).length, 'Compras registradas: ' + compras, 'Ventas: ' + salidas.filter(a => a.tipoSalida?.startsWith('Venta')).length, 'Muertes: ' + muertesMes, 'Traslados externos: ' + salidas.filter(a => a.tipoSalida === 'Traslado').length].join('\n'));
+            window.kpiTexto('h-mov', ['Nacimientos registrados: ' + nacidos, 'Pendientes de identificación: ' + activos.filter(a=>a.pendienteIdentificacion).length, 'Crías sin chip: ' + activos.filter(window.criaSinChip).length, 'Compras registradas: ' + compras, 'Ventas: ' + salidas.filter(a => a.tipoSalida?.startsWith('Venta')).length, 'Muertes: ' + muertesMes, 'Traslados externos: ' + salidas.filter(a => a.tipoSalida === 'Traslado').length].join('\n'));
             const gdpProm = conteoGDP > 0 ? (sumaGDP / conteoGDP).toFixed(3) : '0.000';
 
             const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
@@ -3311,7 +3311,7 @@ window.refrescarTodoElSistema = () => {
             }
 
             if(panelAlertas){for(const a of activos.filter(a=>a.manipulacionPendiente?.activa)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Manipulación · '+a.arete+' · '+a.manipulacionPendiente.motivo;b.onclick=()=>window.abrirFichaAnimal(a.id);panelAlertas.append(b);}}
-            if(panelAlertas){for(const a of activos.filter(a=>a.pendienteIdentificacion)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Identificación pendiente · '+a.arete+' · '+a.finca;b.onclick=()=>window.identificarNacimiento(a.id);panelAlertas.append(b);}}
+            if(panelAlertas){for(const a of activos.filter(window.criaSinChip)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Sin chip · '+a.arete+' · Madre '+(a.madre||'sin registrar')+' · '+(a.nacimiento||a.fechaIngreso||'')+' · '+a.finca;b.onclick=()=>window.identificarNacimiento(a.id);panelAlertas.append(b);}}
             // Próximos partos / secados
             const listSecado = document.getElementById('dash-list-secado');
             setText('dash-count-secado', proximos.length);
@@ -3356,6 +3356,7 @@ window.refrescarTodoElSistema = () => {
             if(estado==='activos')lista=lista.filter(a=>!baja(a));
             if(estado==='bajas')lista=lista.filter(baja);
             if(estado==='manipulacion')lista=lista.filter(a=>!baja(a)&&a.manipulacionPendiente?.activa);
+            if(estado==='sinchip')lista=lista.filter(window.criaSinChip);
             if(estado==='identificacion')lista=lista.filter(a=>!baja(a)&&a.pendienteIdentificacion);
             if(estado==='gestantes')lista=lista.filter(a=>!baja(a)&&String(a.estado||'').includes('Gestante'));
             if(ls.value)lista=lista.filter(a=>ls.value==='__sin_lote__'?!String(a.lote||'').trim():String(a.lote||'').trim()===ls.value);
@@ -3388,7 +3389,7 @@ window.refrescarTodoElSistema = () => {
                     <tr>
                         <td style="padding:10px; text-align:center;"><input type="checkbox" class="chk-animal" value="${a.id}"></td>
                         <td style="padding:10px;">
-                            <strong>#${a.arete}</strong> ${a.manipulacionPendiente?.activa ? '<span style="color:#92400e;background:#fef3c7;padding:3px 6px;border-radius:6px">Manipulación pendiente</span>' : ''} ${a.pendienteIdentificacion ? '<span style="color:#92400e;background:#fef3c7;padding:3px 6px;border-radius:6px">Pendiente de identificación</span>' : ''} ${a.isTest ? '<span style="background:#fef3c7; color:#92400e; font-size:0.68rem; padding:1px 5px; border-radius:4px;">TEST</span>' : ''}
+                            <strong>#${a.arete}</strong> ${a.manipulacionPendiente?.activa ? '<span style="color:#92400e;background:#fef3c7;padding:3px 6px;border-radius:6px">Manipulación pendiente</span>' : ''} ${window.criaSinChip(a) ? '<span style="color:#92400e;background:#fef3c7;padding:3px 6px;border-radius:6px">Sin chip</span>' : ''} ${a.isTest ? '<span style="background:#fef3c7; color:#92400e; font-size:0.68rem; padding:1px 5px; border-radius:4px;">TEST</span>' : ''}
                             <div style="font-size:0.76rem; color:#64748b;">📍 ${a.lote || 'General'} • ${a.finca || 'Agua Clara'} ${a.chipRfid ? '• 🏷️ ' + a.chipRfid : ''}</div>
                         </td>
                         <td style="padding:10px;">
@@ -3402,7 +3403,7 @@ window.refrescarTodoElSistema = () => {
                         <td style="padding:10px;">${badgeSalud}</td>
                         <td style="padding:10px; text-align:center; white-space:nowrap;">
                             ${!String(a.estado||'').includes('Baja') ? `<button type="button" class="fin-secondary" onclick="window.gestionarManipulacion('${a.id}')">${a.manipulacionPendiente?.activa?'Resolver pendiente':'Marcar pendiente'}</button>` : ''}
-                            ${a.pendienteIdentificacion ? `<button type="button" class="btn-action" onclick="window.identificarNacimiento('${a.id}')">Identificar</button>` : ''}
+                            ${window.criaSinChip(a) ? `<button type="button" class="btn-action" onclick="window.identificarNacimiento('${a.id}')">${a.pendienteIdentificacion?'Identificar':'Asignar chip'}</button>` : ''}
                             <button type="button" onclick="window.abrirFichaAnimal('${a.id}')" style="background:#0ea5e9; color:white; border:none; padding:5px 9px; border-radius:6px; cursor:pointer; font-weight:700; font-size:0.78rem;" title="Ver Ficha Clínica">👁️ Ficha</button>
                             <button type="button" onclick="window.abrirModalNovedad('${a.id}', '${String(a.arete).replace(/'/g, "\\'")}')" style="background:#ffe4e6; color:#be123c; border:1px solid #fecdd3; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem;" title="Novedad Médica">🏥</button>
                         </td>
@@ -3432,7 +3433,23 @@ window.refrescarTodoElSistema = () => {
  }
  try{await fb.updateDoc(fb.doc(fb.db,'animales',id),cambios);window.mostrarToast(anterior?.activa?'Manipulación resuelta.':'Manipulación pendiente registrada.','success');}catch(e){window.mostrarToast('No se pudo guardar: '+e.message,'error');}
 };
-window.identificarNacimiento=async id=>{const a=window.inventarioCache.find(x=>x.id===id);if(!a?.pendienteIdentificacion)return;const arete=prompt('Arete definitivo (dejar vacío si solo tiene chip):','');if(arete===null)return;const chip=prompt('Chip RFID (opcional):','');if(chip===null)return;const ar=arete.trim(),ch=chip.trim();if(!ar&&!ch)return;if(!window.validarIdentidadAnimal(ar||ch,ch,a.finca||'Agua Clara',id))return;if(!confirm('Confirmar identificación de '+a.arete+' como '+(ar||ch)+'?'))return;try{await updateDoc(doc(db,'animales',id),{arete:ar||ch,chipRfid:ch,pendienteIdentificacion:false,fechaIdentificacion:window.hoyISO()});window.mostrarToast('Identificación actualizada.','success');}catch(e){window.mostrarToast('No se pudo actualizar la identificación.','error');}};
+window.criaSinChip=a=>!!a&&!String(a.estado||'').includes('Baja')&&!String(a.chipRfid??'').trim()&&
+    (a.pendienteIdentificacion||/^becerr[oa]$/i.test(a.categoria||'')||a.origenAlta==='Nacimiento en finca');
+window.identificarNacimiento=async id=>{
+    const a=window.inventarioCache.find(x=>x.id===id);
+    if(!window.criaSinChip(a))return;
+    const etiqueta=a.arete+' · Madre '+(a.madre||'sin registrar')+' · '+(a.nacimiento||a.fechaIngreso||'');
+    const ar=a.pendienteIdentificacion?prompt('Arete definitivo de '+etiqueta+' (opcional)')?.trim():String(a.arete||'');
+    if(ar==null)return;
+    const ch=prompt('Chip RFID de '+etiqueta+(a.pendienteIdentificacion?' (puedes registrar solo el arete)':''))?.trim();
+    if(ch==null||(!ch&&(!ar||!a.pendienteIdentificacion)))return;
+    if(!window.validarIdentidadAnimal(ar||ch,ch,a.finca||'Agua Clara',id))return;
+    if(!confirm('Confirmar '+etiqueta+' → '+(ar||ch)+' · '+(ch||'Chip pendiente')+'?'))return;
+    try{
+        await updateDoc(doc(db,'animales',id),{arete:ar||ch,chipRfid:ch,pendienteIdentificacion:false,fechaIdentificacion:a.fechaIdentificacion||window.hoyISO(),...(ch?{fechaChip:window.hoyISO()}:{})});
+        window.mostrarToast(ch?'Chip registrado.':'Arete registrado. Chip pendiente.','success');
+    }catch{window.mostrarToast('No se pudo actualizar la identificación.','error');}
+};
         // GUARDAR NUEVO ANIMAL
         const formAnimal = document.getElementById('form-animal');
         if (formAnimal) {
@@ -4539,12 +4556,12 @@ window.identificarNacimiento=async id=>{const a=window.inventarioCache.find(x=>x
                 } while ((await tx.get(facturaRef)).exists() || (await tx.get(ingresoRef)).exists());
                 const factura = {...datos, estadoPago:'Pendiente', numero, movimientoId: ingresoRef.id, creadoEn: serverTimestamp()};
                 tx.set(facturaRef, factura);
-                tx.set(ingresoRef, {
-                    fecha: datos.fecha, finca: datos.finca, isTest: datos.isTest, tipo: 'Ingreso', centro: 'Lechería',
-                    categoria: 'Venta de Leche', subcategoria: 'Factura de leche', facturaLecheId: facturaRef.id,
-                    concepto: 'Factura ' + numero + ' - ' + datos.cliente + ' (' + datos.litros.toFixed(1) + ' L)',
-                    monto: datos.total, creadoEn: serverTimestamp()
-                });
+
+
+
+
+
+
                 return factura;
             });
         }
@@ -4554,7 +4571,7 @@ window.identificarNacimiento=async id=>{const a=window.inventarioCache.find(x=>x
                 // Las facturas históricas no tienen una referencia fiable a un asiento.
                 return window.borrarDocColeccion('invoices_leche', inv.id, window.cargarInvoicesLeche);
             }
-            if (!confirm('¿Eliminar la factura ' + inv.numero + ' y su ingreso vinculado en Finanzas?')) return;
+            if (!confirm('¿Eliminar la factura ' + inv.numero + ' y, si existe, su ingreso vinculado en Finanzas?')) return;
             try {
                 await window.__GC_FB.runTransaction(db, async tx => {
                     const facturaRef = doc(db, 'invoices_leche', inv.id);
@@ -5003,8 +5020,11 @@ window.identificarNacimiento=async id=>{const a=window.inventarioCache.find(x=>x
                 const snap = await getDocs(collection(db, 'finanzas_movimientos'));
                 if (lectura !== lecturaFinanzas || usuario !== window.__GC_FB.auth.currentUser?.uid || finca !== window.fincaActual) return;
                 document.getElementById('fin-estado').textContent = '';
-                const lista = [];
-                snap.forEach(d => lista.push({ id: d.id, ...d.data() }));
+            const rowsCaja=[];
+            snap.forEach(d=>rowsCaja.push({...d.data(),id:d.id}));
+            const lista=await window.movimientosDeCaja(rowsCaja);
+            if (lectura !== lecturaFinanzas || usuario !== window.__GC_FB.auth.currentUser?.uid || finca !== window.fincaActual) return;
+
                 lista.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
 
                 const selector = document.getElementById('fin-periodo');
