@@ -506,12 +506,12 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 .erp-saving{opacity:.75;cursor:wait!important}.erp-saving::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:erp-spin .8s linear infinite;vertical-align:-.08em}@keyframes erp-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.erp-saving::before{animation:none}}</style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js?v=20"></script>
-    <script defer src="./pagos.js?v=2"></script>
+    <script defer src="./pagos.js?v=3"></script>
     <script defer src="./nomina.js?v=22"></script>
     <script defer src="./potreros.js?v=31"></script>
     <script defer src="./campo-mod.js?v=23"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=21">
-    <script defer src="./ajustes-modulos.js?v=4"></script>
+    <script defer src="./ajustes-modulos.js?v=5"></script>
     <script defer src="./fin-act.js?v=41"></script>
 <style id="rrhh-dialog-fix">
 #tab-personal dialog.fin-dialog{background:#fff!important;color:#0f172a!important;opacity:1!important;max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:14px;padding:16px;width:min(680px,calc(100vw - 24px));}
@@ -770,7 +770,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                     <button class="tab-btn" onclick="window.cambiarModuloHato(event, 'subtab-config')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #334155; font-weight: bold; white-space: nowrap;">⚙️ Configurar Lotes & Vacunas</button>
                     <button class="tab-btn" onclick="window.cambiarModuloHato(event, 'subtab-calendario')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #334155; font-weight: bold; white-space: nowrap;">📅 Calendario Actividades</button>
                     <button class="tab-btn" onclick="window.cambiarModuloHato(event, 'subtab-planificacion-bovina')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: 1px solid #16a34a; background: #f0fdf4; color: #166534; font-weight: bold; white-space: nowrap;">🎯 Planificación Bovina</button>
-                </div>
+<button type="button" class="tab-btn fin-secondary" onclick="window.cambiarModuloHato(event,'hato-crianza')">🍼 Crianza</button><button type="button" class="tab-btn fin-secondary" onclick="window.cambiarModuloHato(event,'hato-pesajes')">⚖️ Pesajes</button><button type="button" class="tab-btn fin-secondary" onclick="window.cambiarModuloHato(event,'hato-reproduccion')">Reproducción</button><button type="button" class="tab-btn fin-secondary" onclick="window.cambiarModuloHato(event,'hato-sanidad')">Sanidad y pendientes</button></div><section class="modulo-hato" style="display:none" id="hato-crianza"><h3>🍼 Crianza</h3><p></p><div style="overflow:auto;max-height:65vh"><table style="white-space:nowrap;width:100%"></table></div></section><section class="modulo-hato" style="display:none" id="hato-pesajes"><h3>⚖️ Pesajes</h3><p></p><div style="overflow:auto;max-height:65vh"><table style="white-space:nowrap;width:100%"></table></div></section><section class="modulo-hato" style="display:none" id="hato-reproduccion"><h3>Reproducción</h3><p></p><div style="overflow:auto;max-height:65vh"><table style="white-space:nowrap;width:100%"></table></div></section><section class="modulo-hato" style="display:none" id="hato-sanidad"><h3>Sanidad y pendientes</h3><p></p><div style="overflow:auto;max-height:65vh"><table style="white-space:nowrap;width:100%"></table></div></section>
 
                 <!-- SUB-PÁGINA 1: INVENTARIO COMPLETO -->
                 <div id="subtab-inventario" class="modulo-hato" style="display: block;">
@@ -2090,8 +2090,8 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
 
                 <div id="bv-div-sync-finanzas" style="background: #eff6ff; border: 1px solid #bfdbfe; padding: 10px; border-radius: 8px; margin-bottom: 14px;">
                     <label style="display: flex; align-items: center; gap: 8px; font-size: 0.85rem; font-weight: 700; color: #1e40af; cursor: pointer;">
-                        <input type="checkbox" id="bv-sync-finanzas" checked style="width: auto;">
-                        💰 Sincronizar ingreso automáticamente en Finanzas (Ganadería / Hato)
+El ingreso se registrará en Finanzas al marcar la venta como cobrada.
+
                     </label>
                     <span style="display: block; font-size: 0.75rem; color: #475569; margin-top: 3px; margin-left: 22px;">
                         También quedará asentado automáticamente en la Bitácora General y en Ventas y Muertes.
@@ -2160,7 +2160,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                             <option value="Overo">
                             <option value="Blanco">
                             <option value="Cariblanco">
-                        </datalist>
+                        </datalist><label>Raza<input id="raza-hato" list="razas-hato" placeholder="Opcional"></label><datalist id="razas-hato"></datalist><datalist id="motivos-baja"></datalist>
                     </div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -2382,7 +2382,7 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                         <select id="r-tipo" onchange="document.getElementById('div-tercio').style.display=this.value==='Palpación (+ Preñada)'?'block':'none'; document.getElementById('div-parto-cria').style.display=this.value==='Parto'?'block':'none';">
                             <option value="Palpación (+ Preñada)">Palpación (+ Preñada)</option>
                             <option value="Palpación (- Vacía)">Palpación (- Vacía)</option>
-                            <option value="Parto">Parto</option>
+                            <option value="Parto">Parto</option><option value="Servicio">Servicio / inseminación</option>
                             <option value="Aborto">Aborto</option>
                         </select>
                     </div>
@@ -2409,7 +2409,15 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
                         </select>
                         <input type="number" id="r-cria-peso" min="0" step="0.1" placeholder="Peso Kg (opcional)">
                         <label>Resultado<select id="r-cria-resultado"><option value="viva">Cría viva</option><option value="muerta">Nacida muerta</option></select></label><input id="r-cria-chip" placeholder="Chip (opcional)">
-                    </div>
+                    </div><label><input type="checkbox" id="hay-gemelo" style="width:auto" onchange="const f=document.getElementById('gemelo');f.hidden=f.disabled=!this.checked"> Segunda cría en este parto</label><fieldset id="gemelo" hidden disabled><legend>Segunda cría</legend>                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 6px;">
+                        <input type="text" id="gemelo-arete" placeholder="Arete (opcional)">
+                        <select id="gemelo-sexo"><option value="">Sexo por confirmar</option>
+                            <option value="Becerro">Becerro (M)</option>
+                            <option value="Becerra">Becerra (H)</option>
+                        </select>
+                        <input type="number" id="gemelo-peso" min="0" step="0.1" placeholder="Peso Kg (opcional)">
+                        <label>Resultado<select id="gemelo-resultado"><option value="viva">Cría viva</option><option value="muerta">Nacida muerta</option></select></label><input id="gemelo-chip" placeholder="Chip (opcional)">
+                    </div></fieldset>
                 </div>
                 <button type="submit" class="btn-action" style="width: 100%; margin-top: 10px; background: #0284c7;">Guardar Evento Reproductivo</button>
             </form>
@@ -3025,6 +3033,99 @@ window.refrescarTodoElSistema = () => {
             reaperturaTitulo: ''
         };
 
+const opcionesHato=k=>String(window.gcModuleSettings?.('hato')?.[k]||'').split('\n').filter(Boolean);
+window.aplicarReglasHato=()=>{
+    for(const [id,k] of [['a-categoria','categoriasExtra'],['c-nueva-categoria','categoriasExtra'],['lista-colores-ganado','colores'],['razas-hato','razas'],['motivos-baja','motivosBaja']]){
+        const el=document.getElementById(id);if(!el)continue;
+        const previa=el.value;
+        el.querySelectorAll('[data-extra]').forEach(o=>o.remove());
+        for(const v of opcionesHato(k))if(![...el.options].some(o=>o.value===v)){const op=new Option(v,v);op.dataset.extra='1';el.append(op)}
+        if(previa&&[...el.options].some(o=>o.value===previa))el.value=previa;
+    }
+    window.actualizarKPIsDashboard?.();
+};
+const reglasBase={kgDestete:170,diasDestete:210,diasChip:7,diasPeso:30,diasAbierta:90,diasDiagnostico:45,diasGestacion:283,diasTarea:7};
+function regla(k){return Number(window.gcModuleSettings?.('hato')?.[k])||reglasBase[k]}
+function diasHato(desde,hasta=window.hoyISO()){
+    const d=(Date.parse(hasta)-Date.parse(desde))/86400000;
+    return Number.isFinite(d)?Math.floor(d):null;
+}
+function buscarManga(rows,codigo){
+    return rows.filter(a=>!String(a.estado).includes('Baja')&&[a.chipRfid,a.arete].some(v=>String(v??'').trim().toLowerCase()===codigo.toLowerCase()));
+}
+function serieHato(a){
+    const porDia=new Map();
+    for(const p of a.pesajes||[])if(Number(p.peso)>0&&diasHato(p.fecha)!=null&&diasHato(p.fecha)>=0)porDia.set(p.fecha,p);
+    return [...porDia.values()].sort((a,b)=>a.fecha.localeCompare(b.fecha));
+}
+function ganancia(p,q){
+    const d=p&&q&&diasHato(p.fecha,q.fecha);
+    return d>0?(Number(q.peso)-Number(p.peso))/d:null;
+}
+const leyendoManga=new Set();
+function pintarHato(activos,lista){
+    const hoy=window.hoyISO(),textoGDP=g=>g==null?'—':g.toFixed(3);
+    const tablas={crianza:[],pesajes:[],reproduccion:[],sanidad:[]},lotes=new Map(),toros=new Map();
+    const historial=a=>[...(a.eventosRepro||[])].filter(e=>e.fecha&&e.fecha<=hoy).sort((x,y)=>x.fecha.localeCompare(y.fecha));
+    for(const a of activos){
+        const p=serieHato(a),ultimo=p.at(-1),g=ganancia(p.at(-2),ultimo),lote=a.lote||'General';
+        if(g!=null){if(!lotes.has(lote))lotes.set(lote,[]);lotes.get(lote).push(g)}
+        const dias=d=>diasHato(d)??'—',kg=n=>Number(n)>0?n+' kg':'—';
+        const eventos=historial(a),nac=a.nacimiento,edad=diasHato(nac);
+        const dest=eventos.find(e=>e.tipo==='Destete'),pNac=p.find(x=>x.fecha===nac);
+        const pesoDestete=a.pesoDestete||p.find(x=>x.fecha===dest?.fecha)?.peso;
+        const compra=a.origenAlta==='Compra'?p.find(x=>x.fecha===a.fechaIngreso):null;
+        tablas.pesajes.push([a,lote,kg(ultimo?.peso||a.pesoActual),ultimo?.fecha||'—',textoGDP(g),textoGDP(ganancia(pNac,ultimo)),textoGDP(ganancia(compra,ultimo)),
+            [g<0?'Pérdida de peso':'',!ultimo?'Sin pesaje':dias(ultimo.fecha)>=regla('diasPeso')?'Pesaje pendiente':''].filter(Boolean).join(' · ')||'—',g]);
+        if(/^Becerr/i.test(a.categoria)||window.criaSinChip(a)||dest||a.fechaDestete){
+            const chip=a.chipRfid?'Identificada':(edad==null?'Sin fecha':edad+' días sin chip')+(edad!=null&&edad>=regla('diasChip')?' · Revisar':'');
+            tablas.crianza.push([a,a.madre||'—',nac||'—',chip,kg(a.pesoNacimiento||pNac?.peso),kg(a.pesoActual),kg(pesoDestete),
+                textoGDP(ganancia(pNac,p.find(x=>x.fecha===(dest?.fecha||a.fechaDestete)))),
+                dest?.fecha||a.fechaDestete||((a.pesoActual>=regla('kgDestete')||edad>=regla('diasDestete'))?'Evaluar destete':/^Becerr/.test(a.categoria)?'En crianza':'Sin destete registrado')]);
+        }
+        const at=a.manipulacionPendiente,med=eventos.filter(e=>/Sanidad|Vacuna|Tratamiento/i.test(e.tipo)).at(-1);
+        const espera=at?.activa?diasHato(at.fecha?.slice(0,10)):null;
+        tablas.sanidad.push([a,a.estadoSalud||'Sin dato',at?.activa?at.motivo+(at.revisarDesde>hoy?' · Pospuesta hasta '+at.revisarDesde:''):'—',at?.activa?at.prioridad:'—',espera==null?'—':espera+' días'+(espera>=regla('diasTarea')?' · Revisar':''),med?.fecha||'—',med?.detalle||'—']);
+        if(!/Vaca|Novilla|Mauta|Becerra/i.test(a.categoria))continue;
+        const partos=eventos.filter(e=>e.tipo==='Parto'),parto=partos.at(-1)?.fecha;
+        const ciclo=eventos.filter(e=>e.fecha>(parto||'')),serv=ciclo.filter(e=>e.tipo==='Servicio');
+        const gest=String(a.estado).includes('Gestante'),ultimoServ=serv.at(-1);
+        const pendiente=ultimoServ&&!ciclo.some(e=>e.fecha>=ultimoServ.fecha&&/Palpación|Aborto/.test(e.tipo));
+        const abiertos=parto&&!gest?diasHato(parto):null;
+        const aviso=gest?(a.partoPrevisto?(a.partoPrevisto<hoy?'Parto vencido · ':'')+a.partoPrevisto:'Falta fecha prevista'):
+            [pendiente&&dias(ultimoServ.fecha)>=regla('diasDiagnostico')?'Diagnóstico pendiente':'',abiertos>=regla('diasAbierta')?'Revisar días abiertos':''].filter(Boolean).join(' · ')||'—';
+        const hijos=lista.filter(x=>x.madreId===a.id).map(x=>'#'+x.arete).join(', ');
+        if(!/^Becerr/.test(a.categoria)||hijos)tablas.reproduccion.push([a,a.estado,parto||'—',abiertos??'—',diasHato(partos.at(-2)?.fecha,parto)??'—',serv.length,gest&&serv.length&&!pendiente?serv.length:'—',ultimoServ?.toro||'—',aviso,hijos||'—']);
+        let servicio=null;
+        for(const e of eventos){
+            if(e.tipo==='Servicio')servicio=e;
+            else if(/Palpación/.test(e.tipo)&&servicio){
+                const t=servicio.toro||'Sin toro identificado',n=toros.get(t)||[0,0];n[1]++;if(e.tipo.includes('+'))n[0]++;toros.set(t,n);servicio=null;
+            }else if(/Parto|Aborto/.test(e.tipo))servicio=null;
+        }
+    }
+    tablas.pesajes.sort((x,y)=>(y.at(-1)??-Infinity)-(x.at(-1)??-Infinity));tablas.pesajes.forEach(x=>x.pop());
+    tablas.sanidad.sort((x,y)=>Number(!!y[0].manipulacionPendiente?.activa)-Number(!!x[0].manipulacionPendiente?.activa));
+    const titulos={
+        crianza:['Madre','Nacimiento','Chip','Peso al nacer','Peso actual','Peso al destete','kg/día hasta destete','Destete'],
+        pesajes:['Lote','Último peso','Fecha','kg/día reciente','Desde nacimiento','Desde compra','Seguimiento'],
+        reproduccion:['Estado','Último parto','Días abiertos actuales','Días entre partos','Servicios del ciclo','Servicios hasta preñez','Último toro','Seguimiento','Crías vinculadas'],
+        sanidad:['Salud','Tarea','Prioridad','Espera','Última atención','Detalle']
+    };
+    for(const [id,rows] of Object.entries(tablas)){
+        const panel=document.getElementById('hato-'+id);if(!panel)continue;
+        const tabla=panel.querySelector('table');tabla.replaceChildren();
+        const header=tabla.createTHead().insertRow();
+        for(const t of ['Arete · chip',...titulos[id]]){const th=document.createElement('th');th.textContent=t;header.append(th)}
+        const body=tabla.createTBody();
+        for(const [a,...datos] of rows){
+            const tr=body.insertRow(),btn=document.createElement('button');btn.type='button';btn.className='fin-secondary';
+            btn.textContent='#'+a.arete+' · '+(a.chipRfid||'Sin chip');btn.onclick=()=>window.abrirFichaAnimal(a.id);tr.insertCell().append(btn);
+            for(const v of datos)tr.insertCell().textContent=v??'—';
+        }
+        panel.querySelector('p').textContent=rows.length+' animales · Abre la ficha pulsando el arete. '+(id==='pesajes'?'Promedio reciente en kg/día por lote · '+[...lotes].map(([l,v])=>l+' '+textoGDP(v.reduce((a,b)=>a+b,0)/v.length)).join(' · '):id==='reproduccion'?'Palpaciones positivas sobre evaluadas por último toro registrado · '+[...toros].map(([t,n])=>t+' '+n.join('/')).join(' · '):'');
+    }
+}
         const filtrarPorFinca = (lista) => {
             return lista.filter(item => window.registroDeFinca(item));
         };
@@ -3226,6 +3327,7 @@ window.refrescarTodoElSistema = () => {
         window.actualizarKPIsDashboard = () => {
             const lista = filtrarPorFinca(window.inventarioCache);
             const activos = lista.filter(a => !(a.estado || '').includes('Baja'));
+pintarHato(activos,lista);
             actualizarLotes(activos);
             document.getElementById('comparacion-fincas').hidden = window.fincaActual !== 'Global';
             ['Agua Clara','El Sur'].forEach((f,i)=>window.kpiTexto('cmp-h'+i, activos.filter(a=>(a.finca || 'Agua Clara')===f).length));
@@ -3242,19 +3344,19 @@ window.refrescarTodoElSistema = () => {
             let sumaGDP = 0;
             let conteoGDP = 0;
 
-            lista.forEach(a => {
-                const pes = Array.isArray(a.pesajes) ? a.pesajes : [];
-                if (pes.length >= 2) {
-                    const p1 = pes[pes.length - 2];
-                    const p2 = pes[pes.length - 1];
-                    const dias = Math.max(1, Math.round((new Date(p2.fecha) - new Date(p1.fecha)) / 86400000));
-                    const gdp = (Number(p2.peso) - Number(p1.peso)) / dias;
-                    if (!isNaN(gdp) && gdp > -5 && gdp < 5) {
-                        sumaGDP += gdp;
-                        conteoGDP++;
-                    }
-                }
-            });
+for(const a of activos){const pes=serieHato(a),gdp=ganancia(pes.at(-2),pes.at(-1));if(gdp!=null){sumaGDP+=gdp;conteoGDP++}}
+
+
+
+
+
+
+
+
+
+
+
+
 
             const hoyISO = window.hoyISO(), mes = hoyISO.slice(0,7);
             const enMes = fecha => String(fecha || '').startsWith(mes) && fecha <= hoyISO;
@@ -3267,8 +3369,9 @@ window.refrescarTodoElSistema = () => {
             const vientres = [...vacas, ...activos.filter(a => a.categoria === 'Novilla')];
             const pctPrenez = vientres.length ? (100 * vientres.filter(a => (a.estado || '').includes('Gestante')).length / vientres.length).toFixed(1) + '%' : '—';
             const proximos = gestantes.filter(a => a.partoPrevisto >= hoyISO && a.partoPrevisto <= window.fechaMasDias(hoyISO,30));
+const vencidas=gestantes.filter(a=>a.partoPrevisto&&a.partoPrevisto<hoyISO);
             const sinFecha = gestantes.filter(a => !a.partoPrevisto).length;
-            window.kpiTexto('h-partos', proximos.length + (sinFecha ? ' · ' + sinFecha + ' sin fecha prevista' : ''));
+            window.kpiTexto('h-partos', proximos.length + (vencidas.length?" · "+vencidas.length+" vencidos":"") + (sinFecha ? ' · ' + sinFecha + ' sin fecha prevista' : ''));
             const nacidos = lista.filter(a => (a.origenAlta === 'Nacimiento en finca' || (!a.origenAlta && a.madre)) && enMes(a.nacimiento)).length;
             window.kpiTexto('h-mov', ['Nacimientos registrados: ' + nacidos, 'Pendientes de identificación: ' + activos.filter(a=>a.pendienteIdentificacion).length, 'Crías sin chip: ' + activos.filter(window.criaSinChip).length, 'Compras registradas: ' + compras, 'Ventas: ' + salidas.filter(a => a.tipoSalida?.startsWith('Venta')).length, 'Muertes: ' + muertesMes, 'Traslados externos: ' + salidas.filter(a => a.tipoSalida === 'Traslado').length].join('\n'));
             const gdpProm = conteoGDP > 0 ? (sumaGDP / conteoGDP).toFixed(3) : '0.000';
@@ -3312,6 +3415,7 @@ window.refrescarTodoElSistema = () => {
 
             if(panelAlertas){for(const a of activos.filter(a=>a.manipulacionPendiente?.activa)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Manipulación · '+a.arete+' · '+a.manipulacionPendiente.motivo;b.onclick=()=>window.abrirFichaAnimal(a.id);panelAlertas.append(b);}}
             if(panelAlertas){for(const a of activos.filter(window.criaSinChip)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Sin chip · '+a.arete+' · Madre '+(a.madre||'sin registrar')+' · '+(a.nacimiento||a.fechaIngreso||'')+' · '+a.finca;b.onclick=()=>window.identificarNacimiento(a.id);panelAlertas.append(b);}}
+if(panelAlertas)for(const a of vencidas){const b=document.createElement('button');b.className='fin-secondary';b.textContent='Parto vencido · #'+a.arete+' · '+a.partoPrevisto;b.onclick=()=>window.abrirFichaAnimal(a.id);panelAlertas.append(b)}
             // Próximos partos / secados
             const listSecado = document.getElementById('dash-list-secado');
             setText('dash-count-secado', proximos.length);
@@ -3324,17 +3428,17 @@ window.refrescarTodoElSistema = () => {
             // Lotes listos para destete (> 170 kg o > 210 días)
             const hoy = new Date();
             const destetables = becerros.filter(b => {
-                const pesoOk = Number(b.pesoActual || 0) >= 170;
+                const pesoOk = Number(b.pesoActual || 0) >= regla('kgDestete');
                 const dias = b.nacimiento ? Math.floor((hoy - new Date(b.nacimiento)) / 86400000) : 0;
-                return pesoOk || dias >= 210;
+                return pesoOk || dias >= regla('diasDestete');
             });
-            window.kpiTexto('dash-alertas', new Set([...enfermos,...proximos,...destetables,...activos.filter(a=>a.manipulacionPendiente?.activa)].map(a=>a.id)).size);
+            window.kpiTexto('dash-alertas', new Set([...vencidas,...activos.filter(window.criaSinChip),...enfermos,...proximos,...destetables,...activos.filter(a=>a.manipulacionPendiente?.activa)].map(a=>a.id)).size);
             const listDestete = document.getElementById('dash-list-destete');
             setText('dash-count-destete', destetables.length);
             if (listDestete) {
                 listDestete.innerHTML = destetables.length
                     ? destetables.slice(0, 8).map(b => `<div style="padding:6px 0; border-bottom:1px solid #f1f5f9; display:flex; justify-content:space-between;"><span>🐮 <strong>#${b.arete}</strong> (${b.categoria})</span><span style="color:#a16207; font-weight:700;">${b.pesoActual || '--'} kg</span></div>`).join('')
-                    : `<p style="color:var(--text-muted); margin:0;">Ningún becerro supera umbral de destete (170 kg / 7 meses).</p>`;
+                    : `<p style="color:var(--text-muted); margin:0;">Ningún becerro supera umbral de destete (${regla('kgDestete')} kg / ${regla('diasDestete')} días).</p>`;
             }
         };
 
@@ -3425,9 +3529,9 @@ window.refrescarTodoElSistema = () => {
  if(!nota?.trim())return;
  cambios={manipulacionPendiente:{...anterior,activa:false,resueltoEn:fecha,resolucion:nota.trim()},historialManipulacion:fb.arrayUnion({...anterior,activa:false,resueltoEn:fecha,resolucion:nota.trim()})};
  }else{
- const motivo=prompt('Motivo de manipulación (ej. Verificar chip RFID, pesaje, revisión sanitaria):','Verificar chip RFID');if(!motivo?.trim())return;
- const prioridad=prompt('Prioridad: Alta, Media o Baja','Media');if(prioridad===null)return;
- const p=prioridad.trim().toLowerCase();if(!['alta','media','baja'].includes(p)){window.mostrarToast('Prioridad inválida.','error');return;}
+const motivos=opcionesHato('motivosTarea');const motivo=prompt('Motivo de manipulación · '+motivos.join(', '),motivos[0]||'Verificar chip RFID');if(!motivo?.trim())return;
+ const prioridad=prompt('Prioridad · '+['Alta','Media','Baja',...opcionesHato('prioridades')].join(', '),'Media');if(prioridad===null)return;
+ const p=prioridad.trim().toLowerCase();if(!['alta','media','baja',...opcionesHato('prioridades').map(x=>x.toLowerCase())].includes(p)){window.mostrarToast('Prioridad inválida.','error');return;}
  const observaciones=prompt('Observaciones adicionales:','');if(observaciones===null)return;
  cambios={manipulacionPendiente:{activa:true,motivo:motivo.trim(),prioridad:p,observaciones:observaciones.trim(),fecha}};
  }
@@ -3473,12 +3577,13 @@ window.identificarNacimiento=async id=>{
                 if(esNacimiento&&!nacimiento)nacimiento=window.hoyISO();
                 if(!arete)arete=pendienteIdentificacion?'NAC-'+crypto.randomUUID().slice(0,12).toUpperCase():chipRfid;
                 if(!window.validarIdentidadAnimal(arete,chipRfid,finca))return;
-                const pesajes = peso > 0 ? [{ fecha: window.hoyISO(), peso }] : [];
+                const pesajes = peso > 0 ? [{ fecha: esNacimiento?nacimiento:(document.getElementById("a-ingreso").value||window.hoyISO()), peso }] : [];
 
                 await addDoc(collection(db, 'animales'), {
                     arete, finca, lote, chipRfid, categoria, color, nacimiento, pendienteIdentificacion, codigoProvisional:pendienteIdentificacion?arete:'',
+raza:document.getElementById('raza-hato').value.trim(),
                     origenAlta: document.getElementById("a-origen").value, fechaIngreso: document.getElementById("a-ingreso").value || window.hoyISO(),
-                    pesoActual: peso,
+                    pesoActual: peso, pesoNacimiento:esNacimiento&&peso?peso:null,
                     pesajes,
                     padre, madre, estado,
                     estadoSalud: '🟢 Sano',
@@ -3501,6 +3606,7 @@ window.identificarNacimiento=async id=>{
             animalFichaActual = animal;
 
             document.getElementById('p-id-doc').value = animal.id;
+const formEvento=document.getElementById('form-nuevo-repro');if(formEvento){formEvento.reset();document.getElementById('gemelo').hidden=document.getElementById('gemelo').disabled=true;document.getElementById('div-parto-cria').style.display='none';document.getElementById('div-tercio').style.display='block'}
             document.getElementById('f-finca-tag').textContent = `FINCA: ${(animal.finca || 'Agua Clara').toUpperCase()}`;
             document.getElementById('f-arete').textContent = animal.arete || '--';
             document.getElementById('f-categoria').textContent = animal.categoria || '--';
@@ -3512,6 +3618,7 @@ window.identificarNacimiento=async id=>{
             document.getElementById('f-manipulacion')?.remove();
             const mp=document.createElement('div');mp.id='f-manipulacion';mp.style.cssText='grid-column:1/-1;padding:10px;border:1px solid var(--border-light);border-radius:8px';
             const info=document.createElement('div');const pend=animal.manipulacionPendiente;info.textContent=pend?.activa?'Pendiente: '+pend.motivo+' · Prioridad '+pend.prioridad+' · '+pend.observaciones:'Sin manipulación pendiente';mp.append(info);
+if(animal.raza){const raza=document.createElement('div');raza.textContent='Raza · '+animal.raza;mp.append(raza)}
             if(!String(animal.estado||'').includes('Baja')){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent=pend?.activa?'Resolver pendiente':'Marcar pendiente';b.onclick=()=>window.gestionarManipulacion(animal.id);mp.append(b);}
             for(const h of (animal.historialManipulacion||[]).slice(-5).reverse()){const d=document.createElement('div');d.textContent='Resuelto: '+h.motivo+' · '+h.resolucion+' · '+String(h.resueltoEn||'').slice(0,10);mp.append(d);}chipBox.after(mp);
             document.getElementById('f-padre').textContent = animal.padre || '--';
@@ -3535,13 +3642,15 @@ window.identificarNacimiento=async id=>{
             // Tabla Eventos Repro
             const tbRepro = document.getElementById('f-tabla-repro');
             const evs = Array.isArray(animal.eventosRepro) ? animal.eventosRepro : [];
-            tbRepro.innerHTML = evs.length
-                ? evs.slice().reverse().map(ev => `<tr><td style="padding:6px; border-bottom:1px solid #e2e8f0;"><strong>${ev.tipo}</strong></td><td style="padding:6px; border-bottom:1px solid #e2e8f0;">${ev.fecha || '--'}</td><td style="padding:6px; border-bottom:1px solid #e2e8f0;">${ev.detalle || '--'}</td></tr>`).join('')
-                : `<tr><td colspan="3" style="padding:8px; color:#94a3b8; text-align:center;">Sin eventos reproductivos o sanitarios registrados.</td></tr>`;
+tbRepro.replaceChildren();
+if(!evs.length)tbRepro.insertRow().insertCell().textContent='Sin eventos reproductivos o sanitarios.';
+for(const ev of [...evs].reverse()){const tr=tbRepro.insertRow();for(const val of [ev.tipo,ev.fecha,ev.detalle])tr.insertCell().textContent=val||'—'}
+
+
 
             // Tabla Pesajes y GDP
             const tbPes = document.getElementById('f-tabla-pesajes');
-            const pes = Array.isArray(animal.pesajes) ? animal.pesajes : [];
+const pes=serieHato(animal);
             if (!pes.length) {
                 tbPes.innerHTML = `<tr><td colspan="3" style="padding:8px; color:#94a3b8; text-align:center;">Sin pesajes registrados.</td></tr>`;
             } else {
@@ -3568,10 +3677,10 @@ window.identificarNacimiento=async id=>{
                 if (!animalFichaActual) return;
                 const fecha = document.getElementById('p-fecha').value;
                 const peso = parseFloat(document.getElementById('p-peso').value);
-                if (!fecha || isNaN(peso)) return;
+                if (!fecha || !(peso>0)||fecha>window.hoyISO()) return;
 
                 const pesajes = [...(animalFichaActual.pesajes || []), { fecha, peso }].sort((a, b) => a.fecha.localeCompare(b.fecha));
-                await updateDoc(doc(db, 'animales', animalFichaActual.id), { pesajes, pesoActual: peso });
+                await updateDoc(doc(db, 'animales', animalFichaActual.id), { pesajes, pesoActual: pesajes.at(-1).peso });
                 await window.registrarBitacora('Inventario', `Pesaje Arete #${animalFichaActual.arete}: ${peso} kg (${fecha})`);
                 formPesaje.style.display = 'none';
                 document.getElementById('p-peso').value = '';
@@ -3589,7 +3698,7 @@ window.identificarNacimiento=async id=>{
                 const lote = document.getElementById('f-lote-select').value;
                 const chipRfid = document.getElementById('f-chip-input').value.trim();
                 if(!window.validarIdentidadAnimal(animalFichaActual.arete,chipRfid,animalFichaActual.finca||'Agua Clara',animalFichaActual.id))return;
-                await updateDoc(doc(db, 'animales', animalFichaActual.id), { lote, chipRfid });
+                await updateDoc(doc(db, 'animales', animalFichaActual.id), { lote, chipRfid,...(chipRfid&&animalFichaActual.pendienteIdentificacion?{pendienteIdentificacion:false,fechaIdentificacion:window.hoyISO(),fechaChip:window.hoyISO()}:{} ) });
                 formLoteChip.style.display = 'none';
                 window.mostrarToast('Lote y Chip RFID actualizados.');
                 setTimeout(() => window.abrirFichaAnimal(animalFichaActual.id), 250);
@@ -3619,6 +3728,7 @@ window.identificarNacimiento=async id=>{
                 if (!animalFichaActual) return;
                 const tipo = document.getElementById('r-tipo').value;
                 const fecha = document.getElementById('r-fecha').value;
+if(!window.registroDeFinca(animalFichaActual)||String(animalFichaActual.estado).includes('Baja')||fecha>window.hoyISO())return window.mostrarToast('Revisa la ficha y la fecha.','error');
                 const tercio = document.getElementById('r-tercio').value;
                 let detalle = tipo;
                 let nuevoEstado = animalFichaActual.estado;
@@ -3632,36 +3742,83 @@ window.identificarNacimiento=async id=>{
                 } else if (tipo === 'Parto') {
                     nuevoEstado = 'Vacía';
                     nuevaCategoria = 'Vaca Ordeño';
-                    const madre=animalFichaActual, ar=document.getElementById('r-cria-arete').value.trim(),chip=document.getElementById('r-cria-chip').value.trim(),sexo=document.getElementById('r-cria-sexo').value, peso=parseFloat(document.getElementById('r-cria-peso').value)||0, viva=document.getElementById('r-cria-resultado').value==='viva';
-                    const finca=madre.finca||'Agua Clara', pendiente=viva&&!ar&&!chip, codigo=ar||chip||'NAC-'+crypto.randomUUID().slice(0,12).toUpperCase();
-                    if(viva&&!sexo){window.mostrarToast('Selecciona el sexo de la cría antes de guardar.','error');return;}
-                    if(viva&&!window.validarIdentidadAnimal(ar||chip,chip,finca))return;
-                    const btn=formRepro.querySelector('button[type="submit"]');if(btn.disabled)return;btn.disabled=true;
-                    try{
-                        const refMadre=doc(db,'animales',madre.id),refCria=doc(db,'animales','nacimiento-'+madre.id+'-'+fecha);
-                        detalle=viva?'Parto - Cría #'+codigo+(pendiente?' (pendiente de identificación)':''):'Parto - Cría nacida muerta';
-                        const fb=window.__GC_FB;
-                        if(navigator.onLine){await fb.runTransaction(db,async tx=>{
-                            const snap=await tx.get(refMadre);if(!snap.exists())throw Error('Madre no encontrada');
-                            const actual=snap.data(),eventos=actual.eventosRepro||[];
-                            if(eventos.some(e=>e.tipo==='Parto'&&e.fecha===fecha))throw Error('Ya existe un parto registrado en esta fecha.');
-                            if(viva)tx.set(refCria,{arete:codigo,chipRfid:chip,pendienteIdentificacion:pendiente,codigoProvisional:pendiente?codigo:'',finca,lote:madre.lote||'General',categoria:sexo,color:'',nacimiento:fecha,fechaIngreso:fecha,origenAlta:'Nacimiento en finca',pesoActual:peso,pesajes:peso>0?[{fecha,peso}]:[],madre:madre.arete,madreId:madre.id,estado:'Activo/Creciendo',estadoSalud:'🟢 Sano',eventosRepro:[],isTest:!!window.modoTestActivo,creadoEn:serverTimestamp()});
-                            tx.update(refMadre,{eventosRepro:[...eventos,{tipo,fecha,detalle,criaId:viva?refCria.id:'',resultadoCria:viva?'Viva':'Nacida muerta'}],estado:nuevoEstado,categoria:nuevaCategoria,partoPrevisto:''});
-                        });}else{
-                            const actual=await fb.getDoc(refMadre);if(!actual.exists())throw Error('La ficha de la madre no está disponible sin conexión.');
-                            if((actual.data().eventosRepro||[]).some(e=>e.tipo==='Parto'&&e.fecha===fecha))throw Error('Ya existe un parto registrado en esta fecha.');
-                            const tx=fb.writeBatch(db);
-                            if(viva)tx.set(refCria,{arete:codigo,chipRfid:chip,pendienteIdentificacion:pendiente,codigoProvisional:pendiente?codigo:'',finca,lote:madre.lote||'General',categoria:sexo,color:'',nacimiento:fecha,fechaIngreso:fecha,origenAlta:'Nacimiento en finca',pesoActual:peso,pesajes:peso>0?[{fecha,peso}]:[],madre:madre.arete,madreId:madre.id,estado:'Activo/Creciendo',estadoSalud:'🟢 Sano',eventosRepro:[],isTest:!!window.modoTestActivo,creadoEn:serverTimestamp()});
-                            tx.update(refMadre,{eventosRepro:fb.arrayUnion({tipo,fecha,detalle,criaId:viva?refCria.id:'',resultadoCria:viva?'Viva':'Nacida muerta'}),estado:nuevoEstado,categoria:nuevaCategoria,partoPrevisto:''});
-                            await fb.saveLocally(refMadre,()=>tx.commit());
-                        }
-                        formRepro.reset();formRepro.style.display='none';window.mostrarToast(navigator.onLine?(viva?'Parto y cría registrados.':'Parto registrado sin alta de cría viva.'):'Parto guardado en el dispositivo. Pendiente de sincronización.','success');window.abrirFichaAnimal(madre.id);
+const madre=animalFichaActual, finca=madre.finca||'Agua Clara';
+if(!window.registroDeFinca(madre)||fecha>window.hoyISO()||String(madre.estado).includes('Baja'))return window.mostrarToast('Revisa la madre, finca y fecha del parto.','error');
+const crias=[], vistos=[...window.inventarioCache];
+for(const pref of document.getElementById('hay-gemelo').checked?['r-cria-','gemelo-']:['r-cria-']){
+    const valor=k=>document.getElementById(pref+k).value.trim();
+    const ar=valor('arete'),chip=valor('chip'),sexo=valor('sexo'),peso=Number(valor('peso'))||0;
+    if(valor('resultado')==='muerta'){crias.push(null);continue}
+    if(!sexo)return window.mostrarToast('Selecciona el sexo de cada cría viva.','error');
+    if(!window.validarIdentidadAnimal(ar||chip,chip,finca,'',vistos))return;
+    const pendiente=!ar&&!chip,codigo=ar||chip||'NAC-'+crypto.randomUUID().slice(0,12).toUpperCase();
+    const cria={arete:codigo,chipRfid:chip,pendienteIdentificacion:pendiente,codigoProvisional:pendiente?codigo:'',finca,
+        lote:madre.lote||'General',categoria:sexo,color:'',nacimiento:fecha,fechaIngreso:fecha,origenAlta:'Nacimiento en finca',
+        pesoNacimiento:peso||null,pesoActual:peso,pesajes:peso?[{fecha,peso}]:[],madre:madre.arete,madreId:madre.id,
+        estado:'Activo/Creciendo',estadoSalud:'🟢 Sano',eventosRepro:[],isTest:!!window.modoTestActivo,creadoEn:serverTimestamp()};
+    crias.push(cria);vistos.push({...cria,id:'nueva'});
+}
+const btn=formRepro.querySelector('button[type="submit"]');if(btn.disabled)return;btn.disabled=true;
+try{
+const refMadre=doc(db,'animales',madre.id),fb=window.__GC_FB;
+const refs=crias.map((c,i)=>c?doc(db,'animales','nacimiento-'+madre.id+'-'+fecha+(i?'-2':'')):null);
+detalle='Parto · '+crias.map(c=>c?'#'+c.arete+(c.chipRfid?'':' (sin chip)'):'Nacida muerta').join(' / ');
+const evento={tipo,fecha,detalle,criaId:refs.find(Boolean)?.id||'',criaIds:refs.filter(Boolean).map(x=>x.id),
+    resultadoCria:crias.some(Boolean)?'Viva':'Nacida muerta',resultados:crias.map(c=>c?'Viva':'Nacida muerta')};
+function registrar(tx,snap){
+    const actual=snap.data();
+    if(!actual||!window.registroDeFinca(actual)||actual.finca!==madre.finca||String(actual.estado).includes('Baja'))throw Error('Revisa la ficha de la madre.');
+    if(actual.eventosRepro?.some(e=>e.tipo==='Parto'&&e.fecha===fecha))throw Error('Ya existe un parto en esa fecha.');
+    crias.forEach((c,i)=>{if(c)tx.set(refs[i],c)});
+    tx.update(refMadre,{eventosRepro:fb.arrayUnion(evento),estado:nuevoEstado,categoria:nuevaCategoria,partoPrevisto:''});
+}
+if(navigator.onLine)await fb.runTransaction(db,async tx=>{
+    const snap=await tx.get(refMadre);
+    for(const ref of refs)if(ref&&(await tx.get(ref)).exists())throw Error('La cría ya está registrada.');
+    registrar(tx,snap);
+});
+else{
+    const tx=fb.writeBatch(db);registrar(tx,await fb.getDoc(refMadre));await fb.saveLocally(refMadre,()=>tx.commit());
+}
+formRepro.reset();document.getElementById('gemelo').disabled=true;document.getElementById('gemelo').hidden=true;
+formRepro.style.display='none';window.mostrarToast(navigator.onLine?'Parto registrado · Crías vivas: '+crias.filter(Boolean).length:'Parto guardado en el dispositivo. Pendiente de sincronización.','success');window.abrirFichaAnimal(madre.id);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                         try{await window.registrarBitacora('Inventario','Parto de '+madre.arete+': '+detalle);}catch{}
                     }catch(err){window.mostrarToast('No se pudo registrar el parto: '+err.message,'error');}finally{btn.disabled=false;}return;
                 }
 
-                const eventosRepro = [...(animalFichaActual.eventosRepro || []), { tipo, fecha, detalle }];
-                await updateDoc(doc(db, 'animales', animalFichaActual.id), { eventosRepro, estado: nuevoEstado, categoria: nuevaCategoria, partoPrevisto: tipo === 'Palpación (+ Preñada)' ? (document.getElementById('r-previsto').value || animalFichaActual.partoPrevisto || '') : nuevoEstado === 'Gestante' ? (animalFichaActual.partoPrevisto || '') : '' });
+let toro='';
+if(tipo==='Servicio'){
+    const nombre=prompt('Identificación del toro o semen');if(!nombre?.trim())return;
+    toro=nombre.trim();detalle='Servicio · '+toro;
+}
+const ultimoServicio=(animalFichaActual.eventosRepro||[]).filter(e=>e.fecha<=fecha&&['Servicio','Parto','Aborto','Palpación (- Vacía)'].includes(e.tipo)).sort((x,y)=>x.fecha.localeCompare(y.fecha)).at(-1);
+const estimada=ultimoServicio?.tipo==='Servicio'?window.fechaMasDias(ultimoServicio.fecha,regla('diasGestacion')):'';
+const eventoNuevo={tipo,fecha,detalle,...(toro?{toro}:{})};
+await updateDoc(doc(db,'animales',animalFichaActual.id),{eventosRepro:window.__GC_FB.arrayUnion(eventoNuevo),estado:nuevoEstado,categoria:nuevaCategoria,partoPrevisto:tipo==='Palpación (+ Preñada)'?(document.getElementById('r-previsto').value||estimada||animalFichaActual.partoPrevisto||''):nuevoEstado==='Gestante'?(animalFichaActual.partoPrevisto||''):''});
+
                 await window.registrarBitacora('Inventario', `Evento ${tipo} en Arete #${animalFichaActual.arete}: ${detalle}`);
                 formRepro.style.display = 'none';
                 window.mostrarToast(`Evento ${tipo} guardado.`);
@@ -3680,7 +3837,7 @@ window.identificarNacimiento=async id=>{
                 const nuevaCat = animalFichaActual.categoria === 'Becerra' ? 'Mauta' : 'Maute';
                 const pesajes = [...(animalFichaActual.pesajes || []), { fecha, peso }];
                 const eventosRepro = [...(animalFichaActual.eventosRepro || []), { tipo: 'Destete', fecha, detalle: `Destetado con ${peso} kg -> ${nuevaCat}` }];
-                await updateDoc(doc(db, 'animales', animalFichaActual.id), { categoria: nuevaCat, pesoActual: peso, pesajes, eventosRepro });
+                await updateDoc(doc(db, 'animales', animalFichaActual.id), { fechaDestete:fecha,pesoDestete:peso,categoria: nuevaCat, pesoActual: peso, pesajes, eventosRepro });
                 formDestete.style.display = 'none';
                 window.mostrarToast(`Destete registrado: pasa a ${nuevaCat}.`);
                 setTimeout(() => window.abrirFichaAnimal(animalFichaActual.id), 250);
@@ -3727,16 +3884,18 @@ window.identificarNacimiento=async id=>{
 
                 for (const id of ids) {
                     const an = window.inventarioCache.find(x => x.id === id);
-                    if (!an) continue;
+                    if (!an||String(an.estado).includes('Baja')||!window.registroDeFinca(an)) continue;
                     if (tipo === 'Sanidad') {
                         const vac = document.getElementById('m-vacuna-nombre').value;
                         const evs = [...(an.eventosRepro || []), { tipo: 'Sanidad / Vacuna', fecha: hoy, detalle: vac }];
                         await updateDoc(doc(db, 'animales', id), { eventosRepro: evs });
                     } else if (tipo === 'Destete') {
-                        const peso = parseFloat(document.getElementById('m-destete-peso').value) || an.pesoActual || 180;
+if(!['Becerro','Becerra'].includes(an.categoria))continue;
+const peso=Number(document.getElementById('m-destete-peso').value)||Number(an.pesoActual);
+if(!(peso>0)){window.mostrarToast('Sin peso para #'+an.arete+'. No se destetó.','warning');continue}
                         const nuevaCat = an.categoria === 'Becerra' ? 'Mauta' : 'Maute';
                         const pesajes = [...(an.pesajes || []), { fecha: hoy, peso }];
-                        await updateDoc(doc(db, 'animales', id), { categoria: nuevaCat, pesoActual: peso, pesajes });
+                        await updateDoc(doc(db, 'animales', id), {fechaDestete:hoy,pesoDestete:peso,eventosRepro:window.__GC_FB.arrayUnion({tipo:'Destete',fecha:hoy,detalle:peso+' kg'}),categoria: nuevaCat, pesoActual: peso, pesajes });
                     } else if (tipo === 'MoverLote') {
                         const nuevoLote = document.getElementById('m-nuevo-lote-select').value;
                         await updateDoc(doc(db, 'animales', id), { lote: nuevoLote });
@@ -3752,7 +3911,7 @@ window.identificarNacimiento=async id=>{
         window.abrirModalBajaVenta = (docId, arete) => {
             const sel = document.getElementById('bv-animal-select');
             const activos = filtrarPorFinca(window.inventarioCache).filter(a => !(a.estado || '').includes('Baja'));
-            sel.innerHTML = `<option value="">Seleccione un animal activo...</option>` + activos.map(a => `<option value="${a.id}">#${a.arete} - ${a.categoria} (${a.pesoActual || 0} kg)</option>`).join('');
+sel.replaceChildren(new Option('Seleccione un animal activo...',''),...activos.map(a=>new Option('#'+a.arete+' · '+(a.chipRfid||'Sin chip')+' · '+a.categoria+' · '+(a.pesoActual||0)+' kg · '+a.finca,a.id)));
             if (docId) sel.value = docId;
             document.getElementById('bv-fecha').value = window.hoyISO();
             window.actualizarCamposBajaVenta();
@@ -3762,6 +3921,7 @@ window.identificarNacimiento=async id=>{
         window.actualizarCamposBajaVenta = () => {
             const tipo = document.getElementById('bv-tipo').value;
             const esVenta = tipo.startsWith('Venta');
+document.getElementById('bv-contraparte').setAttribute('list',esVenta?'':'motivos-baja');
             const esMatadero = tipo === 'Venta a Matadero';
 
             document.getElementById('bv-bloque-venta').style.display = esVenta ? 'block' : 'none';
@@ -3807,31 +3967,42 @@ window.identificarNacimiento=async id=>{
                 const montoVenta = parseFloat(document.getElementById('bv-monto-total').value) || 0;
                 const contraparte = document.getElementById('bv-contraparte').value.trim();
                 const nota = document.getElementById('bv-nota').value.trim();
-                const syncFin = document.getElementById('bv-sync-finanzas').checked;
+const venta=tipoSalida.startsWith('Venta');
+if(!window.registroDeFinca(an)||String(an.estado).includes('Baja')||fechaSalida>window.hoyISO()||(venta&&!(montoVenta>0)))return window.mostrarToast('Revisa animal, fecha y monto de venta.','error');
+if(!confirm(tipoSalida+' · #'+an.arete+' · Chip '+(an.chipRfid||'sin asignar')+' · '+fechaSalida+(venta?' · $'+montoVenta.toFixed(2)+' pendiente de cobro':'')+' ¿Confirmar?'))return;
+const salida={
 
-                await updateDoc(doc(db, 'animales', id), {
+
                     estado: `Baja (${tipoSalida})`,
                     tipoSalida,
                     fechaSalida,
-                    ...(tipoSalida.startsWith('Venta')?{estadoPago:'Pendiente'}:{}),
+                    ...(tipoSalida.startsWith('Venta')?{estadoPago:'Pendiente',cajaAlCobrar:true}:{}),
                     pesoVentaVivo: pesoVivo,
                     pesoVentaCanal: pesoCanal,
                     montoVenta,
                     motivoBaja: `${contraparte}${nota ? ' - ' + nota : ''}`
-                });
+};
+const refSalida=doc(db,'animales',id);
+try{
+if(navigator.onLine)await window.__GC_FB.runTransaction(db,async tx=>{
+const actual=(await tx.get(refSalida)).data();
+if(!actual||!window.registroDeFinca(actual)||String(actual.estado).includes('Baja')||actual.chipRfid!==an.chipRfid||actual.arete!==an.arete)throw Error();
+tx.update(refSalida,salida);
+});else await window.__GC_FB.updateDoc(refSalida,salida);
+}catch{return window.mostrarToast('No se pudo registrar la salida. Revisa la ficha.','error')}
 
-                if (tipoSalida.startsWith('Venta') && syncFin && montoVenta > 0) {
-                    await addDoc(collection(db, 'finanzas_movimientos'), {
-                        fecha: fechaSalida,
-                        finca: window.modoTestActivo ? 'Pruebas' : an.finca || 'Agua Clara',
-                        tipo: 'Ingreso',
-                        centro: 'Ganadería / Hato',
-                        concepto: `${tipoSalida} Arete #${an.arete} (${contraparte})`,
-                        monto: montoVenta,
-                        isTest: window.modoTestActivo,
-                        creadoEn: serverTimestamp()
-                    });
-                }
+
+
+
+
+
+
+
+
+
+
+
+
 
                 await window.registrarBitacora('Ventas y Bajas', `${tipoSalida} Arete #${an.arete} • ${contraparte} • $${montoVenta.toFixed(2)}`);
                 document.getElementById('modal-baja-venta').style.display = 'none';
@@ -3924,20 +4095,50 @@ window.identificarNacimiento=async id=>{
                 scannerInput.value = '';
                 if (!codigo) return;
 
-                const animal = window.inventarioCache.find(a =>
-                    String(a.chipRfid || '').toLowerCase() === codigo.toLowerCase() ||
-                    String(a.arete || '').toLowerCase() === codigo.toLowerCase()
-                );
+const banner=document.getElementById('manga-alerta-banner');
+const aviso=t=>{banner.style.display='block';banner.textContent=t};
+const matches=buscarManga(filtrarPorFinca(window.inventarioCache),codigo);
+if(!matches.length){aviso('Sin coincidencia activa en esta vista. Revisa finca, bajas y código: '+codigo);return}
+let animal=matches[0];
+if(matches.length>1){
+    const opciones=matches.map((a,i)=>(i+1)+'. #'+a.arete+' · chip '+(a.chipRfid||'sin asignar')+' · '+(a.pesoActual||'—')+' kg · '+(a.color||'—')+' · '+(a.lote||'General')+' · '+a.finca);
+    const n=prompt('Varias coincidencias. Escribe el número de la fila o cancela y escanea el chip.\n'+opciones.join('\n'));
+    if(!/^[1-9]\d*$/.test(n)||!matches[Number(n)-1]){aviso('Lectura ambigua. No se registró ninguna acción.');return}
+    animal=matches[Number(n)-1];
+}
+banner.style.display='none';
+const identidad='#'+animal.arete+' · '+(animal.chipRfid||'Sin chip');
+const tarea=animal.manipulacionPendiente;
+if(tarea?.activa&&tarea.revisarDesde>window.hoyISO())aviso(identidad+' · '+tarea.motivo+' · Pospuesta hasta '+tarea.revisarDesde);
+else if(tarea?.activa){
+    const texto=identidad+' · '+tarea.motivo+' · Prioridad '+tarea.prioridad+' · '+(diasHato(String(tarea.fecha).slice(0,10))??'—')+' días · '+(tarea.observaciones||'');
+    aviso(texto);
+    const op=prompt(texto+'\n1 Resolver · 2 Abrir ficha · 3 Continuar con la alerta pendiente · 4 Posponer. Cancelar detiene la lectura.');
+    if(op==='1'){await window.gestionarManipulacion(animal.id);aviso('Vuelve a escanear para registrar la operación.');return}
+    if(op==='2'){window.abrirFichaAnimal(animal.id);return}
+    if(op==='4'){
+    const hasta=prompt('Revisar de nuevo (AAAA-MM-DD)',window.fechaMasDias(window.hoyISO(),1));
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(hasta)||!Number.isFinite(Date.parse(hasta))||new Date(hasta).toISOString().slice(0,10)!==hasta||hasta<=window.hoyISO())return aviso('No se cambió la alerta.');
+    try{await window.__GC_FB.updateDoc(doc(db,'animales',animal.id),{'manipulacionPendiente.revisarDesde':hasta});aviso('Revisión pospuesta hasta '+hasta+'. Lectura detenida.')}catch{aviso('No se pudo posponer.')}
+    return;
+}
+if(op!=='3')return;
+}
+if(sesionManga.loteEsperado&&(animal.lote||'General')!==sesionManga.loteEsperado&&!confirm(identidad+' fuera del lote esperado. ¿Continuar?'))return;
 
-                const banner = document.getElementById('manga-alerta-banner');
-                if (!animal) {
-                    banner.style.display = 'block';
-                    banner.textContent = `⚠️ LECTURA NO REGISTRADA: "${codigo}" no pertenece a ningún animal en inventario.`;
-                    window.mostrarToast(`Chip/Arete "${codigo}" no encontrado.`, 'error');
-                    return;
-                }
 
-                banner.style.display = 'none';
+
+
+
+
+
+
+
+
+
+
+
+
                 const modo = document.getElementById('manga-modo-operacion').value;
                 let accionTxt = 'Verificación Conteo';
 
@@ -3945,16 +4146,23 @@ window.identificarNacimiento=async id=>{
                     const vac = document.getElementById('manga-vacuna-rafaga').value || 'Tratamiento Manga';
                     const dosis = document.getElementById('manga-dosis-ml').value;
                     accionTxt = `💉 ${vac}${dosis ? ' (' + dosis + ' ml)' : ''}`;
-                    const evs = [...(animal.eventosRepro || []), { tipo: 'Sanidad Manga', fecha: window.hoyISO(), detalle: accionTxt }];
-                    await updateDoc(doc(db, 'animales', animal.id), { eventosRepro: evs });
+if(leyendoManga.has(animal.id)||sesionManga.procesados.some(p=>p.id===animal.id&&p.accion===accionTxt)){aviso('Ya procesado · '+identidad);return}
+leyendoManga.add(animal.id);
+try{
+await window.__GC_FB.updateDoc(doc(db,'animales',animal.id),{eventosRepro:window.__GC_FB.arrayUnion({tipo:'Sanidad Manga',fecha:window.hoyISO(),detalle:accionTxt})});
+}catch{aviso('No se pudo registrar el tratamiento. Revisa la conexión.');return}finally{leyendoManga.delete(animal.id)}
+
                 } else {
                     window.abrirFichaAnimal(animal.id);
                 }
 
-                if (!sesionManga.procesados.some(p => p.id === animal.id)) {
+const anteriorLectura=sesionManga.procesados.find(p=>p.id===animal.id);
+if(anteriorLectura&&modo==='rafaga')anteriorLectura.accion=accionTxt;
+if(!anteriorLectura){
                     sesionManga.procesados.push({
                         id: animal.id,
                         arete: animal.arete,
+chipRfid:animal.chipRfid||'',
                         categoria: animal.categoria,
                         lote: animal.lote || 'General',
                         accion: accionTxt
