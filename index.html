@@ -510,7 +510,11 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
     <script defer src="./nomina.js?v=22"></script>
 <script defer src="./geo-campo.js?v=1"></script>
 <script defer src="./territorio.js?v=1"></script>
-<script defer src="./potreros.js?v=32"></script>
+<link rel="stylesheet" href="./finca-3d.css?v=1">
+<script defer src="./finca-motor.js?v=1"></script>
+<script defer src="./finca-paisaje.js?v=1"></script>
+<script defer src="./finca-3d.js?v=1"></script>
+<script defer src="./potreros.js?v=33"></script>
     <script defer src="./campo-mod.js?v=23"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=21">
 <link rel="stylesheet" href="./mapa-campo.css?v=1">
@@ -1861,7 +1865,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
             <!-- MÓDULO 8: BITÁCORA GENERAL DE OPERACIONES -->
 
 <section class="section-view campo-ui" id="tab-potreros" aria-labelledby="pot-title"><div class="fin-shell">
-<div class="fin-heading"><div><h2 id="pot-title">Potreros y terrenos</h2><small id="pot-scope"></small></div><button type="button" id="pot-new" class="erp-btn-primary">＋ Nuevo terreno</button></div>
+<div class="fin-heading"><div><h2 id="pot-title">Potreros y terrenos</h2><small id="pot-scope"></small></div><div class="fi-heading-actions"><button type="button" id="pot-3d" class="fi-launch"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12 2 2 7.5v10L12 23l10-5.5v-10L12 2Zm0 21V13L2 7.5M12 13l10-5.5M7 5l10 5.5"/></svg>Explorar 3D</button><button type="button" id="pot-new" class="erp-btn-primary">＋ Nuevo terreno</button></div></div>
 <nav class="lech-subtabs fin-nav" aria-label="Vistas de Potreros">
 <button type="button" class="lech-subtab-btn" id="pot-general-tab" aria-controls="pot-general-panel">Resumen</button>
 <button type="button" class="lech-subtab-btn active" aria-pressed="true" aria-controls="pot-map-panel" id="pot-map-tab">Mapa interactivo</button>
@@ -1894,7 +1898,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
 <button id="pt-ruler" type="button">Medir</button>
 <button id="pt-pin" type="button">Punto</button>
 </div>
-<div id="pt-float"><button id="pt-base" type="button">Capas</button><button id="pt-labels" type="button" aria-pressed="true">Nombres</button></div>
+<div id="pt-float"><button type="button" id="pt-3d" title="Explorar finca en 3D">3D</button><button id="pt-base" type="button">Capas</button><button id="pt-labels" type="button" aria-pressed="true">Nombres</button></div>
 <div id="pt-hud" hidden></div>
 </div>
 <div id="pt-guide"><span id="pt-help" role="status"></span><div id="pt-commands"></div></div>
@@ -2986,6 +2990,13 @@ window.refrescarTodoElSistema = () => {
             };
         }
 
+        function abrirEnlace3D(){
+            if(!auth.currentUser||!['#finca-3d','#vuelo-3d'].includes(location.hash)||!window.abrirVueloCampo)return;
+            const ejemplo=location.hash==='#vuelo-3d';
+            window.switchTab('potreros');window.abrirVueloCampo(ejemplo);
+            history.replaceState(history.state,'',location.pathname+location.search);
+        }
+        window.addEventListener('hashchange',abrirEnlace3D);
         onAuthStateChanged(auth, (user) => {
             window.cerrarMax?.();
             if (!user) {window.alertasPagos?.(false);window.abrirCampoModulo?.(null);}
@@ -3001,6 +3012,7 @@ window.refrescarTodoElSistema = () => {
                 window.inicializarFechasPorDefecto();
                 if (window.iniciarSuscripcionesHato) window.iniciarSuscripcionesHato();
                 window.setFinca(window.fincaActual);
+                abrirEnlace3D();
             } else {
                 if (loginScreen) loginScreen.style.display = 'flex';
                 if (appContainer) appContainer.style.display = 'none';

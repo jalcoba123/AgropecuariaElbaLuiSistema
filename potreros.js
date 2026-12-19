@@ -341,10 +341,65 @@ function iniciarVista(){
     else if(cfg.lat!=null&&cfg.lng!=null){map.setView([cfg.lat,cfg.lng],cfg.zoom??17,{animate:false});primera=false}
     else if(fincas().every(f=>config[f])){map.setView([8,-66],6,{animate:false});primera=false}
 }
+
+/* Lectura del día. Las coordenadas se proyectan en el visor y los ensayos no escriben en Firebase. */
+let espera3D='',timer3D;
+function plano3D(){
+    if(!activa())return {farms:[]};
+    return {farms:fincas().map(name=>{
+        const roster=(window.inventarioCache||[]).filter(a=>window.registroDeFinca(a,name)&&!String(a.estado||'').includes('Baja'))
+            .map(a=>({id:a.id,tag:String(a.arete??''),chip:String(a.chipRfid||''),kg:a.pesoActual||null,group:a.lote||'',alert:!!a.manipulacionPendiente?.activa}));
+        const items=rows.filter(r=>r.finca===name&&puntos(r).length>=3).map(r=>{
+            const z=stats(r),group=z.g&&z.e==='pastoreo'?z.c.lote:'';
+            const cows=normal(group)?roster.filter(a=>normal(a.group)===normal(group)):[];
+            return {id:r.id,name:r.nombre||'Terreno',use:r.uso||'pasto',state:estadoCorto(r,z),key:z.key,
+                area:z.size,points:puntos(r),cap:r.capacidad??null,group,cows,available:z.g&&!bloqueado(r),
+                vivas:r.vivas??null,variedad:r.variedad||'',lab:z.proxima?.proximaLabor?fecha(z.proxima.proximaLabor):'',cost:z.total};
+        });
+        return {name,items,limite:limite(name),refs:config[name]?.referencias||[],roster};
+    })};
+}
+function mostrar3D(muestra=false){
+    if(!activa()||editor||modo)return;
+    if(!window.IslaCampo?.open){problem('No cargó la vista 3D. Vuelve a abrir el ERP con conexión.');return}
+    if(window.IslaCampo.isOpen())return;
+    const start=s;
+    if(pasado())hoyMapa();
+    if(watch!=null)parar();
+    limpiarGPS();ampliar(false);
+    window.IslaCampo.open(plano3D,(id,animal)=>{
+        if(!start.activa())return;
+        if(animal){window.switchTab('hato');window.abrirFichaAnimal?.(animal);return}
+        vista('map');
+        if(id&&elegido()?.id!==id)seleccionar(id,true);
+        requestAnimationFrame(()=>{if(start.activa()){map?.invalidateSize();stage.scrollIntoView({block:'nearest'})}});
+    },muestra);
+}
+function revisar3D(){
+    window.IslaCampo?.refresh?.();
+    if(!espera3D||!activa()||view!=='map'||editor||modo)return;
+    if(espera3D!=='demo'&&(!cargado||!fincas().every(f=>config[f])))return;
+    const demo=espera3D==='demo';espera3D='';clearTimeout(timer3D);mostrar3D(demo);
+}
+function solicitar3D(demo=false){
+    if(!activa()||editor||modo)return;
+    espera3D=demo?'demo':'plano';revisar3D();
+    if(espera3D){
+        msg('pot-msg','Cargando el plano para la vista 3D…');
+        clearTimeout(timer3D);
+        timer3D=setTimeout(()=>{
+            if(!activa()||!espera3D)return;
+            espera3D='';if(view==='map')mostrar3D();
+        },2700);
+    }
+}
+$('pot-3d').onclick=$('pt-3d').onclick=()=>solicitar3D();
+window.abrirVueloCampo=(demo=false)=>{if(activa()&&!editor&&!modo){vista('map');solicitar3D(demo)}};
+
 const tabs=['general','map','inv','rotation','ajustes'];
 function vista(v){
     if(editor&&v!=='map')return;
-    if(v!=='map'){parar();limpiarGPS();ampliar(false);if(pasado())hoyMapa()}
+    if(v!=='map'){espera3D='';clearTimeout(timer3D);parar();limpiarGPS();ampliar(false);if(pasado())hoyMapa()}
     view=v;enRotacion=v!=='map';
     for(const key of tabs){
         const button=$('pot-'+key+'-tab'),panel=$('pot-'+key+'-panel'),on=key===v;
@@ -363,7 +418,7 @@ function ampliar(on){
 }
 $('pt-expand').onclick=()=>ampliar(!shell.classList.contains('pt-full'));
 document.addEventListener('keydown',ev=>{
-    if(!activa()||ev.key!=='Escape'||modalMap.open||modal.open)return;
+    if(window.IslaCampo?.isOpen?.()||!activa()||ev.key!=='Escape'||modalMap.open||modal.open)return;
     if(modo)parar();else if(shell.classList.contains('pt-full'))ampliar(false);
 });
 function controles(){
@@ -374,6 +429,7 @@ function controles(){
     $('pot-fit').disabled=lock||!totalPoints().length;select.disabled=lock;
     for(const key of tabs)if($('pot-'+key+'-tab'))$('pot-'+key+'-tab').disabled=!!editor&&key!=='map';
     $('pot-new').disabled=lock||read;
+    $('pt-3d').disabled=$('pot-3d').disabled=lock||read;
     $('pt-dia').disabled=$('pt-today').disabled=lock;
     $('pt-history').hidden=!read;
     msg('pt-history',read?'Consulta del '+fecha(fechaMapa())+' · Límites y rotaciones según el historial disponible. Vuelve a Hoy para editar.':'');
@@ -1065,7 +1121,7 @@ function actualizar(){
     rows=all.filter(T.esActivo);const lista=visible();
     select.replaceChildren(opt('Toda la finca',''),...lista.map(r=>opt(r.nombre+(s.farm==='Global'?' · '+r.finca:''),r.id)));
     if(!elegido())sel='';select.value=sel;
-    controles();tabla();poligonos();alertaMapa();mostrarInventario();resumen();iniciarVista();
+    controles();tabla();poligonos();alertaMapa();mostrarInventario();resumen();iniciarVista();revisar3D();
 }
 function aplicar(result){
     if(!result.length){actualizar();return}
@@ -1123,6 +1179,7 @@ return {
         actualizar();vinculos(s);
     },
     cerrar(){
+        espera3D='';clearTimeout(timer3D);if(window.IslaCampo?.isOpen?.())window.IslaCampo.close();
         borrador();for(const fn of unsubs)fn();unsubs=[];loadedLinks=false;
         s=null;all=[];rows=[];config={};labores=[];gastos=[];cargado=false;sel='';rotando=null;pendingSelection='';sending=null;queueError='';
         cancelar(true);ampliar(false);guardados?.clearLayers();if(modal.open)modal.close();if(modalMap.open)modalMap.close();
