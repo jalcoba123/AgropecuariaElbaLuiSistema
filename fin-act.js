@@ -50,13 +50,15 @@
     }
     function pintarPagina(){
         const body=$('tbody-finanzas'), consulta=normal($('fin-buscar').value);
-        const filas=consulta?visibles.filter(r=>normal([r.fecha,fechaLegible(r.fecha),label(farm(r)),tipoTexto(r.tipo),category(r),r.subcategoria,r.concepto,r.monto,money(r.monto)].join(' ')).includes(consulta)):visibles;
+        const filas=consulta?visibles.filter(r=>normal([r.fecha,fechaLegible(r.fecha),label(farm(r)),tipoTexto(r.tipo),category(r),r.subcategoria,originales.get(r)?.categoria,originales.get(r)?.subcategoria,r.concepto,r.monto,money(r.monto)].join(' ')).includes(consulta)):visibles;
         const total=filas.length;
         pagina=Math.min(pagina,Math.max(0,Math.ceil(total/filasPorPagina)-1));
         const desde=pagina*filasPorPagina,hasta=Math.min(desde+filasPorPagina,total);
         body.replaceChildren();
         for(const r of filas.slice(desde,hasta)){
             const tr=row(body,[...fechas(r),label(farm(r)),tipoTexto(r.tipo),category(r),r.subcategoria||'—',r.concepto||'—',money(r.monto)]);
+            const raw=originales.get(r);
+            if(raw)for(const [i,k] of [[6,'categoria'],[7,'subcategoria']])if(raw[k]&&raw[k]!==r[k])tr.cells[i].title='Original: '+raw[k];
             tr.cells[0].textContent=fechaLegible(r.fecha);tr.cells[9].className='fin-amount';
             const badge=document.createElement('span');badge.className='fin-kind '+({Ingreso:'fin-income',Egreso:'fin-cost','Inversión':'fin-invest'}[r.tipo]||'');
             badge.textContent=tipoTexto(r.tipo);tr.cells[5].replaceChildren(badge);
@@ -128,9 +130,16 @@
             tx.update(ref,patch);
         });
     }
-    function abrirMovimiento(r=null){
+    async function abrirMovimiento(r=null){
         if(r&&!belongs(r))return;
         const ctx=contexto(r);contextoMovimiento=ctx;
+        if(usaCatalogo){
+            try{
+                const data=await leerCatalogo(ctx);if(ctx!==contextoMovimiento)return;
+                ctx.revision=data.revision;
+                llenarCatalogo(data.groups,r);
+            }catch{window.mostrarToast('No se pudo cargar el catálogo. Revisa la conexión.','warning');return;}
+        }
         const form=$('form-finanzas');form.reset();$('fin-form-msg').textContent='';
         $('fin-form-titulo').textContent=r?'Editar movimiento':'Nuevo movimiento';
         form.querySelector('[type=submit]').textContent=r?'Guardar cambios':'Guardar movimiento';
@@ -181,7 +190,9 @@
                 // Conservar los valores opcionales ausentes de los registros anteriores.
                 for(const k of Object.keys(datos))if(r[k]==null&&(datos[k]===''||datos[k]===null))delete datos[k];
                 if(r.semanaRegistro==null&&datos.fecha===r.fecha&&datos.semanaRegistro===numberWeek(r))delete datos.semanaRegistro;
-                await guardarEdicion('finanzas_movimientos',ctx,datos);
+                const original=originales.get(r)||r;
+                for(const k of ['categoria','subcategoria'])if(datos[k]===r[k])delete datos[k];
+                await guardarEdicion('finanzas_movimientos',{...ctx,fila:original},datos);
             }else{
                 await fb.addDoc(fb.collection(fb.db,'finanzas_movimientos'),{...datos,isTest:ctx.scope==='Pruebas',creadoEn:fb.serverTimestamp()});
             }
@@ -356,7 +367,7 @@
         options($('fin-filtro-categoria'),categorias.map(c=>[c,c]),'Todas las categorías');
         const subcategorias=[...new Set(rows.filter(r=>belongs(r)).map(r=>r.subcategoria).filter(Boolean))].sort();
         options($('fin-filtro-subcategoria'),subcategorias.map(c=>[c,c]),'Todas las subcategorías');
-        $('fin-subcats').replaceChildren(...subcategorias.map(c=>new Option(c,c)));
+        $('fin-subcats')?.replaceChildren(...subcategorias.map(c=>new Option(c,c)));
         mostrarActivo();
     }
     $('activo-alta').onsubmit=async e=>{
@@ -724,5 +735,141 @@
         finally{importing=false;$('fin-importar').disabled=false;$('fin-archivo').disabled=false;window.cargarFinanzas();}
     };
 
-    window.finLibro={moneda:money,fincaRegistro:r=>label(farm(r)),fincaEquipo(){return activos.find(a=>a.id===$('op-activo').value)?.finca;},exportar,usos(rows){operaciones=rows;mostrarActivo();},week,belongs,filtros,recibir,detalle,resumen,cargarActivos,syncScope};
+    // Cada fila conserva los nombres anteriores para clasificar sin reescribir el libro.
+    const bases=[
+        [
+            'Venta de leche',
+            'Venta de animales|Venta de Mautes|Venta de Carne|Venta de Res',
+            'Otros ingresos|Alquiler tractor|Alquiler',
+            'Personal|Trabajador|Nómina',
+            'Alimentación|Mercado|Alimento de Animales|Mercado adicional',
+            'Combustible|Gasolina|Diésel',
+            'Mantenimiento|Reparación|Soldador|Mantenimiento finca',
+            'Insumos|Insumo|Insumo Palma|Insumo Agrícola|Ferretería|Salero|Saleros|Palma|Piscicultura',
+            'Sanidad|Medicina Veterinaria|Farmacia|Insumo veterinario',
+            'Transporte y logística|Transporte|Pasaje|Logística|Envío|Grúa Tractor Palma|Carro de Bombero y riego Palma',
+            'Administración|Trámite|Diplomado Jose Daniel|Curso Jose Daniel|Recarga|Aval Sanitario|Colaboración|Oficina|Local',
+            'Infraestructura y equipos|Infraestructura|Equipo|Equipos|Sistema de Riego|Construcción Oficina|Tanque Enfriamiento|Tanque de Enfriamiento|Cerco Eléctrico|Máquina|Maquinaria|Compra de Palma'
+        ],
+        [
+            'Ordeño|Factura de leche|Venta de Leche','Ganadería','Palma','Cochinos','Piscicultura|Peces',
+            'Maquinaria','Vehículos|Vehículo|Peaje','Personal|Personal/Eventual','Infraestructura|Local',
+            'General|Trámites|Insumos Varios|Aceite y Lubricantes|Mantenimiento|Herramiemtas|Herramientas|Envío|Ferretería|Trasporte|Transporte|Colaboración|Ingreso'
+        ]
+    ];
+    const originales=new WeakMap();
+    const nuevoCatalogo=()=>bases.map(group=>group.map(line=>{
+        const [nombre,...alias]=line.split('|');return {nombre,alias,activo:true};
+    }));
+    const coincide=(item,v)=>[item.nombre,...item.alias].some(x=>normal(x)===normal(v));
+    function clasificar(rows,groups){
+        const indices=groups.map(group=>new Map(group.flatMap(item=>[item.nombre,...item.alias].map(x=>[normal(x),item.nombre]))));
+        return rows.map(r=>{
+            const fila={...r,categoria:indices[0].get(normal(r.categoria))||r.categoria,
+                subcategoria:indices[1].get(normal(r.subcategoria))||r.subcategoria};
+            originales.set(fila,r);return fila;
+        });
+    }
+    const configRef=(fb,scope)=>fb.doc(fb.db,'configuracion',scope==='Pruebas'?'fin_catalogo_test':'fin_catalogo');
+    async function leerCatalogo(ctx){
+        validarContexto(ctx);
+        const fb=window.__GC_FB,snap=await fb.getDoc(configRef(fb,ctx.scope));
+        validarContexto(ctx);
+        const d=snap.data()||{};
+        return {groups:d.categorias?[d.categorias,d.subcategorias]:nuevoCatalogo(),revision:d.revision||0};
+    }
+    async function libroClasificado(rows){
+        const ctx=contexto(null),{groups}=await leerCatalogo(ctx);
+        return clasificar(rows,groups);
+    }
+    function llenarCatalogo(groups,r){
+        ['fin-categoria','fin-subcategoria'].forEach((id,i)=>{
+            const sel=$(id),actual=r?.[i?'subcategoria':'categoria']||'';
+            sel.replaceChildren(new Option(i?'Selecciona un área':'Selecciona una categoría',''));
+            for(const item of groups[i])if(item.activo)sel.add(new Option(item.nombre,item.nombre));
+            if(actual&&![...sel.options].some(o=>o.value===actual))sel.add(new Option(actual+' (histórico)',actual));
+            sel.value=actual;sel.required=!r||!!actual;
+        });
+    }
+    function instalarCatalogo(){
+        const panel=$('fin-ajustes');if(!panel)return;
+        const node=(tag,t='',cls='')=>{const e=document.createElement(tag);e.textContent=t;e.className=cls;return e};
+        const form=node('form'),grid=node('fieldset'),msg=node('p','','campo-note'),save=node('button','Guardar catálogo','erp-btn-primary');
+        msg.setAttribute('role','status');
+        form.append(node('h3','Categorías y subcategorías'),msg,grid,save);
+        panel.prepend(form);
+        let current;
+        const refresh=panel.refresh;
+        panel.refresh=async()=>{
+            refresh?.();
+            const ctx=current=contexto(null);
+            grid.replaceChildren();save.disabled=true;msg.textContent='Cargando catálogo…';
+            try{
+                const data=await leerCatalogo(ctx);if(ctx!==current)return;
+                const {groups}=data;
+                const scope=ctx.scope==='Pruebas'?'Solo Pruebas':'Agua Clara y El Sur';
+                msg.textContent=scope+' · Renombrar actualiza los informes. Archivar oculta la opción en nuevos movimientos y conserva el historial.';
+                groups.forEach((items,i)=>{
+                    const box=node('div','','ajustes-lista'),list=node('div'),entry=node('input'),line=node('div','','ajustes-add');
+                    box.style.alignContent='start';
+                    const title=i?'Subcategorías':'Categorías';
+                    function button(text,fn){const b=node('button',text,'fin-secondary');b.type='button';b.onclick=fn;return b}
+                    function valid(v,except){
+                        if(!v||v.length>100||items.some(x=>x!==except&&coincide(x,v))){
+                            msg.textContent='Usa un nombre de 1 a 100 caracteres que no exista en esta lista ni en sus nombres anteriores.';return false
+                        }
+                        msg.textContent=scope+' · Cambios sin guardar';return true;
+                    }
+                    function render(){
+                        list.replaceChildren();
+                        for(const item of items){
+                            const row=node('div','','ajustes-item'),label=node('span',item.nombre+(item.activo?'':' (archivada)'));
+                            row.style.cssText='flex-wrap:wrap;margin:6px 0';label.style.flex='1 1 100px';
+                            row.append(label,button('Editar',()=>{
+                                const v=prompt('Nuevo nombre',item.nombre)?.trim();
+                                if(v==null||v===item.nombre||!valid(v,item))return;
+                                item.alias=[...new Set([...item.alias,item.nombre])].filter(x=>normal(x)!==normal(v));
+                                item.nombre=v;render();
+                            }),button(item.activo?'Archivar':'Activar',()=>{
+                                if(item.activo&&items.filter(x=>x.activo).length===1){msg.textContent='Debe quedar una opción activa.';return}
+                                item.activo=!item.activo;msg.textContent=scope+' · Cambios sin guardar';render();
+                            }));
+                            list.append(row);
+                        }
+                    }
+                    entry.maxLength=100;entry.placeholder=i?'Nueva subcategoría':'Nueva categoría';
+                    const add=button('Agregar',()=>{
+                        const nombre=entry.value.trim();if(!valid(nombre))return;
+                        items.push({nombre,alias:[],activo:true});entry.value='';render();
+                    });
+                    entry.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add.click()}};
+                    line.append(entry,add);box.append(node('strong',title),line,list);grid.append(box);render();
+                });
+                grid.disabled=save.disabled=false;
+                form.onsubmit=async e=>{
+                    e.preventDefault();if(save.disabled||current!==ctx)return;
+                    if([...grid.querySelectorAll('input')].some(x=>x.value.trim())){msg.textContent='Pulsa Agregar o vacía el campo antes de guardar.';return}
+                    grid.disabled=save.disabled=true;
+                    try{
+                        validarContexto(ctx);
+                        const fb=window.__GC_FB,ref=configRef(fb,ctx.scope);
+                        await fb.runTransaction(fb.db,async tx=>{
+                            const snap=await tx.get(ref);validarContexto(ctx);
+                            if((snap.data()?.revision||0)!==data.revision)throw Error('revision');
+                            tx.set(ref,{categorias:groups[0],subcategorias:groups[1],revision:data.revision+1});
+                        });
+                        if(ctx!==current)return;
+                        data.revision++;msg.textContent='Catálogo guardado · '+scope;
+                        $('fin-filtro-categoria').value='';$('fin-filtro-subcategoria').value='';
+                        window.cargarFinanzas();
+                    }catch(err){if(ctx===current)msg.textContent=err.message==='revision'?'Otra persona modificó el catálogo. Vuelve a abrir Ajustes.':'No se pudo guardar. Revisa conexión y permisos.'}
+                    finally{if(ctx===current)grid.disabled=save.disabled=false}
+                };
+            }catch{if(ctx===current)msg.textContent='No se pudo leer el catálogo. Vuelve a abrir Ajustes.'}
+        };
+        if(!panel.hidden)panel.refresh();
+    }
+    const usaCatalogo=$('fin-categoria').tagName==='SELECT';
+    if(usaCatalogo)instalarCatalogo();
+    window.finLibro={libroClasificado,moneda:money,fincaRegistro:r=>label(farm(r)),fincaEquipo(){return activos.find(a=>a.id===$('op-activo').value)?.finca;},exportar,usos(rows){operaciones=rows;mostrarActivo();},week,belongs,filtros,recibir,detalle,resumen,cargarActivos,syncScope};
 })();
