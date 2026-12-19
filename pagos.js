@@ -4,6 +4,19 @@ const $=id=>document.getElementById(id);
 const hoy=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Caracas',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const fuenteVenta=r=>String(r.tipoSalida||'').startsWith('Venta') && Number(r.montoVenta)>0;
 const importe=(n,m)=>Number(n).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+m;
+// Los asientos antiguos de leche se creaban al emitir la factura.
+window.movimientosDeCaja=async rows=>{
+    if(!rows.some(r=>r.facturaLecheId))return rows;
+    const fb=window.__GC_FB, facturas=new Map();
+    const snap=await fb.getDocs(fb.collection(fb.db,'invoices_leche'));
+    snap.forEach(d=>facturas.set(d.id,d.data()));
+    return rows.flatMap(r=>{
+        if(!r.facturaLecheId)return [r];
+        const f=facturas.get(r.facturaLecheId);
+        if(!f||f.estadoPago!=='Pagado'||(f.movimientoId&&f.movimientoId!==r.id))return [];
+        return [{...r,fecha:f.fechaPago||r.fecha}];
+    });
+};
 window.datosPago=(titulo,monto,moneda,fecha=hoy(),min='')=>{
     const modal=$('pago-dialog');if(modal.open)return Promise.resolve(null);
     modal.querySelector('form').reset();modal.returnValue='';
@@ -29,8 +42,23 @@ window.controlCobro=(container,table,row,refresh)=>{
                 await api.runTransaction(api.db,async tx=>{
                     const ref=api.doc(api.db,table,row.id),snap=await tx.get(ref),r=snap.data();
                     if(!r||!context()||!window.registroDeFinca(r)||r.estadoPago!==row.estadoPago||(!leche&&!fuenteVenta(r))||Number(leche?r.total:r.montoVenta)!==monto)throw Error();
-                    tx.update(ref,{estadoPago:estado,...(p?{fechaPago:p.fecha,metodoPago:p.metodo}:{}),pagoActualizadoPor:uid,pagoActualizadoEn:api.serverTimestamp()});
-                });if(context()){refresh();window.mostrarToast('Estado actualizado.');}
+                    let vinculo={};
+                if(leche&&p){
+                    const movimientoId=r.movimientoId||'leche-'+row.id;
+                    const ingreso=api.doc(api.db,'finanzas_movimientos',movimientoId);
+                    const previo=(await tx.get(ingreso)).data();
+                    if(!context()||r.fecha!==row.fecha||r.finca!==row.finca||
+                       (previo&&(previo.facturaLecheId!==row.id||previo.finca!==r.finca||!!previo.isTest!==!!r.isTest)))throw Error();
+                    const cobro={fecha:p.fecha,metodoPago:p.metodo,monto:Number(r.total)};
+                    if(previo)tx.update(ingreso,cobro);
+                    else tx.set(ingreso,{...cobro,finca:r.finca||'Agua Clara',isTest:!!r.isTest,tipo:'Ingreso',centro:'Lechería',
+                        categoria:'Venta de Leche',subcategoria:'Factura de leche',facturaLecheId:row.id,
+                        concepto:'Factura '+(r.numero||row.id)+' - '+(r.cliente||'')+' ('+Number(r.litros||0).toFixed(1)+' L)',
+                        creadoEn:api.serverTimestamp()});
+                    vinculo={movimientoId};
+                }
+                tx.update(ref,{...vinculo,estadoPago:estado,...(p?{fechaPago:p.fecha,metodoPago:p.metodo}:{}),pagoActualizadoPor:uid,pagoActualizadoEn:api.serverTimestamp()});
+                });if(context()){refresh();if(leche)window.cargarFinanzas?.();window.mostrarToast('Estado actualizado.');}
             }catch{window.mostrarToast('No se pudo actualizar. Revisa la conexión y vuelve a abrir el registro.','warning');}
             finally{btn.disabled=false;}
         };
