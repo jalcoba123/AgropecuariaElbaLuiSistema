@@ -13,7 +13,7 @@ bitacora:[['eventos','Eventos preferidos'],['periodo','Período inicial']]
 };
 schemas.personal=[['cargos','Cargos de trabajadores'],['conceptos','Conceptos de remuneración'],['liquidacion','Frecuencia de liquidación']];
 schemas.finanzas=schemas.finanzas.filter(x=>!['ingresos','gastos','inversiones','cargos','liquidacion','factura','dashboard'].includes(x[0]));
-const baseHato=[["kgDestete","Peso objetivo de destete (kg)",170],["diasDestete","Edad para revisar destete (días)",210],["diasChipMes","Revisar crías sin chip (días)",30],["diasPeso","Intervalo de pesajes (días)",30],["diasAbierta","Revisar días abiertos",90],["diasDiagnostico","Revisar servicio sin diagnóstico (días)",45],["diasGestacion","Gestación estimada desde servicio (días)",283],["diasTarea","Revisar manipulación pendiente (días)",7]];
+const baseHato=[["kgDestete","Peso objetivo de destete (kg)",170],["diasDestete","Edad para revisar destete (días)",210],["diasChipMes","Revisar crías sin chip (días)",30],["diasAbierta","Revisar días abiertos",90],["diasDiagnostico","Revisar servicio sin diagnóstico (días)",45],["diasGestacion","Gestación estimada desde servicio (días)",283],["diasTarea","Revisar manipulación pendiente (días)",7]];
 schemas.hato=[...baseHato.map(([id,label])=>[id,label,'number']),['categoriasExtra','Categorías adicionales'],['razas','Razas'],['colores','Colores adicionales'],['motivosBaja','Motivos de baja'],['motivosTarea','Motivos de manipulación'],['prioridades','Prioridades adicionales']];
 schemas.dashboard=[['kpis','Indicadores visibles','checks'],['alertas','Paneles de alertas visibles','checks']];
 schemas.potreros.push(['vista','Vista inicial del mapa','choice']);
