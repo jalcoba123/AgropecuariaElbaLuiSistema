@@ -508,11 +508,14 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
     <script defer src="./max.js?v=20"></script>
     <script defer src="./pagos.js?v=3"></script>
     <script defer src="./nomina.js?v=22"></script>
-    <script defer src="./potreros.js?v=31"></script>
+<script defer src="./geo-campo.js?v=1"></script>
+<script defer src="./territorio.js?v=1"></script>
+<script defer src="./potreros.js?v=32"></script>
     <script defer src="./campo-mod.js?v=23"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=21">
+<link rel="stylesheet" href="./mapa-campo.css?v=1">
     <script defer src="./ajustes-modulos.js?v=7"></script>
-    <script defer src="./fin-act.js?v=41"></script>
+    <script defer src="./fin-act.js?v=42"></script>
 <style id="rrhh-dialog-fix">
 #tab-personal dialog.fin-dialog{background:#fff!important;color:#0f172a!important;opacity:1!important;max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:14px;padding:16px;width:min(680px,calc(100vw - 24px));}
 #tab-personal dialog.fin-dialog::backdrop{background:rgba(15,23,42,.58)!important;}
@@ -1627,14 +1630,14 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                 <div class="erp-kpi-grid">
                         <div class="erp-kpi-card"><span class="erp-kpi-label">Cosecha del mes por cultivo y lote</span><div class="erp-kpi-val" id="agro-res">—</div></div><div class="erp-kpi-card"><span class="erp-kpi-label">Labores registradas</span><p class="erp-kpi-val" id="kpi-palma-cantidad">—</p></div></div>
                 <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light);">
-                    <h2 style="color: #15803d; margin-top: 0;">🌴 Palma & Agronomía (El Sur / Agua Clara)</h2>
-                    <p style="color: var(--text-muted); font-size: 0.9rem;">Gestión de 25 hectáreas de palma aceitera (variedades ASD Themba y Avalanche), fertilización y cultivos de ciclo corto (auyama y patilla).</p>
+<h2>🌴 Palma y Agronomía</h2>
+<p>Palma aceitera de Agua Clara y labores agrícolas por finca.</p><div id="agro-territorio" class="campo-tools"></div>
 
                     <div class="erp-module-body">
                         <section class="campo-panel" aria-labelledby="titulo-palma"><header><h3 id="titulo-palma">Agenda agronómica y calidad de cosecha</h3></header><div class="campo-report" id="campo-palma">Cargando registros…</div></section>
                         <form id="form-agronomia" class="erp-form-grid">
                             <input type="date" id="agro-fecha" required>
-                            <select id="agro-cultivo">
+                            <select id="agro-cultivo" required>
                                 <option value="Palma - ASD Themba">Palma Aceitera - ASD Themba</option>
                                 <option value="Palma - Avalanche">Palma Aceitera - Avalanche</option>
                                 <option value="Auyama (3x3m)">Auyama (Lote Producción)</option>
@@ -1648,7 +1651,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                                 <option value="Control Maleza / Poda">Control Maleza / Poda</option>
                                 <option value="Riego / Mantenimiento">Riego / Mantenimiento</option>
                             </select>
-                            <select id="agro-lote" required><option value="">Cargando potreros...</option></select>
+<label>Terreno en el mapa<select id="agro-parcela"><option value="">Sin vínculo · usar lote actual</option></select><small id="agro-vinculo"></small></label>                            <select id="agro-lote" required><option value="">Cargando potreros...</option></select>
                             <label>Unidad <select id="agro-unidad"><option value="">Sin especificar</option><option>kg</option><option>t</option><option>racimos</option><option>unidades</option></select></label>
                             <label>Próxima labor del mismo tipo <input id="agro-proxima" type="date"></label>
                             <label>Hectáreas productivas del lote <input id="agro-ha" type="number" min="0.01" step="0.01" placeholder="Opcional"></label>
@@ -1804,7 +1807,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
     <label>Finca<select id="fin-finca-reg" required></select></label><label>Tipo<select id="fin-tipo"><option value="Ingreso">Ingreso</option><option value="Egreso">Gasto</option><option>Inversión</option></select></label>
     <label>Monto ($)<input type="number" id="fin-monto" min=".01" step=".01" required></label><label>Centro de costo<select id="fin-centro"><option value="">Sin asignar</option><option>Lechería</option><option>Ganadería / Hato</option><option>Palma & Cultivos</option><option>Potreros</option><option>Sanidad</option><option>Alimentación</option><option>Operaciones</option><option>Gastos generales</option><option>Nómina fija</option><option>Maquinaria & Nómina</option></select></label>
     <label>Categoría<select id="fin-categoria" required></select></label><label>Subcategoría<select id="fin-subcategoria" required></select></label>
-    <label class="fin-wide">Descripción<input id="fin-concepto" type="text"></label><label class="fin-wide">Activo relacionado<select id="fin-activo"><option value="">Sin activo específico</option></select></label>
+    <label class="fin-wide">Descripción<input id="fin-concepto" type="text"></label><label class="fin-wide">Activo relacionado<select id="fin-activo"><option value="">Sin activo específico</option></select></label><label class="fin-wide">Terreno relacionado<select id="fin-terreno"><option value="">Sin terreno específico</option></select></label>
    </div>
    
    <p role="status" id="fin-form-msg"></p><div class="fin-actions"><button type="button" id="fin-quitar" class="erp-btn-del">Eliminar</button><button type="button" class="fin-secondary" onclick="this.closest('dialog').close()">Cancelar</button><button type="submit" class="erp-btn-primary">Guardar movimiento</button></div>
@@ -1858,19 +1861,95 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
             <!-- MÓDULO 8: BITÁCORA GENERAL DE OPERACIONES -->
 
 <section class="section-view campo-ui" id="tab-potreros" aria-labelledby="pot-title"><div class="fin-shell">
-<div class="fin-heading"><div><h2 id="pot-title">Potreros y rotación</h2><small id="pot-scope"></small></div><button type="button" id="pot-new" class="erp-btn-primary">+ Nuevo potrero</button></div>
-<nav class="lech-subtabs fin-nav" aria-label="Vistas de Potreros"><button type="button" class="lech-subtab-btn active" aria-pressed="true" aria-controls="pot-map-panel" id="pot-map-tab">Mapa satelital</button><button type="button" class="lech-subtab-btn" aria-pressed="false" aria-controls="pot-rotation-panel" id="pot-rotation-tab">Rotación de pastos</button></nav>
+<div class="fin-heading"><div><h2 id="pot-title">Potreros y terrenos</h2><small id="pot-scope"></small></div><button type="button" id="pot-new" class="erp-btn-primary">＋ Nuevo terreno</button></div>
+<nav class="lech-subtabs fin-nav" aria-label="Vistas de Potreros">
+<button type="button" class="lech-subtab-btn" id="pot-general-tab" aria-controls="pot-general-panel">Resumen</button>
+<button type="button" class="lech-subtab-btn active" aria-pressed="true" aria-controls="pot-map-panel" id="pot-map-tab">Mapa interactivo</button>
+<button type="button" class="lech-subtab-btn" id="pot-inv-tab" aria-controls="pot-inv-panel">Terrenos</button>
+<button type="button" class="lech-subtab-btn" aria-pressed="false" aria-controls="pot-rotation-panel" id="pot-rotation-tab">Rotación y movimientos</button>
+</nav>
+<section id="pot-general-panel" hidden>
 <div class="erp-kpi-grid fin-kpis campo-kpis"><div class="erp-kpi-card blue"><span class="erp-kpi-label">Potreros registrados</span><p class="erp-kpi-val" id="pot-count">—</p></div><div class="erp-kpi-card green"><span class="erp-kpi-label">En pastoreo</span><p class="erp-kpi-val" id="pot-grazing">—</p></div><div class="erp-kpi-card amber"><span class="erp-kpi-label">En descanso</span><p class="erp-kpi-val" id="pot-rest">—</p></div></div>
-<section id="pot-map-panel" aria-label="Mapa de potreros"><div class="campo-tools"><label>Ver potrero<select id="pot-select"></select></label>
-<button type="button" id="pot-fit" class="fin-secondary">Ver todos</button><button type="button" id="pot-edit" class="fin-secondary">Editar límites</button><button type="button" id="pot-cycle" class="fin-secondary">Gestionar rotación</button></div>
+<div id="pt-resumen"></div></section>
+<section id="pot-inv-panel" hidden><div class="campo-tools"><label>Buscar terreno<input type="search" id="pt-buscar" placeholder="Nombre, finca o uso"></label><label>Uso<select id="pt-filtrar"></select></label><button type="button" class="fin-secondary" id="pt-export">Exportar GeoJSON</button></div><div class="pt-cards" id="pt-inventario"></div></section>
+<section id="pot-map-panel" aria-label="Mapa interactivo">
+<div id="pt-shell">
+<div id="pt-toolbar">
+<label class="pt-choice">Terreno<select id="pot-select" aria-label="Seleccionar terreno"></select></label>
+<label class="pt-choice">Capa<select id="pt-layer"><option value="uso">Uso y rotación</option><option value="peso">Carga · kg/ha</option><option value="rend">Producción · t/ha</option><option value="costo">Costos · $/ha</option></select></label>
+<label class="pt-choice">Fecha del mapa<input aria-label="Fecha del mapa" id="pt-dia" type="date"></label>
+<div class="pt-actions"><button type="button" id="pt-today">Hoy</button><button type="button" id="pot-fit">Ver todos</button><button type="button" id="pt-expand">Ampliar</button></div>
+</div>
+<div id="pt-history" hidden></div>
+<div id="pot-workspace">
+<div class="pot-map-box">
+<div id="pt-stage">
+<div id="pot-map" aria-label="Mapa de terrenos. Acerca el mapa y traza las esquinas."></div>
+<div id="pt-overlay" hidden aria-label="Dibujo a mano alzada"></div>
+<div id="pt-tools" role="group" aria-label="Herramientas de mapa">
+<button id="pt-add" type="button">Trazar</button>
+<button id="pt-pencil" type="button">A mano</button>
+<button id="pt-walk" type="button">Recorrer</button>
+<button id="pt-track" type="button">Seguir</button>
+<button id="pt-ruler" type="button">Medir</button>
+<button id="pt-pin" type="button">Punto</button>
+</div>
+<div id="pt-float"><button id="pt-base" type="button">Capas</button><button id="pt-labels" type="button" aria-pressed="true">Nombres</button></div>
+<div id="pt-hud" hidden></div>
+</div>
+<div id="pt-guide"><span id="pt-help" role="status"></span><div id="pt-commands"></div></div>
+<div class="pot-legend" id="pt-legend"></div>
+</div>
+<aside id="pt-drawer">
+<div id="pt-info"></div>
+<div id="pt-main-actions">
+<button type="button" id="pot-edit" class="fin-secondary">Editar límites</button>
+<button type="button" id="pot-cycle" class="fin-secondary">Gestionar rotación</button>
+</div>
+<div id="pt-secondary"></div>
+<p id="pot-selection" class="campo-muted"></p>
+</aside>
+<form id="pot-form" class="pot-sidebar" hidden>
+<h3 id="pot-edit-title">Nuevo terreno</h3>
+<label data-finca hidden>Finca<select name="finca"><option value="">Selecciona una finca</option><option>Agua Clara</option><option>El Sur</option></select></label>
+<label>Nombre<input name="nombre" required maxlength="100" placeholder="Ej. Potrero norte"></label>
+<label>Uso actual<select name="uso"></select></label>
+<output id="pot-points"></output>
+<div class="pt-actions"><button type="button" id="pot-insert" class="fin-edit">Dividir lado</button><button type="button" id="pot-remove" class="fin-edit">Quitar punto</button><button type="button" id="pot-undo" class="fin-edit">Deshacer</button></div>
+<label class="pt-check"><input type="checkbox" name="iman" checked> Ajustar a límites cercanos</label>
+<div id="pt-grass" class="pt-stack">
+<label>Tipo de pasto<input name="pasto" maxlength="80"></label>
+<label>Capacidad estimada (animales)<input name="capacidad" type="number" min="0" step="1"></label>
+<label>Condición del pasto<select name="condicion"><option value="">Sin evaluar</option><option>Buena</option><option>Regular</option><option>Deficiente</option></select></label>
+<label>Agua<select name="agua"><option value="">Sin registrar</option><option>Disponible</option><option>Limitada</option><option>Sin agua</option></select></label>
+<label class="pt-check"><input type="checkbox" name="mantenimiento"> En mantenimiento</label></div>
+<div id="pt-palm" class="pt-stack" hidden>
+<label>Variedad<input name="variedad" maxlength="80"></label><label>Fecha de siembra<input type="date" name="siembra"></label>
+<label>Palmas vivas<input name="vivas" type="number" min="0" step="1"></label><label>Palmas muertas<input name="muertas" type="number" min="0" step="1"></label>
+<label>Resembradas (incluidas en el conteo)<input name="resiembras" type="number" min="0" step="1"></label>
+</div>
+<label id="pt-note-label">Cercas, infraestructura y notas<textarea name="infraestructura" maxlength="500" rows="2"></textarea></label>
+<p id="pot-edit-msg" class="campo-note" role="status"></p>
+<div class="fin-actions"><button type="button" id="pot-cancel" class="fin-secondary">Cancelar</button><button type="submit" class="erp-btn-primary">Guardar terreno</button></div>
+</form>
+</div>
+<div id="pt-foot"><div class="pt-actions" id="pt-locate-tools"></div><div id="pt-storage"></div></div>
 <details class="fin-extra" id="pot-position"><summary>Ubicar la finca por coordenadas</summary><form class="campo-tools" id="pot-locate"><label>Latitud<input name="lat" type="number" min="-85" max="85" step="any" required></label><label>Longitud<input name="lng" type="number" min="-180" max="180" step="any" required></label><button class="fin-secondary">Centrar mapa</button></form></details><p id="pot-map-msg" class="campo-note" role="status"></p>
-<div id="pot-workspace"><div class="pot-map-box"><div id="pot-map" aria-label="Mapa satelital de límites y rotación"></div><div class="pot-legend"><span data-estado="pastoreo">En pastoreo</span><span data-estado="descanso">En descanso</span><span data-estado="disponible">Disponible</span><span data-estado="programado">Programado</span><span data-estado="sinplan">Sin plan</span></div></div>
-<form id="pot-form" class="pot-sidebar" hidden><h3 id="pot-edit-title">Nuevo potrero</h3><label>Nombre del potrero<input name="nombre" required maxlength="100"></label><label data-finca hidden>Finca<select name="finca"><option value="">Selecciona una finca</option><option>Agua Clara</option><option>El Sur</option></select></label>
-<p class="campo-muted">Toca el mapa para añadir esquinas. Arrastra un punto para mover el límite.</p><output id="pot-points"></output>
-<div class="campo-tools"><button type="button" id="pot-insert" class="fin-edit">Dividir lado</button><button type="button" id="pot-remove" class="fin-edit">Quitar punto</button><button type="button" id="pot-undo" class="fin-edit">Deshacer</button></div><p id="pot-edit-msg" class="campo-note" role="status"></p>
-<div class="fin-actions"><button type="button" id="pot-cancel" class="fin-secondary">Cancelar</button><button type="submit" class="erp-btn-primary">Guardar potrero</button></div></form></div><p id="pot-selection" class="campo-muted"></p></section>
+</div>
+</section>
+<dialog id="pt-modal" class="fin-dialog"><form id="pt-modal-form"><h3></h3><div class="pt-stack" id="pt-modal-body"></div><p role="status" id="pt-modal-msg"></p><div class="fin-actions"><button type="button" class="fin-secondary">Cancelar</button><button type="submit" class="erp-btn-primary">Confirmar</button></div></form></dialog>
+
+
+
+
+
+
+
+
+
+
 <section id="pot-rotation-panel" aria-label="Plan de rotación" hidden><div class="campo-tools"><label>Buscar potrero o lote<input type="search" id="pot-search" placeholder="Nombre del potrero o del lote"></label>
-<label>Estado<select id="pot-filter"><option value="">Todos los estados</option><option>En pastoreo</option><option>En descanso</option><option>Disponible</option><option>Programado</option><option>Sin plan</option></select></label></div>
+<label>Estado<select id="pot-filter"><option value="">Todos los estados</option><option>En pastoreo</option><option>En descanso</option><option>Disponible</option><option>Programado</option><option>Sin plan</option><option>Mantenimiento</option></select></label></div>
 <div class="erp-table-wrap"><table class="erp-table fin-table campo-table" aria-label="Rotación por potrero"><thead><tr><th scope="col">Potrero</th><th scope="col">Estado</th><th scope="col">Lote</th><th scope="col">Entrada</th><th scope="col">Salida prevista</th><th scope="col">Disponible desde</th><th scope="col">Acciones</th></tr></thead><tbody id="pot-list"></tbody></table></div></section><p id="pot-msg" class="campo-note" role="status"></p>
 <dialog id="pot-rotate" class="fin-dialog campo-wide" aria-labelledby="pot-rotate-title"><form id="pot-rotate-form"><h3 id="pot-rotate-title"></h3><div class="fin-fields">
 <label class="fin-wide">Ciclo<select name="modo"><option value="actual">Editar ciclo actual</option><option value="nuevo">Registrar siguiente ciclo</option></select></label><label>Lote de animales<input name="lote" maxlength="100"></label><label>Entrada a pastoreo<input name="entrada" type="date"></label><label>Salida prevista<input name="salida" type="date"></label><label>Días de descanso<input name="descanso" type="number" min="0" max="730" step="1"></label>
@@ -2757,11 +2836,11 @@ El ingreso se registrará en Finanzas al marcar la venta como cobrada.
             if (finca === 'Agua Clara') {
                 if (tag) tag.textContent = 'FINCA ACTIVA: AGUA CLARA';
                 if (title) title.textContent = 'Finca Agua Clara';
-                if (desc) desc.textContent = 'Lechería doble propósito, forraje de corte Cuba 22, suplementación y áreas de siembra.';
+                if (desc) desc.textContent = 'Palma aceitera, lechería de doble propósito, ganadería y forraje de corte Cuba 22.';
             } else if (finca === 'El Sur') {
                 if (tag) tag.textContent = 'FINCA ACTIVA: EL SUR';
                 if (title) title.textContent = 'Finca El Sur';
-                if (desc) desc.textContent = 'Cría extensiva, levante/engorde de mautes y 25 ha de Palma Aceitera (Themba / Avalanche).';
+                if (desc) desc.textContent = 'Ganadería, cría extensiva, levante y engorde de mautes.';
             } else if (finca === 'Pruebas') {
                 if (tag) tag.textContent = 'FINCA DE PRUEBAS';
                 if (title) title.textContent = 'Pruebas';
@@ -2800,7 +2879,7 @@ El ingreso se registrará en Finanzas al marcar la venta como cobrada.
             }
         };
 
-        window.cargarControlProductivo=async function(){const fb=window.__GC_FB,scope=window.fincaActual,uid=fb?.auth.currentUser?.uid;if(!uid)return;const seq=window.controlProductivoSeq=(window.controlProductivoSeq||0)+1;const ids=['control-past','control-rest','control-free','control-next','control-unplanned'];ids.forEach(id=>document.getElementById(id).textContent='—');const status=document.getElementById('control-pot-status');status.textContent='Consultando rotaciones…';try{const snap=await fb.getDocs(fb.collection(fb.db,'potreros_rotacion'));if(seq!==window.controlProductivoSeq||scope!==window.fincaActual||uid!==fb.auth.currentUser?.uid)return;const today=window.hoyISO(),counts={pastoreo:0,descanso:0,disponible:0,programado:0,sinplan:0};function state(c){if(c.entrada&&c.entrada>today)return 'programado';if(c.salida&&c.salida<=today){const d=Date.parse(c.salida+'T00:00:00Z'),n=Number(c.descanso);if(c.descanso==null||c.descanso===''||!Number.isFinite(d)||!Number.isInteger(n)||n<0)return 'sinplan';return today<new Date(d+n*86400000).toISOString().slice(0,10)?'descanso':'disponible';}return c.entrada?'pastoreo':'sinplan';}for(const doc of snap.docs){const r=doc.data();if(!window.registroDeFinca(r,scope))continue;let e=state(r);if(e==='programado'){const c=[...(r.historialRotaciones||[])].reverse().find(c=>c.entrada&&c.entrada<=today);if(c&&['pastoreo','descanso'].includes(state(c)))e=state(c);}counts[e]++;}ids.forEach((id,i)=>document.getElementById(id).textContent=Object.values(counts)[i]);status.textContent='Rotaciones registradas al '+today;}catch(e){if(seq===window.controlProductivoSeq)status.textContent='No se pudieron consultar las rotaciones.';}};
+        window.cargarControlProductivo=async function(){const fb=window.__GC_FB,scope=window.fincaActual,uid=fb?.auth.currentUser?.uid;if(!uid)return;document.getElementById('control-palma-panel').hidden=scope==='El Sur';const seq=window.controlProductivoSeq=(window.controlProductivoSeq||0)+1;const ids=['control-past','control-rest','control-free','control-next','control-unplanned'];ids.forEach(id=>document.getElementById(id).textContent='—');const status=document.getElementById('control-pot-status');status.textContent='Consultando rotaciones…';try{const snap=await fb.getDocs(fb.collection(fb.db,'potreros_rotacion'));if(seq!==window.controlProductivoSeq||scope!==window.fincaActual||uid!==fb.auth.currentUser?.uid)return;const today=window.hoyISO(),counts={pastoreo:0,descanso:0,disponible:0,programado:0,sinplan:0};function state(c){if(c.entrada&&c.entrada>today)return 'programado';if(c.salida&&c.salida<=today){const d=Date.parse(c.salida+'T00:00:00Z'),n=Number(c.descanso);if(c.descanso==null||c.descanso===''||!Number.isFinite(d)||!Number.isInteger(n)||n<0)return 'sinplan';return today<new Date(d+n*86400000).toISOString().slice(0,10)?'descanso':'disponible';}return c.entrada?'pastoreo':'sinplan';}for(const doc of snap.docs){const r=doc.data();if(!window.registroDeFinca(r,scope)||r.archivadoEn||(r.uso&&r.uso!=="pasto"))continue;let e=state(r);if(e==='programado'){const c=[...(r.historialRotaciones||[])].reverse().find(c=>c.entrada&&c.entrada<=today);if(c&&['pastoreo','descanso'].includes(state(c)))e=state(c);}if(!(e==='disponible'&&r.mantenimiento))counts[e]++;}ids.forEach((id,i)=>document.getElementById(id).textContent=Object.values(counts)[i]);status.textContent='Rotaciones registradas al '+today;}catch(e){if(seq===window.controlProductivoSeq)status.textContent='No se pudieron consultar las rotaciones.';}};
 window.refrescarTodoElSistema = () => {
  window.cargarControlProductivo?.();
             window.alertasPagos?.(document.getElementById("tab-dashboard").classList.contains("active"));
@@ -3449,6 +3528,7 @@ catalogosPlan=snap.data()?.planesHato||{};
                 }
                 if (valPrev) sel.value = valPrev;
             });
+window.actualizarMapaHato?.();
 
             ['manga-vacuna-rafaga', 'm-vacuna-nombre'].forEach(selId => {
                 const sel = document.getElementById(selId);
@@ -5444,7 +5524,7 @@ chipRfid:animal.chipRfid||'',
 
         // PALMA & AGRONOMÍA
         window.cargarAgronomia = async () => {
-            const tbody = document.getElementById('tbody-agronomia');
+window.Territorio?.palma();            const tbody = document.getElementById('tbody-agronomia');
             if (!tbody) return;
             document.getElementById('kpi-palma-cantidad').textContent = '—';
             try {
@@ -5472,7 +5552,7 @@ chipRfid:animal.chipRfid||'',
                         <tr>
                             <td>${x.fecha || '--'}</td>
                             <td><strong>${x.cultivo || '--'}</strong></td>
-                            <td>${x.lote || '--'}</td>
+                            <td>${String(x.lote||'--').replaceAll('&','&amp;').replaceAll('<','&lt;')}</td>
                             <td>${x.labor || '--'}</td>
                             <td><strong>${x.cantidad || 0}</strong></td>
                             <td><button type="button" onclick="window.borrarDocColeccion('agronomia_labores', '${x.id}', window.cargarAgronomia)" class="erp-btn-del">Borrar</button></td>
@@ -5487,11 +5567,11 @@ chipRfid:animal.chipRfid||'',
         document.getElementById('form-agronomia')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const fecha = document.getElementById('agro-fecha').value;
-            const cultivo = document.getElementById('agro-cultivo').value;
+            const cultivo = document.getElementById('agro-cultivo').value; if(!cultivo)return window.mostrarToast('Elige el cultivo o variedad de la labor.','warning');
             const labor = document.getElementById('agro-labor').value;
-            const lote = document.getElementById('agro-lote').value;
+const parcela=window.Territorio?.parcela();if(document.getElementById('agro-parcela').value&&!parcela)return window.mostrarToast('Revisa la parcela seleccionada.','warning'); const lote=parcela?.nombre||document.getElementById('agro-lote').value;
             const cantidad = parseFloat(document.getElementById('agro-cantidad').value) || 0;
-            const fincaDoc = window.fincaActual === 'Global' ? 'Agua Clara' : window.fincaActual;
+const fincaDoc=parcela?.finca||(window.fincaActual==='Global'?'Agua Clara':window.fincaActual);if(parcela?.uso==='palma'&&!cultivo.includes('Palma'))return window.mostrarToast('Elige la variedad de palma para esta parcela.','warning');if(cultivo.includes('Palma')&&(fincaDoc==='El Sur'||(parcela&&parcela.uso!=='palma')))return window.mostrarToast('Para palma selecciona una parcela de palma de Agua Clara.','warning');
 
             const proximaLabor = document.getElementById('agro-proxima').value;
             if (proximaLabor && proximaLabor <= fecha) {
@@ -5504,8 +5584,8 @@ chipRfid:animal.chipRfid||'',
                 window.mostrarToast('Indica el total evaluado y los maduros dentro de esa muestra.', 'warning'); return;
             }
             await addDoc(collection(db, 'agronomia_labores'), {
-                proximaLabor, muestraRacimos: muestraPalma && evaluados > 0 ? {evaluados, maduros} : null,
-                fecha, cultivo, labor, lote, cantidad, unidad: document.getElementById('agro-unidad').value, hectareas: Number(document.getElementById('agro-ha').value) || null, finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+terrenoId:parcela?.id||null,                proximaLabor, muestraRacimos: muestraPalma && evaluados > 0 ? {evaluados, maduros} : null,
+                fecha, cultivo, labor, lote, cantidad, unidad: document.getElementById('agro-unidad').value, hectareas: Number(document.getElementById('agro-ha').value) || (parcela?Number(window.GeoCampo.ha(parcela.puntos||[]).toFixed(4)):null), finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
             });
             await window.registrarBitacora('Agronomia', `${labor} en ${cultivo} (${lote}): ${cantidad}`);
             e.target.reset();
