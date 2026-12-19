@@ -511,7 +511,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
     <script defer src="./potreros.js?v=31"></script>
     <script defer src="./campo-mod.js?v=23"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=21">
-    <script defer src="./ajustes-modulos.js?v=5"></script>
+    <script defer src="./ajustes-modulos.js?v=6"></script>
     <script defer src="./fin-act.js?v=41"></script>
 <style id="rrhh-dialog-fix">
 #tab-personal dialog.fin-dialog{background:#fff!important;color:#0f172a!important;opacity:1!important;max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:14px;padding:16px;width:min(680px,calc(100vw - 24px));}
@@ -3044,11 +3044,16 @@ window.aplicarReglasHato=()=>{
     }
     window.actualizarKPIsDashboard?.();
 };
-const reglasBase={kgDestete:170,diasDestete:210,diasChip:7,diasPeso:30,diasAbierta:90,diasDiagnostico:45,diasGestacion:283,diasTarea:7};
+const reglasBase={kgDestete:170,diasDestete:210,diasChipMes:30,diasPeso:30,diasAbierta:90,diasDiagnostico:45,diasGestacion:283,diasTarea:7};
 function regla(k){return Number(window.gcModuleSettings?.('hato')?.[k])||reglasBase[k]}
 function diasHato(desde,hasta=window.hoyISO()){
     const d=(Date.parse(hasta)-Date.parse(desde))/86400000;
     return Number.isFinite(d)?Math.floor(d):null;
+}
+function alertaChipVencida(a){
+    if(!window.criaSinChip(a))return false;
+    const edad=diasHato(a.nacimiento||a.fechaIngreso);
+    return edad!=null&&edad>=regla('diasChipMes');
 }
 function buscarManga(rows,codigo){
     return rows.filter(a=>!String(a.estado).includes('Baja')&&[a.chipRfid,a.arete].some(v=>String(v??'').trim().toLowerCase()===codigo.toLowerCase()));
@@ -3078,7 +3083,7 @@ function pintarHato(activos,lista){
         tablas.pesajes.push([a,lote,kg(ultimo?.peso||a.pesoActual),ultimo?.fecha||'—',textoGDP(g),textoGDP(ganancia(pNac,ultimo)),textoGDP(ganancia(compra,ultimo)),
             [g<0?'Pérdida de peso':'',!ultimo?'Sin pesaje':dias(ultimo.fecha)>=regla('diasPeso')?'Pesaje pendiente':''].filter(Boolean).join(' · ')||'—',g]);
         if(/^Becerr/i.test(a.categoria)||window.criaSinChip(a)||dest||a.fechaDestete){
-            const chip=a.chipRfid?'Identificada':(edad==null?'Sin fecha':edad+' días sin chip')+(edad!=null&&edad>=regla('diasChip')?' · Revisar':'');
+            const chip=a.chipRfid?'Identificada':(edad==null?'Sin fecha':edad+' días sin chip')+(alertaChipVencida(a)?' · Revisar':'');
             tablas.crianza.push([a,a.madre||'—',nac||'—',chip,kg(a.pesoNacimiento||pNac?.peso),kg(a.pesoActual),kg(pesoDestete),
                 textoGDP(ganancia(pNac,p.find(x=>x.fecha===(dest?.fecha||a.fechaDestete)))),
                 dest?.fecha||a.fechaDestete||((a.pesoActual>=regla('kgDestete')||edad>=regla('diasDestete'))?'Evaluar destete':/^Becerr/.test(a.categoria)?'En crianza':'Sin destete registrado')]);
@@ -3414,7 +3419,7 @@ const vencidas=gestantes.filter(a=>a.partoPrevisto&&a.partoPrevisto<hoyISO);
             }
 
             if(panelAlertas){for(const a of activos.filter(a=>a.manipulacionPendiente?.activa)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Manipulación · '+a.arete+' · '+a.manipulacionPendiente.motivo;b.onclick=()=>window.abrirFichaAnimal(a.id);panelAlertas.append(b);}}
-            if(panelAlertas){for(const a of activos.filter(window.criaSinChip)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Sin chip · '+a.arete+' · Madre '+(a.madre||'sin registrar')+' · '+(a.nacimiento||a.fechaIngreso||'')+' · '+a.finca;b.onclick=()=>window.identificarNacimiento(a.id);panelAlertas.append(b);}}
+            if(panelAlertas){for(const a of activos.filter(alertaChipVencida)){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent='Sin chip · '+a.arete+' · Madre '+(a.madre||'sin registrar')+' · '+(a.nacimiento||a.fechaIngreso||'')+' · '+a.finca;b.onclick=()=>window.identificarNacimiento(a.id);panelAlertas.append(b);}}
 if(panelAlertas)for(const a of vencidas){const b=document.createElement('button');b.className='fin-secondary';b.textContent='Parto vencido · #'+a.arete+' · '+a.partoPrevisto;b.onclick=()=>window.abrirFichaAnimal(a.id);panelAlertas.append(b)}
             // Próximos partos / secados
             const listSecado = document.getElementById('dash-list-secado');
@@ -3432,7 +3437,7 @@ if(panelAlertas)for(const a of vencidas){const b=document.createElement('button'
                 const dias = b.nacimiento ? Math.floor((hoy - new Date(b.nacimiento)) / 86400000) : 0;
                 return pesoOk || dias >= regla('diasDestete');
             });
-            window.kpiTexto('dash-alertas', new Set([...vencidas,...activos.filter(window.criaSinChip),...enfermos,...proximos,...destetables,...activos.filter(a=>a.manipulacionPendiente?.activa)].map(a=>a.id)).size);
+            window.kpiTexto('dash-alertas', new Set([...vencidas,...activos.filter(alertaChipVencida),...enfermos,...proximos,...destetables,...activos.filter(a=>a.manipulacionPendiente?.activa)].map(a=>a.id)).size);
             const listDestete = document.getElementById('dash-list-destete');
             setText('dash-count-destete', destetables.length);
             if (listDestete) {
