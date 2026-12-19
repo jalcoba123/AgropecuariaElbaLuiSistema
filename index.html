@@ -511,8 +511,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
     <script defer src="./potreros.js?v=31"></script>
     <script defer src="./campo-mod.js?v=23"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=21">
-    <script defer src="./ajustes-modulos.js?v=3"></script>
-    <script defer src="./fin-act.js?v=40"></script>
+    <script defer src="./ajustes-modulos.js?v=4"></script>
+    <script defer src="./fin-act.js?v=41"></script>
 <style id="rrhh-dialog-fix">
 #tab-personal dialog.fin-dialog{background:#fff!important;color:#0f172a!important;opacity:1!important;max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:14px;padding:16px;width:min(680px,calc(100vw - 24px));}
 #tab-personal dialog.fin-dialog::backdrop{background:rgba(15,23,42,.58)!important;}
@@ -1769,10 +1769,10 @@ body.modo-oscuro #calc-dialog,body.modo-oscuro #pago-dialog{--u-bg:#111827;--u-s
     <label>Fecha<input id="fin-fecha" type="date" required></label><label>Semana<input id="fin-semana" type="number" min="1" max="54" step="1" required></label>
     <label>Finca<select id="fin-finca-reg" required></select></label><label>Tipo<select id="fin-tipo"><option value="Ingreso">Ingreso</option><option value="Egreso">Gasto</option><option>Inversión</option></select></label>
     <label>Monto ($)<input type="number" id="fin-monto" min=".01" step=".01" required></label><label>Centro de costo<select id="fin-centro"><option value="">Sin asignar</option><option>Lechería</option><option>Ganadería / Hato</option><option>Palma & Cultivos</option><option>Potreros</option><option>Sanidad</option><option>Alimentación</option><option>Operaciones</option><option>Gastos generales</option><option>Nómina fija</option><option>Maquinaria & Nómina</option></select></label>
-    <label>Categoría<input id="fin-categoria" maxlength="100" list="fin-cat-list"></label><label>Subcategoría<input id="fin-subcategoria" maxlength="100" list="fin-subcats"></label>
+    <label>Categoría<select id="fin-categoria" required></select></label><label>Subcategoría<select id="fin-subcategoria" required></select></label>
     <label class="fin-wide">Descripción<input id="fin-concepto" type="text"></label><label class="fin-wide">Activo relacionado<select id="fin-activo"><option value="">Sin activo específico</option></select></label>
    </div>
-   <datalist id="fin-cat-list"><option>Trabajador</option><option>Mercado</option><option>Diesel</option><option>Combustible</option><option>Gasolina</option><option>Mantenimiento</option><option>Mantenimiento finca</option><option>Sistema de Riego</option><option>Insumo</option><option>Insumo agrícola</option><option>Insumo veterinario</option><option>Equipo</option><option>Ferreteria</option><option>Transporte</option><option>Venta de Leche</option><option>Venta de mautes</option><option>Venta de res</option><option>Alquiler</option><option>Alquiler tractor</option></datalist><datalist id="fin-subcats"></datalist>
+   
    <p role="status" id="fin-form-msg"></p><div class="fin-actions"><button type="button" id="fin-quitar" class="erp-btn-del">Eliminar</button><button type="button" class="fin-secondary" onclick="this.closest('dialog').close()">Cancelar</button><button type="submit" class="erp-btn-primary">Guardar movimiento</button></div>
   </form>
  </dialog>
@@ -5022,7 +5022,7 @@ window.identificarNacimiento=async id=>{
                 document.getElementById('fin-estado').textContent = '';
             const rowsCaja=[];
             snap.forEach(d=>rowsCaja.push({...d.data(),id:d.id}));
-            const lista=await window.movimientosDeCaja(rowsCaja);
+            const lista=await window.finLibro.libroClasificado(await window.movimientosDeCaja(rowsCaja));
             if (lectura !== lecturaFinanzas || usuario !== window.__GC_FB.auth.currentUser?.uid || finca !== window.fincaActual) return;
 
                 lista.sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
