@@ -181,8 +181,9 @@
             const [col,source,tab]=catalog[plan.tema];
             const snapshot=await fb.getDocs(fb.collection(fb.db,col));
             if(!active())return;
-            const data=[];snapshot.forEach(d=>{const r=d.data();if(plan.tema==='finanzas' ? window.finLibro.belongs(r,target) : window.registroDeFinca(r,target))data.push(r);});
-            const cache=snapshot.metadata?.fromCache||!navigator.onLine;
+            let data=[];snapshot.forEach(d=>{const r={...d.data(),id:d.id};if(plan.tema==='finanzas' ? window.finLibro.belongs(r,target) : window.registroDeFinca(r,target))data.push(r);});
+            if(plan.tema==='finanzas'){data=await window.movimientosDeCaja(data);if(!active())return;}
+        const cache=snapshot.metadata?.fromCache||!navigator.onLine;
             const key='max-sync:'+user.uid+':'+target+':'+col;
             let last=null;try{if(!cache)localStorage.setItem(key,new Date().toISOString());last=localStorage.getItem(key);}catch{}
             plan.finca=target;
