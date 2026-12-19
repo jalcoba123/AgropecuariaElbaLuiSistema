@@ -39,10 +39,21 @@ window.controlCobro=(container,table,row,refresh)=>{
             try{
                 const p=estado==='Pagado'?await window.datosPago('Registrar cobro · '+nombre,monto,'USD',hoy(),leche?row.fecha:row.fechaSalida):null;
                 if(estado==='Pagado'&&!p||!context())return;
+                if(!leche&&p&&row.cajaAlCobrar!==true&&!confirm('Esta venta anterior puede tener un ingreso registrado. Solo se actualizará el estado de cobro. Revisa Finanzas para conciliarla. ¿Continuar?'))return;
                 await api.runTransaction(api.db,async tx=>{
                     const ref=api.doc(api.db,table,row.id),snap=await tx.get(ref),r=snap.data();
                     if(!r||!context()||!window.registroDeFinca(r)||r.estadoPago!==row.estadoPago||(!leche&&!fuenteVenta(r))||Number(leche?r.total:r.montoVenta)!==monto)throw Error();
                     let vinculo={};
+                if(!leche&&p&&r.cajaAlCobrar===true){
+                    if(r.fechaSalida!==row.fechaSalida||r.movimientoVentaId||r.finca!==row.finca)throw Error();
+                    const ingreso=api.doc(api.db,'finanzas_movimientos','venta-'+row.id);
+                    if((await tx.get(ingreso)).exists()||!context())throw Error();
+                    tx.set(ingreso,{fecha:p.fecha,metodoPago:p.metodo,tipo:'Ingreso',centro:'Ganadería / Hato',
+                        categoria:'Venta de animales',subcategoria:'Ganadería',animalVentaId:row.id,
+                        concepto:r.tipoSalida+' #'+r.arete+' · '+(r.chipRfid||'sin chip'),monto:Number(r.montoVenta),
+                        finca:r.finca||'Agua Clara',isTest:!!r.isTest,creadoEn:api.serverTimestamp()});
+                    vinculo={movimientoVentaId:ingreso.id};
+                }
                 if(leche&&p){
                     const movimientoId=r.movimientoId||'leche-'+row.id;
                     const ingreso=api.doc(api.db,'finanzas_movimientos',movimientoId);
@@ -58,7 +69,7 @@ window.controlCobro=(container,table,row,refresh)=>{
                     vinculo={movimientoId};
                 }
                 tx.update(ref,{...vinculo,estadoPago:estado,...(p?{fechaPago:p.fecha,metodoPago:p.metodo}:{}),pagoActualizadoPor:uid,pagoActualizadoEn:api.serverTimestamp()});
-                });if(context()){refresh();if(leche)window.cargarFinanzas?.();window.mostrarToast('Estado actualizado.');}
+                });if(context()){refresh();window.cargarFinanzas?.();window.mostrarToast('Estado actualizado.');}
             }catch{window.mostrarToast('No se pudo actualizar. Revisa la conexión y vuelve a abrir el registro.','warning');}
             finally{btn.disabled=false;}
         };
