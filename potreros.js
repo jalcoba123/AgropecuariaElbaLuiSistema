@@ -330,7 +330,21 @@ $('pt-locate-tools').append(botonGPS,agregarGPS);$('pt-foot').after(avisoGPS);
             msg('pot-gps-msg','Esquina '+editor.ps.length+' añadida. Toca «Usar mi ubicación» en la siguiente esquina.');
         }
 
-function alertaMapa(){msg('pot-map-msg',falla||(sinImagen?'La imagen satelital necesita conexión. Puedes trabajar con los límites o cambiar a la vista de calles.':''))}
+// La imagen sin señal comparte el mapa y las herramientas de trazado. No se copia el callejero.
+const sinRed=window.SateliteFinca?.create({
+    getMap:()=>map,names:fincas,focus:enfocar,notify:notice,
+    plan:f=>[limite(f),...rows.filter(r=>r.finca===f).map(puntos)].filter(p=>p.length>=3),
+    network(on){
+        if(!map||!baseLayers)return;
+        const layer=baseLayers[baseKey];
+        if(on&&!map.hasLayer(layer))layer.addTo(map);
+        if(!on&&map.hasLayer(layer))map.removeLayer(layer);
+        $('pt-base').classList.toggle('sat-unavailable',!on&&!navigator.onLine);
+        $('pt-base').lastChild.textContent=on?(baseKey==='sat'?'Calles':'Satélite'):'En línea';
+        sinImagen=false;alertaMapa();
+    }
+});
+function alertaMapa(){msg('pot-map-msg',falla||(sinRed?.using()?'':sinImagen?'Sin imagen en línea. Puedes seguir con los límites o guardar la zona cuando tengas señal.':''))}
 function enfocar(ps){if(map&&ps.length){primera=false;map.invalidateSize();map.fitBounds(L.latLngBounds(ps),{paddingTopLeft:[72,58],paddingBottomRight:[40,50],maxZoom:19,animate:false})}}
 const totalPoints=()=>[...visible().flatMap(puntos),...fincas().flatMap(limite)];
 function iniciarVista(){
@@ -418,7 +432,7 @@ function ampliar(on){
 }
 $('pt-expand').onclick=()=>ampliar(!shell.classList.contains('pt-full'));
 document.addEventListener('keydown',ev=>{
-    if(window.IslaCampo?.isOpen?.()||!activa()||ev.key!=='Escape'||modalMap.open||modal.open)return;
+    if(sinRed?.isOpen()||window.IslaCampo?.isOpen?.()||!activa()||ev.key!=='Escape'||modalMap.open||modal.open)return;
     if(modo)parar();else if(shell.classList.contains('pt-full'))ampliar(false);
 });
 function controles(){
@@ -578,8 +592,9 @@ e.ps.forEach((p,i)=>{
                     const calles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxNativeZoom:19,maxZoom:20});
 baseLayers={sat:imagen,calles};L.control.zoom({position:'bottomright'}).addTo(map);L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
                     const reintentar=L.control({position:'bottomleft'});
-                    reintentar.onAdd=()=>{const b=L.DomUtil.create('button','fin-secondary');b.type='button';b.textContent='Recargar mapa';b.style.background='#fff';b.style.color='#17334a';L.DomEvent.disableClickPropagation(b);L.DomEvent.on(b,'click',()=>{if(map.hasLayer(imagen))imagen.redraw();else calles.redraw();});return b;};reintentar.addTo(map);
-                    imagen.on('tileerror',()=>{if(s){sinImagen=true;alertaMapa();}});imagen.on('tileload',()=>{if(s&&sinImagen){sinImagen=false;alertaMapa();}});
+                    reintentar.onAdd=()=>{const b=L.DomUtil.create('button','fin-secondary');b.type='button';b.textContent='Recargar mapa';b.style.background='#fff';b.style.color='#17334a';L.DomEvent.disableClickPropagation(b);L.DomEvent.on(b,'click',()=>{if(!sinRed?.returnLive()){if(map.hasLayer(imagen))imagen.redraw();else calles.redraw();}});return b;};reintentar.addTo(map);
+                    imagen.on('tileerror',()=>{if(s&&!sinRed?.using()&&map.hasLayer(imagen)){sinImagen=true;alertaMapa();sinRed?.tileError()}});
+                    calles.on('tileerror',()=>{if(s&&map.hasLayer(calles))sinRed?.tileError()});imagen.on('tileload',()=>{if(s&&sinImagen){sinImagen=false;alertaMapa();}});
                     guardados=L.layerGroup().addTo(map);edicion=L.layerGroup().addTo(map);
                     const paneGPS=map.createPane('potGPS');
                     paneGPS.style.zIndex='450';paneGPS.style.pointerEvents='none';
@@ -588,6 +603,7 @@ lineas=L.layerGroup().addTo(map);map.on('click',ev=>mapaClick(ev.latlng.wrap()))
 if(window.ResizeObserver)new ResizeObserver(()=>{if(s&&view==='map')map.invalidateSize()}).observe(stage);
                 }
                 if((settings().vista==='Mapa de referencia'?'calles':'sat')!==baseKey)$('pt-base').click();map.invalidateSize();poligonos();dibujar();iniciarVista();mostrarGPS();
+                sinRed?.open(s0);
             }catch(e){if(s===s0&&s0.activa()){falla=e.message;alertaMapa();}}
         }
 
@@ -629,7 +645,7 @@ function mapaClick(p){
     else if(!modo&&sel)seleccionar('',false);
 }
 $('pt-base').onclick=()=>{
-    if(!map)return;
+    if(!map||sinRed?.returnLive())return;
     map.removeLayer(baseLayers[baseKey]);baseKey=baseKey==='sat'?'calles':'sat';
     baseLayers[baseKey].addTo(map);$('pt-base').lastChild.textContent=baseKey==='sat'?'Calles':'Satélite';sinImagen=false;alertaMapa();
 };
@@ -915,7 +931,7 @@ async function sync(){
     }catch(err){if(start.activa())queueError=error(err)}
     finally{if(sending===start){sending=null;almacenamiento()}}
 }
-window.addEventListener('online',()=>{if(activa()){sync();baseLayers?.[baseKey]?.redraw();if(!map)init(s)}});
+window.addEventListener('online',()=>{if(activa()){sync();if(!sinRed?.using())baseLayers?.[baseKey]?.redraw();if(!map)init(s)}});
 window.addEventListener('offline',almacenamiento);
 window.addEventListener('pagehide',()=>{borrador();if(watch!=null)parar()});
 document.addEventListener('visibilitychange',()=>{
@@ -1121,7 +1137,7 @@ function actualizar(){
     rows=all.filter(T.esActivo);const lista=visible();
     select.replaceChildren(opt('Toda la finca',''),...lista.map(r=>opt(r.nombre+(s.farm==='Global'?' · '+r.finca:''),r.id)));
     if(!elegido())sel='';select.value=sel;
-    controles();tabla();poligonos();alertaMapa();mostrarInventario();resumen();iniciarVista();revisar3D();
+    controles();tabla();poligonos();alertaMapa();mostrarInventario();resumen();iniciarVista();revisar3D();sinRed?.status();
 }
 function aplicar(result){
     if(!result.length){actualizar();return}
@@ -1186,7 +1202,7 @@ return {
         for(const id of ['pot-search','pot-filter','pt-buscar','pt-filtrar'])$(id).value='';
         $('pt-layer').value='uso';$('pot-locate').reset();$('pot-position').open=false;
         for(const id of ['pot-list','pot-select','pot-cycles','pt-inventario','pt-resumen','pt-commands','pt-modal-body','pt-legend'])$(id).replaceChildren();
-        primera=true;if(map)map.setView([8,-66],6,{animate:false});
+        primera=true;if(map)map.setView([8,-66],6,{animate:false});sinRed?.close();
         ['pot-msg','pot-map-msg','pot-edit-msg','pot-selection','pt-help','pt-hud'].forEach(id=>msg(id,''));
     }
 };

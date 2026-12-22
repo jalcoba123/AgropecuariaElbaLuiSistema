@@ -514,10 +514,12 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 <script defer src="./finca-motor.js?v=1"></script>
 <script defer src="./finca-paisaje.js?v=1"></script>
 <script defer src="./finca-3d.js?v=1"></script>
-<script defer src="./potreros.js?v=33"></script>
+<script defer src="./mosaico-finca.js?v=1"></script>
+<script defer src="./satelite-finca.js?v=1"></script>
+<script defer src="./potreros.js?v=34"></script>
     <script defer src="./campo-mod.js?v=23"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=21">
-<link rel="stylesheet" href="./mapa-campo.css?v=1">
+<link rel="stylesheet" href="./mapa-campo.css?v=2">
     <script defer src="./ajustes-modulos.js?v=7"></script>
     <script defer src="./fin-act.js?v=42"></script>
 <style id="rrhh-dialog-fix">
@@ -1899,6 +1901,12 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
 <button id="pt-pin" type="button">Punto</button>
 </div>
 <div id="pt-float"><button type="button" id="pt-3d" title="Explorar finca en 3D">3D</button><button id="pt-base" type="button">Capas</button><button id="pt-labels" type="button" aria-pressed="true">Nombres</button></div>
+<button id="sat-open" type="button" hidden aria-haspopup="dialog" aria-controls="sat-panel">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+        <path class="sat-down" d="M12 3v12m-5-5 5 5 5-5"/><path class="sat-done" d="m5 9 5 5 9-10"/>
+    </svg><span id="sat-label">Descargar zona</span>
+</button>
 <div id="pt-hud" hidden></div>
 </div>
 <div id="pt-guide"><span id="pt-help" role="status"></span><div id="pt-commands"></div></div>
@@ -1941,6 +1949,37 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
 <details class="fin-extra" id="pot-position"><summary>Ubicar la finca por coordenadas</summary><form class="campo-tools" id="pot-locate"><label>Latitud<input name="lat" type="number" min="-85" max="85" step="any" required></label><label>Longitud<input name="lng" type="number" min="-180" max="180" step="any" required></label><button class="fin-secondary">Centrar mapa</button></form></details><p id="pot-map-msg" class="campo-note" role="status"></p>
 </div>
 </section>
+<dialog id="sat-panel" aria-labelledby="sat-title">
+    <div class="sat-head"><div><small id="sat-place"></small><h3 id="sat-title">Mapa sin señal</h3></div>
+        <button id="sat-close" type="button" aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <label id="sat-chooser" hidden>Finca<select id="sat-farm"></select></label>
+    <div id="sat-stored" hidden>
+        <div class="sat-card"><img id="sat-preview" alt="Recorte satelital guardado">
+            <div><strong>En este dispositivo</strong><p id="sat-when"></p></div>
+        </div>
+        <p id="sat-gap" class="sat-warning" hidden>Parte del terreno está fuera de la copia. Elige «Finca completa» para ampliarla.</p>
+        <p id="sat-verify" role="status"></p>
+        <div class="sat-row"><button type="button" id="sat-check" hidden>Verificar de nuevo</button>
+        <button type="button" id="sat-show">Ver copia sin señal</button><button type="button" id="sat-png">Guardar PNG</button>
+        <button type="button" id="sat-auto" hidden>Volver al mapa en línea</button></div>
+    </div>
+    <div id="sat-options">
+        <label><span>Zona para descargar <strong id="sat-measure"></strong></span><select id="sat-zone"></select></label>
+    </div>
+    <div id="sat-loading" hidden>
+        <progress id="sat-progress" max="100" value="0"></progress>
+        <p role="status" id="sat-progressText"></p>
+        <button type="button" id="sat-cancel">Cancelar descarga</button>
+    </div>
+    <p id="sat-msg" role="status"></p>
+    <button type="button" id="sat-save">Guardar zona</button>
+    <p class="sat-credit">Sin conexión se usa la copia de Sentinel-2 de agosto de 2025 a agosto de 2026. Tiene menos detalle que el mapa en línea (10 m por píxel).</p>
+    <div class="sat-end">
+        <small><a href="https://source.coop/earthgenome/earthindeximagery-v7" target="_blank" rel="noopener noreferrer">Earth Genome</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a></small>
+        <button type="button" id="sat-remove" hidden>Quitar copia</button><button type="button" id="sat-clear" hidden>Confirmar borrado local</button>
+    </div>
+</dialog>
 <dialog id="pt-modal" class="fin-dialog"><form id="pt-modal-form"><h3></h3><div class="pt-stack" id="pt-modal-body"></div><p role="status" id="pt-modal-msg"></p><div class="fin-actions"><button type="button" class="fin-secondary">Cancelar</button><button type="submit" class="erp-btn-primary">Confirmar</button></div></form></dialog>
 
 

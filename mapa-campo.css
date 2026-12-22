@@ -121,3 +121,41 @@ body.modo-oscuro #agro-territorio button{background:#192439;color:#bae6fd;border
 }
 
 #tab-potreros [data-estado=mantenimiento]{--estado:#e65757}
+
+/* Copia satelital para el campo */
+#pt-float #pt-base.sat-unavailable,#sat-open[hidden],#sat-panel [hidden],#sat-panel:not([open]),#sat-open .sat-done,#sat-open[data-state=ok] .sat-down{display:none!important}
+#sat-open{display:flex;gap:7px;align-items:center;position:absolute;z-index:3;right:13px;top:74px;min-height:42px;padding:0 13px;border-radius:11px;background:var(--pt-float);color:white;border:1px solid #bbd4d745;backdrop-filter:blur(12px);box-shadow:0 3px 13px #0b222d29;font-size:12px;font-weight:650}
+#sat-open[data-state=ok] .sat-done{display:block!important}
+#sat-open[data-state=ok]{background:#075e50f2;color:#eefffa}
+#sat-open[data-state=warn]{background:#704014;color:#fff6d7}
+#sat-panel{position:fixed;inset:0;margin:auto;border:1px solid var(--fin-line);color:var(--fin-ink);background:var(--fin-paper);box-shadow:0 22px 80px #091d3050;padding:22px;border-radius:19px;width:min(430px,calc(100vw - 24px));max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain;font-family:inherit;box-sizing:border-box}
+#sat-panel *{box-sizing:border-box}
+#sat-panel::backdrop{background:#081e2bcc;backdrop-filter:blur(3px)}
+#sat-panel .sat-head,#sat-panel .sat-end,#sat-panel .sat-row,#sat-panel .sat-card{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#sat-panel .sat-head{margin-bottom:16px}
+#sat-place{font-weight:750;text-transform:uppercase;letter-spacing:.09em;font-size:11px;color:var(--fin-accent)}
+#sat-panel h3{font-size:22px;letter-spacing:-.025em;margin:3px 0;color:var(--fin-ink)}
+#sat-panel p{font-size:13px;color:var(--fin-muted);line-height:1.48;margin:10px 0}
+#sat-panel p:empty{display:none}
+#sat-panel label{font-size:13px;font-weight:650;color:var(--fin-muted);display:grid;gap:8px;margin-bottom:11px}
+#sat-panel #sat-measure{float:right;color:var(--fin-ink)}
+#sat-panel select,#sat-panel button{border:1px solid var(--fin-line);background:var(--fin-paper);color:var(--fin-ink);border-radius:10px;min-height:44px;padding:7px 10px;font-family:inherit;font-size:13px;font-weight:650}
+#sat-panel select{width:100%;font-size:16px;font-weight:500;min-width:0}
+#sat-panel #sat-close{display:grid;place-items:center;padding:8px;width:42px;border:0;background:var(--fin-soft);border-radius:50%}
+#sat-panel #sat-save,#sat-panel #sat-show{background:#086b61;color:white;border:0;font-size:14px;min-height:46px}
+#sat-panel #sat-save{width:100%;margin-top:4px}
+#sat-panel button:disabled{opacity:.5}
+#sat-panel .sat-card{background:var(--fin-soft);justify-content:flex-start;gap:13px;padding:10px;font-size:14px;border-radius:13px}
+#sat-panel .sat-card img{width:73px;height:73px;object-fit:contain;border-radius:8px;background:#1a4141}
+#sat-panel .sat-card p{margin:3px 0 0;font-size:12px}
+#sat-panel .sat-row,#sat-panel .sat-end{flex-wrap:wrap}
+#sat-panel .sat-row button{flex:auto}
+#sat-panel #sat-stored{margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--fin-line)}
+#sat-panel #sat-progress{accent-color:#098e77;width:100%}
+#sat-panel .sat-warning{color:#9c4a08;font-weight:600}
+.modo-oscuro #sat-panel .sat-warning{color:#ffd287}
+#sat-panel .sat-credit,#sat-panel .sat-end small,#sat-panel .sat-end a{font-size:12px;color:var(--fin-muted)}
+#sat-panel .sat-end button{padding:5px;border:none;color:#aa4735}
+.modo-oscuro #sat-panel .sat-end button{color:#ffb4a8}
+#pt-stage img.sat-image{pointer-events:none;max-width:none!important;max-height:none!important}
+@media(max-width:610px){#sat-open{top:62px;right:8px;font-size:11px;padding:0 10px}#sat-panel{padding:16px}#sat-panel select{padding-inline:6px}}
