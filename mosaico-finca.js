@@ -170,6 +170,20 @@ async function crop(b,signal,progress,zone){
     // Levantar las sombras del compuesto anual sin recortar el cielo ni las altas luces.
     const curve=Uint8ClampedArray.from({length:256},(_,i)=>255*(i/255)**.75);
     for(let o=0;o<out.data.length;o+=4)for(let c=0;c<3;c++)out.data[o+c]=curve[out.data[o+c]];
+    // Contraste local de luminancia a la escala original, sin inventar píxeles ni bordes
+    // alrededor de huecos sin datos. Se limita la corrección para evitar halos.
+    const light=new Uint8Array(indices.length),stride=b.width,px=out.data;
+    for(let i=0;i<light.length;i++){
+        const o=i*4;
+        light[i]=(54*px[o]+183*px[o+1]+19*px[o+2])>>8;
+    }
+    for(let row=1;row<b.height-1;row++)for(let col=1;col<stride-1;col++){
+        const i=row*stride+col,o=i*4;
+        if(!px[o+3]||!px[o-1]||!px[o+7]||!px[o+3-4*stride]||!px[o+3+4*stride])continue;
+        const mean=(light[i-1]+light[i+1]+light[i-stride]+light[i+stride])*.25;
+        const gain=max(-10,min(10,(light[i]-mean)*.55));
+        for(let c=0;c<3;c++)px[o+c]+=gain;
+    }
     ctx.putImageData(out,0,0);
     const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
     if(!blob?.size)throw Error('No se pudo preparar la imagen en este equipo.');
@@ -189,5 +203,5 @@ async function image(b,signal,progress){
         throw err;
     }
 }
-window.MosaicoFinca={area,image};
+window.MosaicoFinca={area,image,utm};
 })();

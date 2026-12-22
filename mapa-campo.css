@@ -124,7 +124,10 @@ body.modo-oscuro #agro-territorio button{background:#192439;color:#bae6fd;border
 
 /* Copia satelital para el campo */
 #pt-float #pt-base.sat-unavailable,#sat-open[hidden],#sat-panel [hidden],#sat-panel:not([open]),#sat-open .sat-done,#sat-open[data-state=ok] .sat-down{display:none!important}
-#sat-open{display:flex;gap:7px;align-items:center;position:absolute;z-index:3;right:13px;top:74px;min-height:42px;padding:0 13px;border-radius:11px;background:var(--pt-float);color:white;border:1px solid #bbd4d745;backdrop-filter:blur(12px);box-shadow:0 3px 13px #0b222d29;font-size:12px;font-weight:650}
+#pt-imagen{position:absolute;z-index:3;right:13px;top:74px;display:flex;gap:6px}
+#pt-foto[hidden]{display:none!important}
+#pt-foto[aria-pressed=true]{background:#f6f9f4;color:#113d33}
+#pt-foto,#sat-open{display:flex;gap:7px;align-items:center;min-height:42px;padding:0 13px;border-radius:11px;background:var(--pt-float);color:white;border:1px solid #bbd4d745;backdrop-filter:blur(12px);box-shadow:0 3px 13px #0b222d29;font-size:12px;font-weight:650}
 #sat-open[data-state=ok] .sat-done{display:block!important}
 #sat-open[data-state=ok]{background:#075e50f2;color:#eefffa}
 #sat-open[data-state=warn]{background:#704014;color:#fff6d7}
@@ -158,4 +161,27 @@ body.modo-oscuro #agro-territorio button{background:#192439;color:#bae6fd;border
 #sat-panel .sat-end button{padding:5px;border:none;color:#aa4735}
 .modo-oscuro #sat-panel .sat-end button{color:#ffb4a8}
 #pt-stage img.sat-image{pointer-events:none;max-width:none!important;max-height:none!important}
-@media(max-width:610px){#sat-open{top:62px;right:8px;font-size:11px;padding:0 10px}#sat-panel{padding:16px}#sat-panel select{padding-inline:6px}}
+@media(max-width:610px){#pt-imagen{top:62px;right:8px}#pt-foto,#sat-open{font-size:11px;padding:0 9px}
+#sat-panel{padding:16px}#sat-panel select{padding-inline:6px}}
+
+/* Comparación de copias locales por finca */
+#pt-stage .pt-satelite img{pointer-events:none;display:block;border:0;padding:0;border-radius:0}
+#sat-panel #sat-hd{border:1px solid var(--fin-line);background:var(--fin-soft);border-radius:12px;padding:0 12px;margin:10px 0}
+#sat-panel #sat-hd summary{cursor:pointer;min-height:48px;display:flex;align-items:center;justify-content:space-between;font-size:14px;font-weight:650;list-style:none;gap:8px}
+#sat-hd summary::-webkit-details-marker{display:none}
+#sat-panel #sat-hd summary:after{content:"";width:7px;height:7px;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:-4px 4px 0 0}
+#sat-panel #sat-hd[open] summary:after{transform:rotate(225deg);margin-top:4px}
+#sat-panel #sat-hd>p:first-of-type{margin-top:0}
+#sat-panel #sat-hd .sat-card{background:var(--fin-paper)}
+#sat-panel #sat-keep{background:#086b61;color:#fff;border-color:transparent}
+#sat-panel .sat-switch{background:var(--fin-soft);display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;margin-bottom:9px}
+#sat-panel .sat-switch button{border:1px solid transparent;background:none;padding:6px;font-size:13px}
+#sat-panel .sat-switch button[aria-pressed=true]{background:var(--fin-paper);border-color:var(--fin-line);box-shadow:0 2px 4px #0928220a}
+#sat-panel .sat-end{margin-top:9px}
+#sat-panel .sat-card>div{min-width:0;overflow-wrap:anywhere}
+#sat-panel .sat-card img{flex:none}
+#sat-panel #sat-stored{margin-bottom:12px;padding-bottom:12px}
+#sat-panel #sat-hd-msg{margin-bottom:12px}
+#sat-panel #sat-hd-msg.sat-warning{font-size:13px}
+
+@media(max-width:360px){#pt-imagen{gap:4px}#pt-foto,#sat-open{padding:0 7px}#sat-open svg{display:none}}

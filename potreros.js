@@ -341,7 +341,7 @@ const sinRed=window.SateliteFinca?.create({
         if(!on&&map.hasLayer(layer))map.removeLayer(layer);
         $('pt-base').classList.toggle('sat-unavailable',!on&&!navigator.onLine);
         $('pt-base').lastChild.textContent=on?(baseKey==='sat'?'Calles':'Satélite'):'En línea';
-        sinImagen=false;alertaMapa();
+        sinImagen=false;alertaMapa();if(baseKey==='calles')poligonos();
     }
 });
 function alertaMapa(){msg('pot-map-msg',falla||(sinRed?.using()?'':sinImagen?'Sin imagen en línea. Puedes seguir con los límites o guardar la zona cuando tengas señal.':''))}
@@ -486,9 +486,23 @@ function guia(){
     help('Toca un terreno para ver su ficha. Ampliar te da más espacio para trazar.',[btn('Ubicarme',ubicar)]);
 }
 const colors=['#59d9b7','#90cb66','#ffbf45','#ed7555','#dd475b'];
+let soloFoto=false;
+function verFoto(on){
+    soloFoto=on;
+    $('pt-foto').textContent=on?'Ver trazos':'Solo foto';
+    $('pt-foto').setAttribute('aria-pressed',String(on));
+    $('pt-foto').title=on?'Mostrar terrenos y referencias':'Ocultar los trazos guardados para inspeccionar el terreno';
+}
+$('pt-foto').onclick=()=>{verFoto(!soloFoto);poligonos()};
 function poligonos(){
     if(!guardados||!s)return;
     guardados.clearLayers();
+    const foto=(baseKey==='sat'||sinRed?.using())&&!['union','move'].includes(modo)
+        &&(rows.some(r=>r.puntos?.length>=3)||fincas().some(f=>limite(f).length||config[f]?.referencias?.length));
+    $('pt-foto').hidden=!foto;
+    if(!foto&&soloFoto)verFoto(false);
+    // Sólo se ocultan elementos ya guardados. La regla, el GPS y el dibujo activo siguen visibles.
+    if(soloFoto)return;
     const layer=$('pt-layer').value,rs=visible(),values=rs.map(stats),max=Math.max(0,...values.map(v=>v.metric||0));
     const legend=$('pt-legend'),chips=new Map(),occupied=[];
     legend.replaceChildren();
@@ -538,6 +552,7 @@ function poligonos(){
 function dot(c){const x=el('i');x.style.backgroundColor=c;return x}
 function seleccionar(id,centrar){
     if(editor||!s||modo)return;
+    if(soloFoto)verFoto(false);
     sel=id;select.value=id;
     controles();if(centrar&&elegido())enfocar(puntos(elegido()));poligonos();
     $('pt-drawer').scrollTop=0;
@@ -588,7 +603,7 @@ e.ps.forEach((p,i)=>{
                 falla='';alertaMapa();
                 if(!map){
                     map=L.map('pot-map',{scrollWheelZoom:true,zoomControl:false,doubleClickZoom:false,zoomSnap:.1,zoomDelta:1}).setView([8,-66],6);
-                    const imagen=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community',maxNativeZoom:17,maxZoom:20}).addTo(map);
+                    const imagen=(window.DetalleMapa?.layer(L)||L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Imagery © Esri, Maxar, Earthstar Geographics and the GIS User Community',maxNativeZoom:17,maxZoom:20})).addTo(map);
                     const calles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors',maxNativeZoom:19,maxZoom:20});
 baseLayers={sat:imagen,calles};L.control.zoom({position:'bottomright'}).addTo(map);L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
                     const reintentar=L.control({position:'bottomleft'});
@@ -647,11 +662,11 @@ function mapaClick(p){
 $('pt-base').onclick=()=>{
     if(!map||sinRed?.returnLive())return;
     map.removeLayer(baseLayers[baseKey]);baseKey=baseKey==='sat'?'calles':'sat';
-    baseLayers[baseKey].addTo(map);$('pt-base').lastChild.textContent=baseKey==='sat'?'Calles':'Satélite';sinImagen=false;alertaMapa();
+    baseLayers[baseKey].addTo(map);$('pt-base').lastChild.textContent=baseKey==='sat'?'Calles':'Satélite';sinImagen=false;alertaMapa();poligonos();
 };
 $('pt-base').lastChild.textContent='Calles';
-$('pt-labels').onclick=()=>{labelOn=!labelOn;$('pt-labels').setAttribute('aria-pressed',String(labelOn));poligonos()};
-$('pt-layer').onchange=poligonos;
+$('pt-labels').onclick=()=>{if(soloFoto){verFoto(false);labelOn=true}else labelOn=!labelOn;$('pt-labels').setAttribute('aria-pressed',String(labelOn));poligonos()};
+$('pt-layer').onchange=()=>{verFoto(false);poligonos()};
 $('pt-ruler').onclick=()=>modo==='ruler'?parar():iniciar('ruler');
 $('pt-pin').onclick=()=>{if(modo==='pin')parar();else if(farm())iniciar('pin')};
 $('pt-add').onclick=()=>{if(modo)parar();if(!editor)desdeMapa()};
@@ -1184,6 +1199,7 @@ return {
         msg('pot-scope',s.farm==='Global'?'Consolidado':s.farm);
         if(window.mapaDestino?.finca===s.farm)pendingSelection=window.mapaDestino.id;
         window.mapaDestino=null;
+        verFoto(false);$('pt-foto').hidden=true;
         $('pt-labels').setAttribute('aria-pressed','true');labelOn=true;
         vista('map');init(s0);referencias(s0);almacenamiento();sync();
     },
