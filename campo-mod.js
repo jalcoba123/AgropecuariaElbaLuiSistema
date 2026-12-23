@@ -56,18 +56,39 @@
             if(c.listo){const g=grupos.get(moneda)||{bruto:0,entregado:0,saldo:0};for(const k of Object.keys(g))g[k]+=c[k];grupos.set(moneda,g);}
             if(q&&!normal([r.nombre,r.cedula,r.cargo,r.finca].join(' ')).includes(q))continue;
             const tr=body.insertRow(),nombre=celda(tr,'Trabajador',null,'campo-ident');
-            nombre.append(nom.nodo('strong',r.nombre),nom.nodo('small',r.fin?(r.fin<nom.hoy()?'Retirado':'Salida programada'):'Fijo · activo'),nom.nodo('small',[r.cedula,r.cargo,r.finca].filter(Boolean).join(' · ')));
-            if(!c.listo)nombre.append(nom.nodo('small','Completa la tarifa diaria y la fecha de ingreso.'));
+            nombre.append(nom.nodo('strong',r.nombre),nom.nodo('small',r.fin?(r.fin<=nom.hoy()?'Retirado':'Salida programada'):'Activo'),nom.nodo('small',[r.cedula,r.cargo,r.finca].filter(Boolean).join(' · ')));
+            if(r.periodosLaborales?.length)nombre.append(nom.nodo('small','Períodos anteriores: '+r.periodosLaborales.map(p=>nom.fecha(p.inicio)+' – '+nom.fecha(p.fin)).join(' · ')));if(!c.listo)nombre.append(nom.nodo('small','Completa la tarifa diaria y la fecha de ingreso.'));
             const hoy=nom.hoy(),tarifa=nom.tarifas(r).filter(t=>t.fecha<=hoy).at(-1)||nom.tarifas(r)[0];
             celda(tr,'Por día',c.listo&&tarifa?m(tarifa.centavos):'—','campo-money');
             celda(tr,'Acumulado',c.listo?m(c.bruto):'—','campo-money');celda(tr,'Entregado',c.listo?m(c.entregado):'—','campo-money');
             const saldo=celda(tr,'Saldo',c.listo?m(c.saldo):'—','campo-money campo-saldo');if(c.saldo<0)saldo.append(nom.nodo('small','Anticipo'));
             const a=celda(tr,'Acciones',null,'campo-acciones');a.append(boton('Ficha',()=>ficha(r)));
-            if(c.listo)a.append(boton('Entregas',()=>abrirCuenta(r),'fin-edit campo-destacado'),boton('Factura',()=>nom.abrir(r,sesion)));
+            if(c.listo&&!r.fin)a.append(boton('Finalizar',()=>finalizar(r)));if(c.listo&&r.fin&&r.fin<=nom.hoy())a.append(boton('Reactivar',()=>reactivar(r)));if(c.listo)a.append(boton('Entregas',()=>abrirCuenta(r),'fin-edit campo-destacado'),boton('Factura',()=>nom.abrir(r,sesion)));
         }
         if(!body.rows.length)vacia(body,6,!listo?'Cargando trabajadores…':q?'Sin coincidencias.':'Sin trabajadores registrados en esta finca.');
         for(const [id,k] of [['per-gross','bruto'],['per-paid','entregado'],['per-net','saldo']])msg(id,[...grupos].sort(([a],[b])=>a.localeCompare(b)).map(([m,v])=>nom.dinero(v[k],m)).join('\n')||'—');
         msg('per-scope','Nómina al '+nom.fecha(nom.hoy()));
+    }
+    async function finalizar(r){
+        const s=sesion;if(!s?.activa())return;
+        const fin=window.prompt('Último día trabajado (AAAA-MM-DD)',nom.hoy());
+        if(!fin)return;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(fin)||!Number.isFinite(Date.parse(fin))||fin<r.inicio||fin>nom.hoy()||(r.reingreso&&fin<r.reingreso)){msg('per-msg','Fecha de salida inválida.');return;}
+        const c=nom.calcular({...r,fin});
+        if(!window.confirm('Finalizar período de '+r.nombre+' al '+fin+'? Saldo: '+nom.dinero(c.saldo,r.moneda||'USD')+'. El saldo pendiente se conserva.'))return;
+        try{const actualizado=await s.guardar(r,{fin});if(s.activa()){msg('per-msg','Período finalizado. No se acumulará más salario.');if(c.saldo>0)abrirCuenta(actualizado);}}catch(e){if(s.activa())msg('per-msg',error(e));}
+    }
+    async function reactivar(r){
+        const s=sesion;if(!s?.activa()||!r.fin)return;
+        const inicio=window.prompt('Fecha de reingreso (AAAA-MM-DD)',nom.hoy());if(!inicio)return;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(inicio)||!Number.isFinite(Date.parse(inicio))||inicio<=r.fin||inicio>nom.hoy()){msg('per-msg','El reingreso debe ser posterior a la salida y no futuro.');return;}
+        const ts=nom.tarifas(r),ultima=ts.filter(t=>t.fecha<=r.fin).at(-1);if(!ultima)return;
+        const valor=window.prompt('Tarifa diaria ('+(r.moneda||'USD')+')',String(ultima.centavos/100));if(valor===null)return;
+        const centavos=Math.round(Number(valor)*100);if(!valor.trim()||!Number.isSafeInteger(centavos)||centavos<0){msg('per-msg','Tarifa inválida.');return;}
+        const siguiente=new Date(Date.parse(r.fin+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+        const tarifas=ts.filter(t=>t.fecha<=r.fin);if(siguiente<inicio)tarifas.push({fecha:siguiente,centavos:0});tarifas.push({fecha:inicio,centavos});
+        const periodos=[...(r.periodosLaborales||[]),{inicio:r.reingreso||r.inicio,fin:r.fin}];
+        try{await s.guardar(r,{fin:'',reingreso:inicio,periodosLaborales:periodos,tarifas,paga:String(centavos/100)});if(s.activa())msg('per-msg','Trabajador reactivado sin acumular salario durante su ausencia.');}catch(e){if(s.activa())msg('per-msg',error(e));}
     }
     function estadoLaboral(){const ended=$('per-employment-status').value==='ended';$('per-end-field').hidden=!ended;per.elements.fin.disabled=!ended;per.elements.fin.required=ended;}
     $('per-employment-status').onchange=estadoLaboral;
@@ -90,8 +111,8 @@
         if(!v.nombre||!v.cedula||!v.cargo){msg('per-edit-msg','Completa el nombre, la cédula y el cargo.');return;}
         if(r?.inicio){v.inicio=r.inicio;v.moneda=r.moneda;}
         v.fin=$('per-employment-status').value==='ended'?v.fin:'';
-        if(r?.fin&&!v.fin&&!window.confirm('Reactivar trabajador sin fecha de salida? Se acumulará la remuneración desde el ingreso sin interrupción.'))return;
-        if(v.fin&&v.fin<v.inicio){msg('per-edit-msg','La salida debe ser igual o posterior al ingreso.');return;}
+        if(r?.fin&&!v.fin){msg('per-edit-msg','Usa Reactivar desde la tabla para registrar el reingreso sin acumular salario durante la ausencia.');return;}
+        if(v.fin&&v.fin<(r?.reingreso||v.inicio)){msg('per-edit-msg','La salida debe ser igual o posterior al ingreso.');return;}
         let remuneracionVE=r?.remuneracionVE||null;
         if($('rrhh-plan').checked){const plan=esquema();if((r?.inicio&&r.moneda!=='USD')||!(plan.rate>0)||fields.some(k=>!Number.isFinite(plan[k])||plan[k]<0)){msg('per-edit-msg','El esquema requiere cuenta USD y tasa válida.');return;}const total=preview();if(!window.confirm('Aplicar remuneración de '+total.toFixed(2)+' USD mensuales como tarifa diaria de referencia desde la fecha de vigencia?'))return;v.moneda='USD';v.paga=(total/30).toFixed(2);remuneracionVE={...plan,total,fecha:nom.hoy()};}
         const tarifas=r?nom.tarifas(r):[],centavos=Math.round(Number(v.paga)*100);
