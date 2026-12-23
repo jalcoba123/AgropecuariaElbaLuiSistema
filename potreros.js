@@ -177,6 +177,15 @@ function stats(r){
 function estadoCorto(r,z){
     return z.key==='alerta'?(r.mantenimiento?'Mantenimiento':'Sobre capacidad'):names[z.key]||'Sin plan';
 }
+function borrarTerreno(r){
+    if(!activa()||pasado()||editor||modo||!r||r.archivadoEn)return;
+    const z=plan(r);
+    if(T.esPasto(r)&&z.e==='pastoreo'&&z.c.lote){problem('Traslada el lote o cierra la rotación antes de eliminar el potrero.');return;}
+    ask('Eliminar terreno',[note(r.nombre+' · '+r.finca+' · '+area(puntos(r))),note('Se quitará del mapa y de los inventarios actuales. Se conservarán las rotaciones, labores, gastos y el historial anterior. No se eliminarán animales.')],async start=>{
+        const out=await T.commit(start,r.finca,[{base:r,patch:{archivadoEn:hoy(),bitacoraMapa:linea(r,'Terreno eliminado del plano activo')}}]);
+        if(start.activa()){aplicar(out);seleccionar('',false);notice('Terreno eliminado del mapa activo.');}
+    },'Eliminar terreno');
+}
 function detalle(){
     const r=elegido(),acts=$('pt-secondary');
     info.replaceChildren();acts.replaceChildren();$('pot-selection').hidden=true;
@@ -237,7 +246,7 @@ function detalle(){
             window.switchTab('palma');
             document.querySelector('#tab-palma > nav button')?.click();
         },true));
-        if(s.farm!=='Global')acts.append(btn('Dividir terreno',()=>empezarCorte(r)),btn('Unir con vecino',()=>empezarUnion(r)));
+        if(s.farm!=='Global')acts.append(btn('Dividir terreno',()=>empezarCorte(r)),btn('Unir con vecino',()=>empezarUnion(r)));acts.append(btn('Eliminar terreno',()=>borrarTerreno(r)));
     }
     const h=el('details',null,'fin-extra');h.append(el('summary','Historial y labores'));
     const events=[...(r.historialRotaciones||[]),c].filter(x=>x.entrada&&x.entrada<=fechaMapa()).map(x=>[x.entrada,'Pastoreo · '+(x.lote||'Sin lote')+' · salida '+fecha(x.salida)]);
@@ -1052,7 +1061,7 @@ $('pot-fit').onclick=()=>{seleccionar('',false);enfocar(totalPoints())};
                 const tr=body.insertRow(),name=celda(tr,'Potrero',null,'campo-ident');name.append(nom.nodo('strong',r.nombre),nom.nodo('small',[r.finca,area(puntos(r))].join(' · ')));
                 const td=celda(tr,'Estado'),badge=nom.nodo('span',etiqueta,'pot-status');badge.dataset.estado=r.mantenimiento?"mantenimiento":e;td.append(badge);if(siguiente)td.append(nom.nodo('small','Próxima entrada '+fecha(siguiente)));
                 celda(tr,'Lote',c.lote||'—');celda(tr,'Entrada',fecha(c.entrada));celda(tr,'Salida prevista',fecha(c.salida));celda(tr,'Disponible desde',fecha(libre(c)));
-                celda(tr,'Acciones',null,'campo-acciones').append(boton('Rotación',()=>abrirRot(r),'fin-edit campo-destacado'),boton('Ver mapa',()=>{hoyMapa();vista('map');seleccionar(r.id,true);}));
+                celda(tr,'Acciones',null,'campo-acciones').append(boton('Rotación',()=>abrirRot(r),'fin-edit campo-destacado'),boton('Ver mapa',()=>{hoyMapa();vista('map');seleccionar(r.id,true);}),boton('Eliminar',()=>borrarTerreno(r)));
             }
             if(!body.rows.length)vacia(body,7,!cargado?'Cargando potreros…':pastos.length?'Sin coincidencias.':'Sin potreros registrados en esta finca.');
             for(const [id,v] of [['pot-count',pastos.length],['pot-grazing',grazing],['pot-rest',rest]])msg(id,cargado?String(v):'—');
