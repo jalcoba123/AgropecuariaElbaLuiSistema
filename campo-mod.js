@@ -49,11 +49,13 @@
         return s;
     }
     const pastos=window.crearPotreros({boton,celda,vacia,destino,normal,error});
+    const filtroPersonal=document.createElement('select');filtroPersonal.setAttribute('aria-label','Estado laboral');for(const [v,t] of [['todos','Todos'],['activo','Activos'],['retirado','Retirados'],['pendiente','Saldo pendiente']])filtroPersonal.add(new Option(t,v));$('per-search').after(filtroPersonal);filtroPersonal.onchange=()=>tabla();
     function tabla(){
         const body=$('per-list'),q=normal($('per-search').value),grupos=new Map();body.replaceChildren();
         for(const r of rows){
             const c=nom.calcular(r),moneda=r.moneda||'USD',m=x=>nom.dinero(x,moneda);
             if(c.listo){const g=grupos.get(moneda)||{bruto:0,entregado:0,saldo:0};for(const k of Object.keys(g))g[k]+=c[k];grupos.set(moneda,g);}
+            if(filtroPersonal.value==='activo'&&r.fin&&r.fin<=nom.hoy()||filtroPersonal.value==='retirado'&&(!r.fin||r.fin>nom.hoy())||filtroPersonal.value==='pendiente'&&(!c.listo||c.saldo<=0))continue;
             if(q&&!normal([r.nombre,r.cedula,r.cargo,r.finca].join(' ')).includes(q))continue;
             const tr=body.insertRow(),nombre=celda(tr,'Trabajador',null,'campo-ident');
             nombre.append(nom.nodo('strong',r.nombre),nom.nodo('small',r.fin?(r.fin<=nom.hoy()?'Retirado':'Salida programada'):'Activo'),nom.nodo('small',[r.cedula,r.cargo,r.finca].filter(Boolean).join(' · ')));
@@ -143,10 +145,17 @@
         for(const x of list.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)))){
             const tr=body.insertRow();celda(tr,'Fecha',nom.fecha(x.fecha));celda(tr,'Movimiento',[x.tipo,x.metodo].filter(Boolean).join(' · '));celda(tr,'Concepto',x.concepto);
             const td=celda(tr,'Importe',(x.tipo==='Entregado'?'−':'')+m(x.importe),'campo-money');
-            if(x.tipo==='Solicitado')td.append(boton('Entregar',()=>confirmar(r,x)));
+            if(x.tipo==='Solicitado')td.append(boton('Entregar',()=>confirmar(r,x)),boton('Editar',()=>editarSolicitud(r,x.i)),boton('Anular',()=>editarSolicitud(r,x.i,true)));
         }
         if(!body.rows.length)vacia(body,4,'Todavía no hay solicitudes ni entregas.');
         modoPago();
+    }
+    async function editarSolicitud(r,i,anular=false){
+        const s=sesion,x=r.importes?.[i];if(!s?.activa()||x?.tipo!=='Solicitado')return;
+        let items=[...r.importes];
+        if(anular){if(!window.confirm('Anular esta solicitud pendiente?'))return;items.splice(i,1);}
+        else{const valor=window.prompt('Importe solicitado',String(x.centavos/100));if(valor===null)return;const centavos=Math.round(Number(valor)*100);if(!Number.isSafeInteger(centavos)||centavos<=0)return;const nota=window.prompt('Concepto',x.nota||'');if(nota===null)return;items[i]={...x,centavos,nota};}
+        await conPago(r,async()=>{const actualizado=await s.guardar(r,{importes:items});if(misma(s,r))cuenta(actualizado);});
     }
     function abrirCuenta(r){pay.reset();pay.elements.fecha.value=nom.hoy();pay.elements.fecha.min=r.inicio;pay.elements.fecha.max=nom.hoy();msg('pay-msg','');cuenta(r);$('pay-dialog').showModal();}
     function misma(s,r){return s.activa()&&$('pay-dialog').open&&payRow?.id===r.id;}
