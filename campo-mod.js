@@ -64,7 +64,7 @@
             celda(tr,'Por día',c.listo&&tarifa?m(tarifa.centavos):'—','campo-money');
             celda(tr,'Acumulado',c.listo?m(c.bruto):'—','campo-money');celda(tr,'Entregado',c.listo?m(c.entregado):'—','campo-money');
             const saldo=celda(tr,'Saldo',c.listo?m(c.saldo):'—','campo-money campo-saldo');if(c.saldo<0)saldo.append(nom.nodo('small','Anticipo'));
-            const a=celda(tr,'Acciones',null,'campo-acciones');a.append(boton('Ficha',()=>ficha(r)));
+            const a=celda(tr,'Acciones',null,'campo-acciones');a.append(boton('Editar',()=>ficha(r)));
             if(c.listo&&!r.fin)a.append(boton('Finalizar',()=>finalizar(r)));if(c.listo&&r.fin&&r.fin<=nom.hoy())a.append(boton('Reactivar',()=>reactivar(r)));if(c.listo)a.append(boton('Entregas',()=>abrirCuenta(r),'fin-edit campo-destacado'),boton('Factura',()=>nom.abrir(r,sesion)));
         }
         if(!body.rows.length)vacia(body,6,!listo?'Cargando trabajadores…':q?'Sin coincidencias.':'Sin trabajadores registrados en esta finca.');
@@ -140,15 +140,23 @@
         for(const [k,v] of [['Acumulado',c.bruto],['Entregado',c.entregado],['Saldo',c.saldo],['Solicitado pendiente',c.pendiente]])nom.par(total,k,m(v));
         $('pay-settle').hidden=c.saldo<=0;
         const list=c.entregas.map(p=>({...p,tipo:'Entregado'}));
+        (r.importes||[]).forEach((x,i)=>{if(x.tipo==='Entregado')list.push({fecha:x.fechaEntrega||x.fecha,tipo:'Detalle de entrega',concepto:x.notaEntrega||x.nota||'Entrega',importe:x.centavos,i});});
         (r.importes||[]).forEach((x,i)=>{if(x.tipo==='Solicitado')list.push({fecha:x.fecha,tipo:x.tipo,concepto:x.nota||'Solicitud',importe:x.centavos,i});});
         const body=$('pay-history');body.replaceChildren();
         for(const x of list.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)))){
             const tr=body.insertRow();celda(tr,'Fecha',nom.fecha(x.fecha));celda(tr,'Movimiento',[x.tipo,x.metodo].filter(Boolean).join(' · '));celda(tr,'Concepto',x.concepto);
             const td=celda(tr,'Importe',(x.tipo==='Entregado'?'−':'')+m(x.importe),'campo-money');
             if(x.tipo==='Solicitado')td.append(boton('Entregar',()=>confirmar(r,x)),boton('Editar',()=>editarSolicitud(r,x.i)),boton('Anular',()=>editarSolicitud(r,x.i,true)));
+            if(x.tipo==='Detalle de entrega')td.append(boton('Editar concepto',()=>editarEntrega(r,x.i)));
         }
         if(!body.rows.length)vacia(body,4,'Todavía no hay solicitudes ni entregas.');
         modoPago();
+    }
+    async function editarEntrega(r,i){
+        const s=sesion,x=r.importes?.[i];if(!s?.activa()||x?.tipo!=='Entregado')return;
+        const nota=window.prompt('Concepto de la entrega',x.notaEntrega||x.nota||'');if(nota===null)return;
+        const items=[...r.importes];items[i]={...x,notaEntrega:nota};
+        await conPago(r,async()=>{const actualizado=await s.guardar(r,{importes:items});if(misma(s,r))cuenta(actualizado);});
     }
     async function editarSolicitud(r,i,anular=false){
         const s=sesion,x=r.importes?.[i];if(!s?.activa()||x?.tipo!=='Solicitado')return;
