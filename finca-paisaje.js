@@ -18,7 +18,7 @@ function sample(){
         zone('laguna','La Laguna','reserva',[[-45,-17],[-41,-29],[-28,-30],[-28,-1],[-45,-1]],'Reserva')
     ];
     for(const a of zones)a.area=abs(a.polygon.reduce((s,[x,z],i,l)=>s+x*l[(i+1)%l.length][1]-z*l[(i+1)%l.length][0],0))*.0032;
-    return {demo:true,name:'La Ribera',limite,zones,refs:[]};
+    return {demo:true,name:'La Ribera',limite,zones,refs:[],infra:[],scale:1};
 }
 function fromFarm(farm){
     const {limite,items,refs}=farm,all=[...limite,...items.flatMap(a=>a.points)];
@@ -31,7 +31,9 @@ function fromFarm(farm){
     const edge=limite.map(xy);
     if(!zones.length&&edge.length)zones.push({id:'borde',name:farm.name,use:'otro',polygon:edge,cows:[],area:window.GeoCampo.ha(limite),state:'Solo perímetro',onlyBorder:true});
     const pins=refs.map(p=>({...p,p:xy(p)})).filter(a=>a.p.every(v=>abs(v)<55));
-    return {name:farm.name,zones,limite:edge,refs:pins,demo:false};
+    const infra=(farm.infra||[]).map(a=>({...a,ps:a.puntos.map(xy)}));
+    const toGeo=([x,z])=>({lat:lat-(z/scale+cz)/111195,lng:lng+(x/scale+cx)/(111195*cosLat)});
+    return {name:farm.name,zones,limite:edge,refs:pins,infra,scale,toGeo,revision:farm.revision||0,demo:false};
 }
 function ring(x,z,w,d,k=18,warp=0){
     return Array.from({length:k},(_,i)=>{
@@ -395,6 +397,41 @@ function world(plan){
                 const ps=[[x-3,z-2],[x+3,z-2],[x+3,z+2],[x-3,z+2]];ps.forEach((p,i)=>fence(p,ps[(i+1)%4]));
             }else lamp(x,z);
         }
+    }
+    // Los modelos son símbolos a escala visual; sus posiciones y recorridos son los registrados.
+    for(const a of plan.infra||[]){
+        const ps=a.ps;if(!ps?.length)continue;
+        const [x,z]=ps[0],planned=a.estado!=='existente',c=planned?0xf4d284:0xd6b078;
+        if(a.tipo==='camino'){
+            const width=clip((a.ancho||5)*plan.scale,.18,5);
+            path(ps,.15,width,c,-1);
+            path(ps,.17,max(.055,width*.10),0x8f7956,-1);
+        }else if(a.tipo==='drenaje'){
+            path(ps,.15,.28,0x2e98b6);path(ps,.17,.12,0x7ce0e8);
+        }else if(a.tipo==='corral'){
+            m.flat(ps,.11,planned?0xd7b16b:0xc29460,-1);
+            for(let i=0;i<ps.length;i++)fence(ps[i],ps[(i+1)%ps.length],false,true);
+        }else if(a.tipo==='cerca'){
+            for(let i=1;i<ps.length;i++)fence(ps[i-1],ps[i],false,true);
+        }else if(a.tipo==='electrica'){
+            const poles=[ps[0]];
+            for(let i=1;i<ps.length;i++){
+                const u=ps[i-1],v=ps[i],n=max(1,Math.ceil(hypot(v[0]-u[0],v[1]-u[1])/7));
+                for(let j=1;j<=n;j++)poles.push([mix(u[0],v[0],j/n),mix(u[1],v[1],j/n)]);
+            }
+            for(const [u,v] of poles){
+                m.box(u,1.55,v,.12,3.1,.12,steel);m.box(u,2.93,v,.86,.12,.15,ink);
+                for(const d of [-.32,.32])m.box(u+d,3.08,v,.10,.19,.10,0xf5d454);
+            }
+            for(let i=1;i<poles.length;i++)for(const d of [-.32,.32]){
+                const u=poles[i-1],v=poles[i];m.beam([u[0]+d,3.1,u[1]],[v[0]+d,3.1,v[1]],.035,ink);
+            }
+        }else if(a.tipo==='bebedero'||a.tipo==='pozo')trough(x,z,.64);
+        else if(a.tipo==='porton'){
+            for(const d of [-.95,.95])m.box(x+d,.8,z,.16,1.6,.16,wood);
+            for(const y of [.35,.78,1.22])m.beam([x-.95,y,z],[x+.95,y,z],.075,steel);
+            m.beam([x-.95,.35,z],[x+.95,1.22,z],.06,steel);
+        }else if(a.tipo==='almacen')barn(x,z,.36);else lamp(x,z);
     }
     for(const l of lights)contact(l.p[0],l.p[2],6*l.h,6*l.h,.91,true);
     const wing=makeBird();

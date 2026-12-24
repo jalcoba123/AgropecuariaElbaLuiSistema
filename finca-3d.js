@@ -1,4 +1,4 @@
-/* Visor de solo lectura. Los ensayos desaparecen al cerrar la vista. */
+/* Visor territorial: ensayos aislados y edición explícita de infraestructura. */
 (()=>{
 'use strict';
 const M=window.IslaCampo;if(!M)return;
@@ -66,6 +66,7 @@ node.innerHTML=`
    ${control('tour','play','Iniciar recorrido','Recorrido')}
    ${control('fly','dron','Pilotar dron virtual','Pilotar')}
    ${control('drive','ruta','Simular arreo','Arreo')}
+   ${control('build','cubo','Construir y gestionar infraestructura','Construir')}
    ${control('map','mapa','Abrir mapa satelital','Satélite')}
   </div>
   <span id="f3-disclosure"></span>
@@ -78,7 +79,8 @@ function modeButton(id,key,title,caption,on=false){
 let W=0,H=0,ratio=1,world=null,renderer=null,source,returnTo,currentFarm='',lastKey='',frame=0,prev=0,running=0;
 let story=null,move=null,fly=null,target,view,mode='',focus=null,look=null,showTags=true,hour=15.9;
 let stageLabels=[],keys=new Set(),joyPos=[0,0],lift=0,timeout,activePointers=new Map(),touch=null,lastTick=0;
-let refreshTimer,quality=1,cam=null;
+let refreshTimer,quality=1,cam=null,saveInfra=null,draft=null,drawing=false,demoInfra=[],beforeDraw=null;
+const tipos=()=>window.Territorio.infraTipos;
 const small=()=>W<675,portrait=()=>H>W*1.38;
 function announce(text,ms=3600){
  clearTimeout(timeout);
@@ -132,15 +134,17 @@ function setHour(h){
  if($('clock'))$('clock').textContent=txt;
 }
 function panel(kind,title,sub=''){
+ if(kind!=='build'){if(mode==='build')refresh();draft=null;drawing=false;node.classList.remove('fi-building');$('build').setAttribute('aria-pressed','false')}
  announce('');mode=kind;pop.hidden=false;pop.dataset.mode=kind;body.replaceChildren();
  if(sub)body.append(el('small',sub,'fi-sub'));
  body.append(el('h2',title));pop.scrollTop=0;
 }
 function dismiss(){
+ draft=null;drawing=false;node.classList.remove('fi-building');$('build').setAttribute('aria-pressed','false');
  mode='';pop.hidden=true;body.replaceChildren();announce('');$('search').setAttribute('aria-pressed','false');
 }
 function clearFocus(){if(look)look.obj.mark=false;look=null;focus=null}
-function leavePanel(){if(mode==='zone'||mode==='cow')centerView();else dismiss()}
+function leavePanel(){if(mode==='zone'||mode==='cow')centerView();else{dismiss();refresh()}}
 function metrics(entries){
  const grid=el('div',null,'fi-metrics');
  for(const [k,v] of entries){const item=el('div');item.append(el('small',k),el('strong',v));grid.append(item)}
@@ -240,12 +244,115 @@ function scenes(){
  body.append(list);
  if(!source().farms.some(f=>f.items.length||f.limite.length>=3))text('Cuando guardes tu primer perímetro en el satélite, aquí aparecerá tu finca.');
 }
+function infraMenu(){
+ cancelAction();clearFocus();draft=null;drawing=false;node.classList.remove('fi-building');
+ panel('build','Construir infraestructura',world.demo?'La Ribera · Ensayo sin guardado':world.name+' · Plano de la finca');
+ $('build').setAttribute('aria-pressed','true');
+ if(!world.demo&&!world.limite.length){text('Marca primero el perímetro de la finca en Satélite.');actions(button('Abrir satélite',()=>back(),'fi-main'));return}
+ if(!world.demo&&!saveInfra){text('La edición no está disponible en este contexto.');return}
+ text(world.demo?'Practica aquí. Lo que construyas desaparece al cerrar el visor.':'Dibuja elementos existentes o proyectados. Se guardan con sus coordenadas y aparecen en el satélite.');
+ actions(button('Añadir infraestructura',()=>infraForm(null),'fi-main'));
+ const list=el('div',null,'fi-results');
+ for(const a of world.infra||[]){
+  const b=button(a.nombre,()=>infraForm(a));b.append(el('small',tipos()[a.tipo].label+' · '+(a.estado==='existente'?'Existente':'Proyectado')));list.append(b);
+ }
+ if(list.childElementCount){body.append(el('small','Gestionar elementos guardados','fi-sub'),list)}
+ else text('Todavía no has añadido elementos a este plano.');
+}
+function infraForm(a){
+ draft={id:a?.id||crypto.randomUUID(),tipo:a?.tipo||'camino',nombre:a?.nombre||'',estado:a?.estado||'proyectado',
+  ancho:a?.ancho||5,notas:a?.notas||'',ps:(a?.ps||[]).map(p=>p.slice()),edit:!!a,revision:world.revision||0};
+ drawing=false;node.classList.remove('fi-building');
+ if(a?.ps?.length){const p=a.ps[0];target={x:p[0],y:1,z:p[1],dist:min(overview().dist,36),yaw:view.yaw,pitch:.82}}
+ infraFields();
+}
+function infraFields(){
+ if(!draft)return;
+ const d=draft,t=tipos()[d.tipo];
+ panel('build',d.edit?'Editar infraestructura':'Nuevo elemento',world.name);
+ $('build').setAttribute('aria-pressed','true');
+ const field=(label,input)=>{const l=el('label',label);l.append(input);body.append(l);return input};
+ const select=el('select');for(const [k,v] of Object.entries(tipos()))select.add(new Option(v.label,k));
+ select.value=d.tipo;select.disabled=d.edit;
+ select.onchange=()=>{d.tipo=select.value;d.ps=[];d.ancho=tipos()[d.tipo].ancho||0;infraFields()};
+ field('Tipo',select);
+ const name=el('input');name.maxLength=100;name.placeholder=t.label;name.value=d.nombre;name.oninput=()=>d.nombre=name.value;field('Nombre',name);
+ const status=el('select');for(const [k,v] of [['proyectado','Proyectado'],['existente','Existente']])status.add(new Option(v,k));status.value=d.estado;status.onchange=()=>d.estado=status.value;field('Estado',status);
+ if(t.ancho){const width=el('input');width.type='number';width.min=1;width.max=40;width.step=.5;width.value=d.ancho||5;width.oninput=()=>d.ancho=Number(width.value);field('Ancho (m)',width)}
+ const note=el('input');note.maxLength=500;note.placeholder='Opcional';note.value=d.notas;note.oninput=()=>d.notas=note.value;field('Notas',note);
+ const msg=d.ps.length?(d.ps.length+' '+(d.ps.length===1?'punto marcado':'puntos marcados')):'Sin ubicación';
+ const metricsGeo=!world.demo&&d.ps.length?d.ps.map(world.toGeo):[];
+ if(metricsGeo.length>=2&&t.geo==='line')metrics([['Recorrido',fmt(window.GeoCampo.length(metricsGeo))+' m']]);
+ if(metricsGeo.length>=3&&t.geo==='polygon')metrics([['Superficie',fmt(window.GeoCampo.ha(metricsGeo))+' ha']]);
+ text(msg+' · '+(t.geo==='point'?'Ubicación puntual':t.geo==='line'?'Trazo de varios puntos':'Contorno cerrado'));
+ actions(button(d.ps.length?'Redibujar / mover':'Marcar en 3D',()=>drawInfra(true),'fi-main'),button('Ver lista',infraMenu));
+ const save=button(world.demo?'Aplicar en la maqueta':'Guardar en finca',()=>persistInfra(false,save),'fi-main');
+ save.disabled=d.ps.length<({point:1,line:2,polygon:3}[t.geo]);actions(save);
+ if(d.edit)actions(button('Eliminar elemento',()=>{
+  panel('build','¿Eliminar '+d.nombre+'?',world.name);text('Se quitará el objeto del plano. No se eliminarán terrenos, animales ni movimientos.');
+  const remove=button('Confirmar eliminación',()=>persistInfra(true,remove));actions(remove,button('Cancelar',infraFields));
+ }));
+}
+function drawInfra(reset=false){
+ if(!draft)return;if(reset){beforeDraw=draft.ps.map(p=>p.slice());draft.ps=[];}
+ drawing=true;node.classList.add('fi-building');
+ panel('build','Trazar en 3D',tipos()[draft.tipo].label);
+ const t=tipos()[draft.tipo];
+ text(t.geo==='point'?'Toca el lugar exacto.':t.geo==='line'?'Toca sucesivamente los puntos del recorrido.':'Toca las esquinas en orden; el cierre es automático.');
+ const count=el('p',draft.ps.length+' puntos');count.id='f3-build-count';body.append(count);
+ const undo=button('Deshacer',()=>{draft.ps.pop();drawInfra(false)});
+ const done=button('Revisar',()=>{drawing=false;node.classList.remove('fi-building');infraFields()},'fi-main');done.id='f3-build-done';
+ done.disabled=draft.ps.length<({point:1,line:2,polygon:3}[t.geo]);actions(undo,done);
+ actions(button('Cancelar trazo',()=>{draft.ps=beforeDraw||[];beforeDraw=null;drawing=false;node.classList.remove('fi-building');infraFields()}));
+}
+function groundAt(x,y){
+ const dir=sum(cam.fwd,sum(mul(cam.right,(x*2/W-1)*cam.tan*W/H),mul(cam.top,(1-y*2/H)*cam.tan)));
+ if(dir[1]>=-.001)return null;
+ const p=sum(cam.eye,mul(dir,-cam.eye[1]/dir[1]));return [p[0],p[2]];
+}
+function placeInfra(x,y){
+ if(!draft||!drawing)return;
+ const p=groundAt(x,y),t=tipos()[draft.tipo];
+ if(!p||!(world.demo?inside(world.limite,p[0],p[1]):window.GeoCampo.inside(world.limite.map(world.toGeo),world.toGeo(p))>=0)){announce('Marca un punto dentro del perímetro.');return}
+ if(t.geo==='point')draft.ps=[p];
+ else{
+  if(draft.ps.length>=200){announce('Máximo de 200 puntos por elemento.');return}
+  if(draft.ps.some(q=>hypot(p[0]-q[0],p[1]-q[1])<.00001)){announce('Ese punto ya está marcado.');return}
+  draft.ps.push(p);
+ }
+ $('build-count').textContent=draft.ps.length+' puntos';
+ $('build-done').disabled=draft.ps.length<({point:1,line:2,polygon:3}[t.geo]);
+}
+async function persistInfra(remove,btn){
+ if(!draft||btn.disabled)return;
+ const d=draft,scene=currentFarm,wasDemo=world.demo,oldWorld=world;
+ btn.disabled=true;
+ try{
+  if(wasDemo){
+   if(remove)demoInfra=demoInfra.filter(a=>a.id!==d.id);
+   else{
+    const fake=([x,z])=>({lat:-z/111195,lng:x/111195});
+    const clean=window.Territorio.validarInfra({...d,puntos:d.ps.map(fake)},world.limite.map(fake));
+    const item={...clean,ps:d.ps.map(p=>p.slice())};delete item.puntos;
+    demoInfra=d.edit?demoInfra.map(a=>a.id===d.id?item:a):[...demoInfra,item];
+   }
+  }else{
+   const data={id:d.id,tipo:d.tipo,nombre:d.nombre,estado:d.estado,ancho:d.ancho,notas:d.notas,puntos:d.ps.map(world.toGeo)};
+   await saveInfra(scene,data,{remove,edit:d.edit,revision:d.revision});
+  }
+  if(!node.open||currentFarm!==scene||world!==oldWorld)return;
+  const camera=view&&{...view};loadFarm(scene);
+  if(camera){target={...camera,home:false};view={...camera}}
+  infraMenu();announce(remove?'Elemento eliminado.':wasDemo?'Elemento añadido al ensayo.':'Infraestructura guardada en la finca.');
+ }catch(err){if(node.open&&draft===d){announce(err.message||'No se pudo guardar.',6500);const e=el('p',err.message||'No se pudo guardar.','fi-warn');body.append(e);btn.disabled=false}}
+}
 function help(){
  if(mode==='help'){dismiss();return}
  if(story)cancelAction();
  panel('help','Cómo explorar','Controles');
  text('Arrastra para girar y cambiar la inclinación. Pellizca con dos dedos o usa la rueda para acercarte. Toca un terreno o un animal para ver su ficha.');
  text('En Pilotar, mueve la palanca y arrastra el paisaje para mirar. Sube y baja con las flechas. Con teclado usa WASD y Q/E.');
+ text('Construir permite dibujar caminos, cercas, corrales, ubicar bebederos y líneas eléctricas. Los cambios en La Ribera son solo ensayos.');
  text('La lupa busca por arete, chip, lote o terreno. El arreo es un ensayo visual sin cambios en Hato ni Rotación.');
  text(world.demo?'La Ribera es una finca ficticia. Marca el perímetro y los lotes de tu finca en Satélite para ver tu propio plano.':'El contorno se genera a partir de los límites guardados. Las figuras, el fondo, las cercas, las alturas y la luz son ilustrativos. La asignación de animales depende de la rotación activa del lote.');
  actions(button('Entendido',dismiss,'fi-main'),button('Ver escenarios',scenes));
@@ -473,7 +580,7 @@ function pointerEnd(e){
  touch=null;if(!tap)return;
  if(['time','search','help','scenes','move'].includes(mode)){dismiss();return}
  if(move||story||fly)return;
- const r=canvas.getBoundingClientRect();pick(e.clientX-r.left,e.clientY-r.top);
+ const r=canvas.getBoundingClientRect();if(mode==='build'){if(drawing)placeInfra(e.clientX-r.left,e.clientY-r.top);return}pick(e.clientX-r.left,e.clientY-r.top);
 }
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=pointerEnd;
 canvas.addEventListener('wheel',e=>{if(!world)return;e.preventDefault();zoom(Math.exp(clip(e.deltaY,-135,135)*.0025))},{passive:false});
@@ -513,6 +620,11 @@ function labels(){
   b.hidden=true;$('pins').append(b);
   const y=a.use==='infra'?11:a.use==='palma'?6.9:1.2;
   stageLabels.push({b,p:pt(a.mid,y),a});
+ }
+ for(const a of (world.infra||[]).slice(0,100)){
+  const b=button('',()=>{infraMenu();infraForm(a)},'fi-tag');
+  b.append(el('strong',a.nombre),el('small',tipos()[a.tipo].label));b.style.setProperty('--spot',tipos()[a.tipo].color);
+  b.hidden=true;$('pins').append(b);stageLabels.push({b,p:pt(a.ps[0],3)});
  }
  for(const mark of world.refs.slice(0,40)){
   const b=button('',()=>{cancelAction();clearFocus();dismiss();target={x:mark.p[0],z:mark.p[1],y:1,dist:20,yaw:view.yaw,pitch:.565};announce(mark.tipo+' · '+mark.nombre)},'fi-tag');
@@ -570,6 +682,15 @@ function effects(t){
   if((!move.follow||move.progress<.13||move.progress>.87)&&p[2]>0&&q[2]>0){
    pen.beginPath();pen.moveTo(...p.slice(0,2));pen.quadraticCurveTo((p[0]+q[0])/2,(p[1]+q[1])/2-abs(p[0]-q[0])*.28,...q.slice(0,2));
    pen.strokeStyle='#fff6c8';pen.lineWidth=2.25;pen.setLineDash([6,8]);pen.lineDashOffset=-t*33;pen.stroke();pen.setLineDash([]);
+  }
+ }
+ if(mode==='build'&&draft?.ps.length){
+  const t=tipos()[draft.tipo],points=draft.ps.map(p=>screen(pt(p,.24)));
+  if(points.every(p=>p[2]>.05)){
+   pen.beginPath();points.forEach(([x,y],i)=>i?pen.lineTo(x,y):pen.moveTo(x,y));
+   if(t.geo==='polygon'&&points.length>=3){pen.closePath();pen.fillStyle=t.color+'44';pen.fill()}
+   pen.strokeStyle=t.color;pen.lineWidth=3;pen.stroke();
+   points.forEach(([x,y],i)=>{pen.beginPath();pen.arc(x,y,5,0,TAU);pen.fillStyle=t.color;pen.fill();pen.strokeStyle='#fff';pen.lineWidth=1.5;pen.stroke();pen.font='12px sans-serif';pen.fillStyle='#fff';pen.fillText(String(i+1),x+8,y-5)});
   }
  }
  if(fly){
@@ -630,7 +751,7 @@ function loadFarm(key,snap=source()){
  currentFarm=plan?key:'demo';
  if(plan)plan.roster=f.roster;
  lastKey=JSON.stringify(snap.farms);
- world=M.world(plan||M.sample());
+ const scene=plan||M.sample();if(scene.demo)scene.infra=demoInfra;world=M.world(scene);
  labelStatus();labels();resize();
  target=overview();view={...target};
  if(!reduce){view.dist*=1.12;view.pitch+=.17;view.yaw-=.49}
@@ -643,7 +764,7 @@ function refresh(){
  refreshTimer=setTimeout(()=>{
   if(!source||!node.open||!world)return;
   const snap=source(),next=JSON.stringify(snap.farms);
-  if(lastKey===next)return;
+  if(lastKey===next||mode==='build')return;
   if(currentFarm==='demo'){
    lastKey=next;
    if(mode==='scenes'){dismiss();scenes()}
@@ -658,14 +779,14 @@ function close(){
  if(node.open)node.close();
  document.body.classList.remove('fi-lock');
  cancelAction();clearFocus();dismiss();activePointers.clear();touch=null;
- world=cam=source=returnTo=null;lastKey='';currentFarm='';
+ world=cam=source=returnTo=saveInfra=null;demoInfra=[];lastKey='';currentFarm='';
  stageLabels=[];$('pins').replaceChildren();$('title').textContent='';$('disclosure').textContent='';
  renderer?.empty();canvas.width=hud.width=1;
  mini.getContext('2d').clearRect(-1000,-1000,2000,2000);
 }
-function open(get,ret,preferDemo=false){
+function open(get,ret,preferDemo=false,save=null){
  if(node.open)return;
- source=get;returnTo=ret;
+ source=get;returnTo=ret;saveInfra=save;demoInfra=[];
  node.showModal();document.body.classList.add('fi-lock');canvas.focus({preventScroll:true});
  quality=1;lastTick=performance.now();showTags=true;
  $('labels').setAttribute('aria-pressed','true');
@@ -686,8 +807,9 @@ function open(get,ret,preferDemo=false){
 function on(id,fn){$(id).onclick=()=>{if(world)fn()}}
 $('exit').onclick=$('map').onclick=()=>back();$('hide').onclick=leavePanel;
 on('fly',()=>startFlight());on('tour',startTour);on('drive',()=>simulate(focus?.cows.length?focus:undefined));
+on('build',()=>{if(mode==='build'){dismiss();refresh()}else infraMenu()});
 on('name',scenes);on('time',timePanel);on('search',()=>search());on('help',help);
-on('home',centerView);on('compass',()=>{interrupt();target.yaw=0});
+on('home',()=>{if(mode==='build'){target=overview();if(reduce)view={...target}}else centerView()});on('compass',()=>{interrupt();target.yaw=0});
 on('labels',()=>{showTags=!showTags;$('labels').setAttribute('aria-pressed',String(showTags))});
 on('plus',()=>zoom(.78));on('minus',()=>zoom(1.29));
 node.oncancel=e=>{

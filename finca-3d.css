@@ -153,3 +153,18 @@
  #f3 #f3-peek{padding:6px 12px;font-size:12px;top:10px;max-width:calc(100% - 435px)}
  #f3-peek strong{font-size:12px}
 }
+
+/* Construcción: acciones visibles sin tapar el terreno que se está trazando. */
+#f3 #f3-build[aria-pressed=true]{background:#d9f99a;color:#15332b}
+#f3 #f3-world:focus{outline:none}
+#f3.fi-building #f3-world{cursor:crosshair}
+#f3 #f3-build-done:disabled,#f3 #f3-body button:disabled{opacity:.45;cursor:not-allowed}
+#f3.fi-building #f3-pop{max-height:260px}
+@media(max-width:674px){
+ #f3 #f3-dock button{flex:1 1 20%;font-size:10.5px}
+ #f3.fi-building #f3-pop{bottom:calc(var(--foot) + 94px);max-height:32%;padding:12px}
+ #f3.fi-building #f3-body h2{font-size:18px}
+}
+@media(max-height:525px){
+ #f3.fi-building #f3-pop{top:var(--top)!important;bottom:auto!important;height:auto;width:270px;max-height:calc(100% - 90px)!important}
+}
