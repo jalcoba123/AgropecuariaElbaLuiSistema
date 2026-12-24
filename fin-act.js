@@ -62,8 +62,15 @@
             tr.cells[0].textContent=fechaLegible(r.fecha);tr.cells[9].className='fin-amount';
             const badge=document.createElement('span');badge.className='fin-kind '+({Ingreso:'fin-income',Egreso:'fin-cost','Inversión':'fin-invest'}[r.tipo]||'');
             badge.textContent=tipoTexto(r.tipo);tr.cells[5].replaceChildren(badge);
-            accionEditar(tr,['Fecha','','','','Finca','Tipo','Categoría','Subcategoría','Descripción','Monto'],r.concepto||category(r),()=>abrirMovimiento(r));
-            if(!r.facturaLecheId){
+            if(r.origen==='RRHH'){
+                const celda=tr.insertCell(),btn=document.createElement('button');
+                btn.type='button';btn.className='fin-edit';btn.textContent='Ver en RRHH';btn.onclick=()=>window.switchTab('personal');celda.append(btn);
+                celda.title='Movimiento vinculado a una entrega de nómina. Se gestiona desde Recursos Humanos.';
+                const labels=['Fecha','','','','Finca','Tipo','Categoría','Subcategoría','Descripción','Monto'];
+                Array.from(tr.cells).forEach((td,i)=>{if(labels[i])td.dataset.label=labels[i];});
+                if(r.metodoPago)tr.cells[8].append(document.createTextNode(' · '+r.metodoPago));
+            }else accionEditar(tr,['Fecha','','','','Finca','Tipo','Categoría','Subcategoría','Descripción','Monto'],r.concepto||category(r),()=>abrirMovimiento(r));
+            if(!r.facturaLecheId&&r.origen!=='RRHH'){
                 const borrar=document.createElement('button');
                 borrar.type='button';borrar.className='erp-btn-del';borrar.textContent='Eliminar';
                 borrar.onclick=async()=>{
@@ -131,7 +138,7 @@
         });
     }
     async function abrirMovimiento(r=null){
-        if(r&&!belongs(r))return;
+        if(r&&(!belongs(r)||r.origen==='RRHH'))return;
         const ctx=contexto(r);contextoMovimiento=ctx;
         if(usaCatalogo){
             try{
@@ -166,14 +173,14 @@
     $('fin-fecha').onchange=()=>{$('fin-semana').value=week($('fin-fecha').value);};
     $('fin-quitar').onclick=()=>{
         const ctx=contextoMovimiento;
-        if(!ctx?.fila)return;
+        if(!ctx?.fila||ctx.fila.origen==='RRHH')return;
         validarContexto(ctx);$('fin-ficha').close();
         window.borrarDocColeccion('finanzas_movimientos',ctx.fila.id,window.cargarFinanzas);
     };
     $('form-finanzas').onsubmit=async e=>{
         e.preventDefault();
         const ctx=contextoMovimiento,btn=e.currentTarget.querySelector('[type=submit]'),msg=$('fin-form-msg');
-        if(!ctx||btn.disabled)return;
+        if(!ctx||btn.disabled||ctx.fila?.origen==='RRHH')return;
         const r=ctx.fila,fb=window.__GC_FB,origen=$('fin-finca-reg').value;
         const datos={fecha:$('fin-fecha').value,semanaRegistro:$('fin-semana').valueAsNumber,tipo:$('fin-tipo').value,
             monto:$('fin-monto').valueAsNumber,categoria:$('fin-categoria').value.trim(),subcategoria:$('fin-subcategoria').value.trim(),
@@ -256,10 +263,10 @@
         const clas=r=>r.centro==='Maquinaria & Nómina'?'Histórico sin separar':centros.includes(r.centro)?r.centro:'Sin asignar';
         table('Movimientos registrados · todo el historial',['Centro','Ingresos','Gastos','Diferencia'],grupos(ledger,clas).map(([k,a])=>{const t=totales(a);return [k,money(t.Ingreso/100),money(t.Egreso/100),money((t.Ingreso-t.Egreso)/100)]}));
         const workers=status(0),nom=window.nominaCampo;
-        if(workers&&nom){const g=new Map();let incomplete=0;for(const r of workers){const c=nom.calcular(r);if(!c.listo){incomplete++;continue;}const k=farm(r)+' · '+(r.moneda||'USD'),v=g.get(k)||[0,0,0,0];v[0]+=c.bruto;v[1]+=c.entregado;v[2]+=Math.max(0,c.saldo);v[3]+=Math.max(0,-c.saldo);g.set(k,v);}table('Nómina fija · acumulada desde ingreso, no sumada al libro',['Finca / moneda','Devengado','Entregado','Pendiente','Anticipos'],[...g].map(([k,v])=>[k,...v.map(x=>nom.dinero(x,k.split(' · ').at(-1)))]));if(incomplete){const p=document.createElement('p');p.textContent=incomplete+' fichas sin datos suficientes.';root.append(p);}}
+        if(workers&&nom){const g=new Map();let incomplete=0;for(const r of workers){const c=nom.calcular(r);if(!c.listo){incomplete++;continue;}const k=farm(r)+' · '+(r.moneda||'USD'),v=g.get(k)||[0,0,0,0];v[0]+=c.bruto;v[1]+=c.entregado;v[2]+=Math.max(0,c.saldo);v[3]+=Math.max(0,-c.saldo);g.set(k,v);}table('Nómina fija · acumulada desde ingreso (informativa)',['Finca / moneda','Devengado','Entregado','Pendiente','Anticipos'],[...g].map(([k,v])=>[k,...v.map(x=>nom.dinero(x,k.split(' · ').at(-1)))]));if(incomplete){const p=document.createElement('p');p.textContent=incomplete+' fichas sin datos suficientes.';root.append(p);}}
         const pots=status(1);if(pots)table('Potreros · rotación registrada',['Finca','Potrero','Lote','Entrada','Salida','Descanso (días)'],pots.filter(r=>!r.archivadoEn&&(!r.uso||r.uso==="pasto")).map(r=>[farm(r),r.nombre,r.lote||'—',r.entrada||'—',r.salida||'—',r.descanso??'—']));
         const palm=status(2);if(palm)table('Palma · cosechas registradas',['Finca','Fecha','Lote','Cantidad','Unidad'],palm.filter(r=>String(r.labor||'').startsWith('Cosecha')).map(r=>[farm(r),r.fecha,r.lote,r.cantidad??'—',r.unidad||'—']));
-        const p=document.createElement('p');p.className='campo-note';p.textContent='Vista informativa de todo el historial. Nómina y producción se consultan sin crear movimientos ni duplicar gastos. Los costos se clasifican según el centro registrado; no se distribuye la nómina entre actividades.'+(data.some(x=>x.status==='rejected')?' Algunas fuentes no pudieron consultarse.':'');root.append(p);
+        const p=document.createElement('p');p.className='campo-note';p.textContent='Vista informativa de todo el historial. Las nuevas entregas de nómina se registran como gastos en el libro; los saldos y acumulados se muestran aparte para no duplicarlos. Las entregas anteriores requieren conciliación antes de incorporarse.'+(data.some(x=>x.status==='rejected')?' Algunas fuentes no pudieron consultarse.':'');root.append(p);
     }
     $('fin-productivo-refresh').onclick=productivo;
     function resumen(rows){

@@ -518,11 +518,11 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 <script defer src="./detalle-mapa.js?v=1"></script>
 <script defer src="./satelite-finca.js?v=2"></script>
 <script defer src="./potreros.js?v=36"></script>
-    <script defer src="./campo-mod.js?v=24"></script>
+    <script defer src="./campo-mod.js?v=25"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=21">
 <link rel="stylesheet" href="./mapa-campo.css?v=3">
     <script defer src="./ajustes-modulos.js?v=7"></script>
-    <script defer src="./fin-act.js?v=42"></script>
+    <script defer src="./fin-act.js?v=43"></script>
 <style id="rrhh-dialog-fix">
 #tab-personal dialog.fin-dialog{background:#fff!important;color:#0f172a!important;opacity:1!important;max-height:85dvh;overflow:auto;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:14px;padding:16px;width:min(680px,calc(100vw - 24px));}
 #tab-personal dialog.fin-dialog::backdrop{background:rgba(15,23,42,.58)!important;}
@@ -1738,7 +1738,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                 </div>
             </div>
 
-            <div id="tab-personal" class="section-view"><div class="fin-shell"><div class="fin-heading"><h2>👥 Recursos Humanos</h2></div><p class="campo-note">Personal, contratos, adelantos y nómina por finca.</p>  <section id="fin-trabajadores" class="campo-ui" aria-labelledby="per-title">
+            <div id="tab-personal" class="section-view"><div class="fin-shell"><div class="fin-heading"><h2>👥 Recursos Humanos</h2></div><p class="campo-note">Personal, contratos, adelantos y nómina por finca. Las nuevas entregas generan un gasto automático en Finanzas; las solicitudes pendientes no.</p>  <section id="fin-trabajadores" class="campo-ui" aria-labelledby="per-title">
 <div class="fin-section-head"><div><h3 id="per-title">Trabajadores</h3><small id="per-scope"></small></div><button type="button" id="per-nuevo" class="erp-btn-primary">+ Nuevo trabajador</button></div>
 <div class="erp-kpi-grid fin-kpis campo-kpis"><div class="erp-kpi-card blue"><span class="erp-kpi-label">Acumulado</span><p class="erp-kpi-val" id="per-gross">—</p></div><div class="erp-kpi-card amber"><span class="erp-kpi-label">Entregado</span><p class="erp-kpi-val" id="per-paid">—</p></div><div class="erp-kpi-card green"><span class="erp-kpi-label">Saldo neto</span><p class="erp-kpi-val" id="per-net">—</p></div></div>
 <div class="campo-tools"><label class="fin-search">Buscar trabajador<input type="search" id="per-search" placeholder="Nombre, cédula o cargo"></label></div>
@@ -1784,6 +1784,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                                     <option value="Ganadería / Hato">Ganadería / Hato</option>
                                     <option value="Palma & Cultivos">Palma & Cultivos</option>
                                     <option value="Maquinaria & Nómina">Maquinaria & Nómina</option>
+                                    <option value="Nómina fija">Nómina fija</option>
                                 </select></label><button id="fin-limpiar" type="button" class="fin-secondary">Limpiar filtros</button></div>
   <p id="fin-estado" role="status"></p>
   <section id="fin-registro">

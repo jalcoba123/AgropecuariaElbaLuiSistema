@@ -23,7 +23,7 @@
     function nuevaSesion(prefix,uid,farm){
         const s={prefix,uid,farm,tabla:prefix==='per'?'personal_finca':'potreros_rotacion'};
         s.activa=()=>sesion===s && fb()?.auth.currentUser?.uid===uid && window.fincaActual===farm;
-        s.guardar=async(r,patch)=>{
+        s.guardar=async(r,patch,movimiento=null)=>{
             if(!s.activa())throw Error('Cambió la finca activa.');
             const api=fb(), col=api.collection(api.db,s.tabla),finca=r?.finca||(farm==='Global'?patch.finca:farm);
             if(!finca||!window.registroDeFinca({finca,isTest:finca==='Pruebas'},farm))throw Error('Selecciona una finca válida.');
@@ -37,13 +37,29 @@
                     const snap=await tx.get(ref), actual=snap.exists()?snap.data():null;
                     if(!s.activa()||!actual||actual.finca!==finca||!window.registroDeFinca(actual,farm)||(actual.revision||0)!==(r.revision||0))
                         throw Error('La ficha cambió. Vuelve a abrirla para revisar los datos.');
-                    const edit={...patch,finca,revision:(actual.revision||0)+1};tx.update(ref,edit);return {...actual,...edit,id:r.id};
+                    const edit={...patch,finca,revision:(actual.revision||0)+1};
+                    if(movimiento){
+                        const destino=api.doc(api.db,'finanzas_movimientos',movimiento.id);
+                        const anterior=await tx.get(destino);
+                        if(!s.activa())throw Error('Cambió la finca activa.');
+                        if(movimiento.nuevo){
+                            if(anterior.exists())throw Error('Esta entrega ya tiene un movimiento financiero.');
+                            tx.set(destino,{...movimiento.datos,finca,isTest:!!actual.isTest||finca==='Pruebas',trabajadorId:r.id,origen:'RRHH',creadoEn:api.serverTimestamp()});
+                        }else{
+                            const ingreso=anterior.exists()?anterior.data():null;
+                            if(!ingreso||ingreso.origen!=='RRHH'||ingreso.trabajadorId!==r.id||ingreso.finca!==finca||ingreso.entregaNominaId!==movimiento.entregaId)
+                                throw Error('No se pudo verificar el movimiento asociado en Finanzas.');
+                            tx.update(destino,{concepto:movimiento.concepto});
+                        }
+                    }
+                    tx.update(ref,edit);return {...actual,...edit,id:r.id};
                 });
             }
             if(s.activa()){
                 const previo=rows.find(x=>x.id===result.id);
                 if(!previo||(previo.revision||0)<=result.revision){rows=rows.filter(x=>x.id!==result.id).concat(result);ordenar();render();}
             }
+            if(movimiento)window.cargarFinanzas?.();
             return result;
         };
         return s;
@@ -130,7 +146,7 @@
     function modoPago(){
         const entrega=pay.elements.tipo.value==='Entregado';$('pay-method').hidden=!entrega;pay.elements.metodo.required=entrega;
         $('pay-save').disabled=pagando;$('pay-save').textContent=entrega?'Registrar entrega':'Registrar solicitud';$('pay-settle').disabled=pagando;
-        msg('pay-hint',entrega?(payRow&&nom.calcular(payRow).pendiente?'La entrega cubre primero las solicitudes pendientes hasta su fecha.':'La entrega se descuenta del saldo al guardar.'):'La solicitud queda pendiente hasta que se entregue el dinero.');
+        msg('pay-hint',entrega?(payRow&&nom.calcular(payRow).pendiente?'La entrega cubre primero las solicitudes pendientes hasta su fecha.':'La entrega se descuenta del saldo y se registra como gasto en Finanzas al guardar.'):'La solicitud queda pendiente y no genera gastos hasta la entrega.');
     }
     pay.elements.tipo.onchange=modoPago;
     function cuenta(r){
@@ -152,11 +168,16 @@
         if(!body.rows.length)vacia(body,4,'Todavía no hay solicitudes ni entregas.');
         modoPago();
     }
+    function conceptoNomina(r,items){
+        const notas=[...new Set(items.map(x=>x.notaEntrega||x.nota||'Entrega'))].join(' · ');
+        return 'Nómina · '+r.nombre+' · '+notas;
+    }
     async function editarEntrega(r,i){
         const s=sesion,x=r.importes?.[i];if(!s?.activa()||x?.tipo!=='Entregado')return;
         const nota=window.prompt('Concepto de la entrega',x.notaEntrega||x.nota||'');if(nota===null)return;
         const items=[...r.importes];items[i]={...x,notaEntrega:nota};
-        await conPago(r,async()=>{const actualizado=await s.guardar(r,{importes:items});if(misma(s,r))cuenta(actualizado);});
+        const movimiento=x.movimientoNominaId?{id:x.movimientoNominaId,entregaId:x.entregaId,concepto:conceptoNomina(r,items.filter(t=>t.movimientoNominaId===x.movimientoNominaId))}:null;
+        await conPago(r,async()=>{const actualizado=await s.guardar(r,{importes:items},movimiento);if(misma(s,r))cuenta(actualizado);});
     }
     async function editarSolicitud(r,i,anular=false){
         const s=sesion,x=r.importes?.[i];if(!s?.activa()||x?.tipo!=='Solicitado')return;
@@ -181,9 +202,34 @@
             if(!window.confirm('Confirmar entrega de Bs. '+bs.toFixed(2)+' a tasa BCV '+q.value+' (cotización '+new Date(q.date).toLocaleDateString('es-VE',{timeZone:'America/Caracas'})+')?'))return;
             p={...p,tasaBCV:q.value,fechaTasa:q.date,fuenteTasa:q.source,monedaPago:'VES'};
         }
-        const api=fb(),id=api.doc(api.collection(api.db,'personal_finca')).id;
-        await s.guardar(r,{importes:nom.aplicarEntrega(r.importes||[],{...p,centavos:c,nota,id},indice)});
-        if(misma(s,r)){pay.elements.importe.value='';pay.elements.nota.value='';msg('pay-msg','Entrega de '+nom.dinero(c,r.moneda||'USD')+' descontada del saldo.');}
+        // Finanzas lleva su libro en USD. Conservar importe y moneda de pago, sin sumar Bs. como dólares.
+        const moneda=r.moneda||'USD';
+        let tasa=p.tasaBCV||null,fechaTasa=p.fechaTasa||null,fuenteTasa=p.fuenteTasa||null,montoUSD=c;
+        if(moneda==='VES'){
+            if(p.fecha===nom.hoy()){
+                const q=(await window.consultarTasas()).find(x=>x.name==='USD BCV');
+                if(!(q?.value>0)||!q.date)throw Error('Tasa BCV no disponible. No se registró el pago.');
+                tasa=q.value;fechaTasa=q.date;fuenteTasa=q.source||'BCV';
+            }else{
+                const valor=window.prompt('Tasa BCV histórica (Bs. por USD) del '+p.fecha+' para registrar el egreso en Finanzas');
+                if(valor===null)return;
+                tasa=Number(valor);fechaTasa=p.fecha;fuenteTasa='Tasa histórica ingresada';
+                if(!Number.isFinite(tasa)||tasa<=0)throw Error('Indica una tasa histórica válida.');
+            }
+            montoUSD=Math.round(c/tasa);
+            if(!Number.isSafeInteger(montoUSD)||montoUSD<=0)throw Error('El importe convertido debe ser al menos 0,01 USD.');
+            if(!window.confirm('Registrar egreso en Finanzas de '+nom.dinero(montoUSD,'USD')+' equivalente a '+nom.dinero(c,'VES')+' a tasa '+tasa+'?'))return;
+        }
+        if(!misma(s,r))return;
+        const api=fb(),id=api.doc(api.collection(api.db,'personal_finca')).id,movimientoId='nomina-'+r.id+'-'+id;
+        const items=nom.aplicarEntrega(r.importes||[],{...p,centavos:c,nota,id},indice).map(x=>x.entregaId===id?{...x,movimientoNominaId:movimientoId}:x);
+        const datos={fecha:p.fecha,tipo:'Egreso',centro:'Nómina fija',categoria:'Personal',subcategoria:'Nómina',
+            concepto:conceptoNomina(r,items.filter(x=>x.entregaId===id)),monto:montoUSD/100,moneda:'USD',metodoPago:p.metodo,
+            entregaNominaId:id,monedaCuenta:moneda,importeCuenta:c/100,monedaPago:moneda==='VES'||p.tasaBCV?'VES':moneda,
+            importePago:moneda==='USD'&&p.tasaBCV?Math.round(c*p.tasaBCV)/100:c/100,
+            ...(tasa?{tasaBCV:tasa,fechaTasa,fuenteTasa:fuenteTasa||'BCV'}:{})};
+        await s.guardar(r,{importes:items},{id:movimientoId,nuevo:true,datos});
+        if(misma(s,r)){pay.elements.importe.value='';pay.elements.nota.value='';msg('pay-msg','Entrega de '+nom.dinero(c,r.moneda||'USD')+' descontada del saldo y registrada en Finanzas.');}
     }
     function confirmar(r,x=null){
         conPago(r,async s=>{
