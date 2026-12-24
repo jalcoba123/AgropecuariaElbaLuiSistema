@@ -168,3 +168,21 @@
 @media(max-height:525px){
  #f3.fi-building #f3-pop{top:var(--top)!important;bottom:auto!important;height:auto;width:270px;max-height:calc(100% - 90px)!important}
 }
+
+/* Herramientas de construcción rápidas y trazado sobre lienzo continuo. */
+#f3 .fi-palette{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#f3 .fi-palette button{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:59px;background:#ffffff0b;border:1px solid #ffffff25;text-align:left;padding:8px;font-size:12px}
+#f3 .fi-palette .fi-type{display:grid;place-items:center;flex:0 0 29px;height:29px;border-radius:8px;background:color-mix(in srgb,var(--swatch) 20%,#12313a);color:var(--swatch)}
+#f3.fi-building #f3-pop{top:calc(var(--top) + 72px);bottom:auto;left:var(--edge);max-height:min(350px,calc(100% - var(--top) - 190px));width:320px}
+#f3.fi-building #f3-body{gap:9px}
+#f3 #f3-build-count{color:#d9f99a;font-variant-numeric:tabular-nums;font-size:17px}
+#f3.fi-building #f3-note{bottom:calc(var(--foot) + 109px);background:#13313a}
+#f3.fi-building #f3-body h2{font-size:21px}
+@media(max-width:674px){
+ #f3.fi-building #f3-pop{top:auto;bottom:calc(var(--foot) + 93px);max-height:34%;width:calc(100% - var(--edge)*2)}
+ #f3.fi-building #f3-body h2{font-size:17px}
+ #f3.fi-building #f3-body p{font-size:12px}
+ #f3.fi-building #f3-body .fi-actions button{min-height:36px;font-size:12px}
+ #f3.fi-building #f3-note{top:calc(var(--top) + 61px);bottom:auto}
+}
+@media(max-height:525px){#f3.fi-building #f3-pop{top:var(--top)!important;bottom:auto!important;max-height:calc(100% - 85px)!important;width:min(300px,44vw)}}

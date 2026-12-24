@@ -26,7 +26,6 @@ function control(rows,limite,validar){
         if(!validar.has(a.id)&&!validar.has('limite'))continue;
         const p=a.puntos||[],error=G.test(p);
         if(error)throw Error(a.nombre+' · '+error);
-        if(limite.length&&!G.contains(limite,p))throw Error(a.nombre+' queda fuera del perímetro de la finca.');
         if(a.uso==='palma'&&a.finca==='El Sur')throw Error('La palma corresponde a Agua Clara.');
         for(const b of usados){
             if(a.id===b.id)continue;
@@ -70,16 +69,16 @@ function infraDentro(lim,pts,geo){
     // contains también comprueba cruces y puntos medios entre vértices del lindero.
     return pts.slice(1).every((p,i)=>G.contains(lim,[pts[i],p]));
 }
-function validarInfra(raw,lim){
-    const t=infraTipos[raw?.tipo],nombre=String(raw?.nombre||'').trim(),
+function validarInfra(raw,lim=[],strict=false){
+    const t=Object.hasOwn(infraTipos,raw?.tipo)?infraTipos[raw.tipo]:null,nombre=String(raw?.nombre||'').trim(),
         pts=raw?.puntos,ancho=Number(raw?.ancho||t?.ancho||0);
     if(!t||!nombre||nombre.length>100)throw Error('Selecciona un tipo y escribe un nombre (máximo 100 caracteres).');
     if(!Array.isArray(pts)||pts.length>200||!pts.every(G.valid))throw Error('Revisa las coordenadas (máximo 200 puntos).');
     if(t.geo==='point'&&pts.length!==1||t.geo==='line'&&pts.length<2||t.geo==='polygon'&&pts.length<3)throw Error('Completa el trazo de la infraestructura.');
     if(t.geo==='polygon'){const err=G.test(pts);if(err)throw Error(err)}
     if(t.geo==='line'&&pts.some((p,i)=>i>0&&G.near(p,pts[i-1])))throw Error('Hay puntos repetidos en el recorrido.');
-    if(!lim.length)throw Error('Marca primero el perímetro de la finca en el mapa satelital.');
-    if(!infraDentro(lim,pts,t.geo))throw Error('La infraestructura debe quedar dentro del perímetro de la finca.');
+    // En fincas reales, el perímetro es una referencia opcional. En la maqueta sí se limita el ensayo.
+    if(strict&&(!lim.length||!infraDentro(lim,pts,t.geo)))throw Error('Marca el trazo dentro de la maqueta de ejemplo.');
     if(t.ancho&&(!Number.isFinite(ancho)||ancho<1||ancho>40))throw Error('El ancho del camino debe estar entre 1 y 40 metros.');
     const notas=String(raw.notas||'').trim();
     if(notas.length>500)throw Error('Las notas admiten hasta 500 caracteres.');
@@ -113,27 +112,25 @@ async function commit(s,f,changes=[],meta={}){
     }
     const next={version:(before.version||0)+1};
     if(meta.limite){
-        if((before.infraestructuraPlano||[]).some(x=>!infraDentro(meta.limite,x.puntos,infraTipos[x.tipo]?.geo)))throw Error('El perímetro dejaría infraestructura fuera. Ajusta sus trazos primero.');
-        if((before.referencias||[]).some(p=>G.inside(meta.limite,p)<0))throw Error('El perímetro dejaría referencias fuera de la finca. Revisa los puntos.');
         if((meta.revision||0)!==(before.version||0))throw Error(stale);
         const err=G.test(meta.limite);if(err)throw Error(err);
-        changed.add('limite');next.limite=meta.limite;
+        next.limite=meta.limite;
     }
     const limite=next.limite||before.limite||[];
     if(meta.poi){
         const pts=before.referencias||[];
         if(meta.remove&&!pts.some(x=>x.id===meta.poi.id))throw Error(stale);
-        if(!meta.remove&&limite.length&&G.inside(limite,meta.poi)<0)throw Error('El punto está fuera del perímetro.');
+        if(!meta.remove&&!G.valid(meta.poi))throw Error('Revisa las coordenadas del punto.');
         next.referencias=meta.remove?pts.filter(x=>x.id!==meta.poi.id):[...pts,meta.poi];
     }
     if(meta.infra){
         const pts=before.infraestructuraPlano||[],id=meta.infra.id;
         const old=pts.find(x=>x.id===id);
-        if((meta.revision||0)!==(before.version||0))throw Error('El plano cambió. Abre de nuevo la infraestructura.');
+        if((meta.edit||meta.remove)&&(meta.baseRevision!==undefined?(old?.revision||0)!==meta.baseRevision:(meta.revision||0)!==(before.version||0)))throw Error('Este elemento cambió. Abre de nuevo su ficha para editarlo.');
         if((meta.remove||meta.edit)&&!old||!meta.remove&&!meta.edit&&old)throw Error(stale);
         if(meta.remove)next.infraestructuraPlano=pts.filter(x=>x.id!==id);
         else{
-            const item=validarInfra(meta.infra,limite);
+            const item={...validarInfra(meta.infra,limite),revision:(old?.revision||0)+1};
             if(!old&&pts.length>=150)throw Error('La finca ya tiene 150 elementos de infraestructura.');
             next.infraestructuraPlano=old?pts.map(x=>x.id===id?item:x):[...pts,item];
         }
@@ -232,6 +229,6 @@ async function finanzas(f,r){
         }
     }catch{if(el.dataset.load===k)el.options[0].textContent='No se pudieron leer los terrenos'}
 }
-window.Territorio={infraTipos,validarInfra,scope,esPasto,esActivo,conf,commit,vistaFecha,enFecha,finanzas,palma,
+window.Territorio={infraTipos,infraDentro,validarInfra,scope,esPasto,esActivo,conf,commit,vistaFecha,enFecha,finanzas,palma,
     parcela:()=>agroRows.find(x=>x.id===$('agro-parcela').value&&window.registroDeFinca(x))};
 })();

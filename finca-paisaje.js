@@ -21,19 +21,24 @@ function sample(){
     return {demo:true,name:'La Ribera',limite,zones,refs:[],infra:[],scale:1};
 }
 function fromFarm(farm){
-    const {limite,items,refs}=farm,all=[...limite,...items.flatMap(a=>a.points)];
+    const {limite=[],items=[],refs=[]}=farm,infraData=farm.infra||[],G=window.GeoCampo;
+    // Encuadre progresivo: incluye carreteras, puntos y corrales aunque no exista un lindero.
+    const all=[...limite,...items.flatMap(a=>a.points),...refs,...infraData.flatMap(a=>a.puntos)].filter(G.valid);
+    const anchorOnly=!all.length&&G.valid(farm.anchor);if(anchorOnly)all.push(farm.anchor);
     if(!all.length)return null;
     const lat=all.reduce((s,p)=>s+p.lat,0)/all.length,lng=all[0].lng,cosLat=cos(lat*PI/180);
     const meters=p=>[(p.lng-lng)*111195*cosLat,(lat-p.lat)*111195];
-    const {cx,cz,w,h}=bounds(all.map(meters)),scale=97/max(1,w,h);
+    const {cx,cz,w,h}=bounds(all.map(meters)),scale=78/max(60,w,h);
     const xy=p=>{const [x,z]=meters(p);return [(x-cx)*scale,(z-cz)*scale]};
     const zones=items.map(a=>({...a,polygon:a.points.map(xy)}));
     const edge=limite.map(xy);
-    if(!zones.length&&edge.length)zones.push({id:'borde',name:farm.name,use:'otro',polygon:edge,cows:[],area:window.GeoCampo.ha(limite),state:'Solo perímetro',onlyBorder:true});
-    const pins=refs.map(p=>({...p,p:xy(p)})).filter(a=>a.p.every(v=>abs(v)<55));
-    const infra=(farm.infra||[]).map(a=>({...a,ps:a.puntos.map(xy)}));
+    if(!zones.length&&edge.length)zones.push({id:'borde',name:farm.name,use:'otro',polygon:edge,cows:[],area:G.ha(limite),state:'Solo perímetro',onlyBorder:true});
+    const pins=refs.filter(G.valid).map(p=>({...p,p:xy(p)}));
+    const infra=infraData.filter(a=>a.puntos?.length&&Object.hasOwn(window.Territorio.infraTipos,a.tipo)).map(a=>({...a,ps:a.puntos.map(xy)}));
     const toGeo=([x,z])=>({lat:lat-(z/scale+cz)/111195,lng:lng+(x/scale+cx)/(111195*cosLat)});
-    return {name:farm.name,zones,limite:edge,refs:pins,infra,scale,toGeo,revision:farm.revision||0,demo:false};
+    // Plataforma ilustrativa y continua alrededor de todas las geometrías; no se guarda como propiedad ni superficie.
+    const x=max(20,w*scale/2+12),z=max(20,h*scale/2+12),workspace=[[-x,-z],[x,-z],[x,z],[-x,z]];
+    return {name:farm.name,zones,limite:edge,workspace,anchorOnly,refs:pins,infra,scale,toGeo,toScene:xy,revision:farm.revision||0,demo:false};
 }
 function ring(x,z,w,d,k=18,warp=0){
     return Array.from({length:k},(_,i)=>{
@@ -273,8 +278,20 @@ function world(plan){
         m.tube([x,3.72,z],[x,4.08,z],.59,.03,ink,5);led(x,3.39,z,1.22);
     }
 
-    if(limite.length>=3)island(limite,0x88b446);
-    else for(const a of zones)island(a.polygon,ground[a.use]||ground.otro);
+    if(demo)island(limite,0x88b446);
+    else{
+        const base=plan.workspace;
+        island(base,0x82985d);
+        // El terreno de trabajo distingue el área no delineada de los potreros guardados.
+        if(limite.length>=3){
+            m.flat(limite,.015,0x94b758,-1);
+            path([...limite,limite[0]],.06,.10,0xf5ebbd);
+        }
+        const {x,z,w,h}=bounds(base),spacing=10;
+        for(let u=Math.ceil(x/spacing)*spacing;u<x+w;u+=spacing)path([[u,z],[u,z+h]],.009,.035,0x9cae79);
+        for(let v=Math.ceil(z/spacing)*spacing;v<z+h;v+=spacing)path([[x,v],[x+w,v]],.009,.035,0x9cae79);
+        path([...base,base[0]],.032,.10,0xd1d7bc);
+    }
     const models=animals||(animals=Array.from({length:6},(_,i)=>makeCow(i)));
     let count=0,trees=0,posts=0;
     for(const a of zones){
@@ -404,8 +421,10 @@ function world(plan){
         const [x,z]=ps[0],planned=a.estado!=='existente',c=planned?0xf4d284:0xd6b078;
         if(a.tipo==='camino'){
             const width=clip((a.ancho||5)*plan.scale,.18,5);
-            path(ps,.15,width,c,-1);
-            path(ps,.17,max(.055,width*.10),0x8f7956,-1);
+            path(ps,.145,width+.09,0x826b4b,-1);
+            path(ps,.16,width,c,-1);
+            for(const [u,v] of ps)m.flat(ring(u,v,width/2,width/2,12),.161,c,-1);
+            if(width>.35)path(ps,.18,max(.055,width*.075),0xf2e5bf,-1);
         }else if(a.tipo==='drenaje'){
             path(ps,.15,.28,0x2e98b6);path(ps,.17,.12,0x7ce0e8);
         }else if(a.tipo==='corral'){
