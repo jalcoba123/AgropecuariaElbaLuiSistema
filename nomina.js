@@ -68,7 +68,7 @@
     function papel(f,documento){
         const monto=c=>dinero(c,f.moneda);
         const a=nodo('article',null,'nom-paper'),cab=nodo('div',null,'nom-letterhead'),marca=nodo('div'),ref=nodo('div');
-        marca.append(nodo('strong','Agropecuaria ElbaLui'),nodo('p',f.finca));
+        marca.append(nodo('strong','Agropecuaria ElbaLui','nom-brand-name'),nodo('p',f.finca),nodo('p','Recursos Humanos · Nómina','nom-document-kind'));
         ref.append(nodo('strong',documento?.folio||'Vista previa'),nodo('p',documento?'Emitida el '+fecha(documento.emitida):'Al '+fecha(f.corte)));cab.append(marca,ref);
         const datos=nodo('dl',null,'nom-identity'),tot=nodo('dl',null,'nom-totals');
         for(const [k,v] of [['Trabajador',f.nombre],['Cédula',f.cedula],['Cargo',f.cargo],['Período',fecha(f.inicio)+' – '+fecha(f.corte)]])par(datos,k,v||'—');
