@@ -186,3 +186,10 @@
  #f3.fi-building #f3-note{top:calc(var(--top) + 61px);bottom:auto}
 }
 @media(max-height:525px){#f3.fi-building #f3-pop{top:var(--top)!important;bottom:auto!important;max-height:calc(100% - 85px)!important;width:min(300px,44vw)}}
+
+#f3 .fi-gate-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#051e29;border:var(--stroke);border-radius:15px}
+#f3 .fi-gate-switch button{min-height:40px}
+#f3 .fi-gate-switch button[aria-pressed=true]:last-child{background:#83e5ed;color:#093943}
+#f3 .fi-gate-switch button:last-child:before{content:"";background:currentColor;width:11px;height:17px;clip-path:polygon(55% 0,100% 0,65% 42%,100% 42%,19% 100%,38% 56%,0 56%)}
+#f3 #f3-pop[data-mode=gate] .fi-save-gate{position:sticky;bottom:0;background:#082430;padding:5px 0;z-index:1}
+@media(max-width:674px){#f3 #f3-pop[data-mode=gate]{max-height:58%}}

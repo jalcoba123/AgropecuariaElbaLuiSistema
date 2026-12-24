@@ -69,6 +69,25 @@ function infraDentro(lim,pts,geo){
     // contains también comprueba cruces y puntos medios entre vértices del lindero.
     return pts.slice(1).every((p,i)=>G.contains(lim,[pts[i],p]));
 }
+// Proyecta el centro del portón sobre un tramo y deja espacio a ambos postes.
+function gateOnEdge(poly,p,width){
+    let best=null;
+    poly.forEach(([x,z],i)=>{
+        const b=poly[(i+1)%poly.length],dx=b[0]-x,dz=b[1]-z,len=Math.hypot(dx,dz);
+        if(!len||len+1e-8<width)return;
+        const u=dx/len,v=dz/len,h=width/2;
+        const t=Math.max(h,Math.min(len-h,(p[0]-x)*u+(p[1]-z)*v));
+        const q=[x+t*u,z+t*v],dist=Math.hypot(q[0]-p[0],q[1]-p[1]);
+        if(!best||dist<best.dist)best={q,dist,u,v,len,i,t};
+    });
+    return best;
+}
+function gateGeo(poly,p,width){
+    const k=111195*Math.cos(p.lat*Math.PI/180);
+    const edge=gateOnEdge(poly.map(a=>[(a.lng-p.lng)*k,(p.lat-a.lat)*111195]),[0,0],width);
+    if(!edge)throw Error('Elige un tramo más largo o reduce el ancho del portón.');
+    return {lat:p.lat-edge.q[1]/111195,lng:p.lng+edge.q[0]/k};
+}
 function validarInfra(raw,lim=[],strict=false){
     const t=Object.hasOwn(infraTipos,raw?.tipo)?infraTipos[raw.tipo]:null,nombre=String(raw?.nombre||'').trim(),
         pts=raw?.puntos,ancho=Number(raw?.ancho||t?.ancho||0);
@@ -82,7 +101,10 @@ function validarInfra(raw,lim=[],strict=false){
     if(t.ancho&&(!Number.isFinite(ancho)||ancho<1||ancho>40))throw Error('El ancho del camino debe estar entre 1 y 40 metros.');
     const notas=String(raw.notas||'').trim();
     if(notas.length>500)throw Error('Las notas admiten hasta 500 caracteres.');
-    return {id:String(raw.id||crypto.randomUUID()),tipo:raw.tipo,nombre,puntos:pts.map(p=>({lat:p.lat,lng:p.lng})),
+    const gate=raw.tipo==='porton'?{accionamiento:raw.accionamiento==='electrico'?'electrico':'manual',
+        abierto:raw.abierto===true,terrenoId:String(raw.terrenoId||''),paso:Number(raw.paso??4)}:{};
+    if(raw.tipo==='porton'&&(!Number.isFinite(gate.paso)||gate.paso<1||gate.paso>20))throw Error('El ancho de paso debe estar entre 1 y 20 m.');
+    return {...gate,id:String(raw.id||crypto.randomUUID()),tipo:raw.tipo,nombre,puntos:pts.map(p=>({lat:p.lat,lng:p.lng})),
         ancho:t.ancho?ancho:0,estado:raw.estado==='existente'?'existente':'proyectado',notas};
 }
 // El documento de configuración serializa las escrituras de cada finca, incluidas las altas simultáneas.
@@ -131,6 +153,18 @@ async function commit(s,f,changes=[],meta={}){
         if(meta.remove)next.infraestructuraPlano=pts.filter(x=>x.id!==id);
         else{
             const item={...validarInfra(meta.infra,limite),revision:(old?.revision||0)+1};
+            if(item.tipo==='porton'&&item.terrenoId){
+                const plot=saved.get(item.terrenoId);
+                if(!plot||!esActivo(plot))throw Error('El terreno ya no está disponible. Selecciona otro o elige ubicación libre.');
+                const q=gateGeo(plot.puntos,item.puntos[0],item.paso);
+                if(G.meters(q,item.puntos[0])>0.25)throw Error('Ajusta el portón sobre la cerca del terreno seleccionado.');
+                item.puntos=[q];
+            }
+            if(meta.legacyId){
+                const refs=before.referencias||[];
+                if(old||item.tipo!=='porton'||!refs.some(r=>r.tipo==='Portón'&&r.id===meta.legacyId&&r.id===id))throw Error(stale);
+                next.referencias=refs.filter(r=>r.id!==id);
+            }
             if(!old&&pts.length>=150)throw Error('La finca ya tiene 150 elementos de infraestructura.');
             next.infraestructuraPlano=old?pts.map(x=>x.id===id?item:x):[...pts,item];
         }
@@ -229,6 +263,6 @@ async function finanzas(f,r){
         }
     }catch{if(el.dataset.load===k)el.options[0].textContent='No se pudieron leer los terrenos'}
 }
-window.Territorio={infraTipos,infraDentro,validarInfra,scope,esPasto,esActivo,conf,commit,vistaFecha,enFecha,finanzas,palma,
+window.Territorio={gateGeo,gateOnEdge,infraTipos,infraDentro,validarInfra,scope,esPasto,esActivo,conf,commit,vistaFecha,enFecha,finanzas,palma,
     parcela:()=>agroRows.find(x=>x.id===$('agro-parcela').value&&window.registroDeFinca(x))};
 })();

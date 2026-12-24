@@ -174,9 +174,34 @@ function findAnimal(cow,a){
 function mass(cows){
  return cows.length&&cows.every(a=>a.kg>0)?cows.reduce((n,a)=>n+Number(a.kg),0):null;
 }
+const gateTitle=a=>(a.accionamiento==='electrico'?'Eléctrico':'Manual')+' · '+(a.abierto?'Abierto':'Cerrado');
+const oldGates=()=>world.refs.filter(r=>r.tipo==='Portón'&&r.id).map(r=>({...r,tipo:'porton',ps:[r.p],estado:'existente',legacyId:r.id}));
+function gateZone(d){return world.zones.find(a=>!a.onlyBorder&&a.id===d?.terrenoId)}
+function gateSnap(d,q){
+ const z=gateZone(d);if(!z||!q)return q;
+ const hit=window.Territorio.gateOnEdge(z.polygon,q,d.paso*(world.demo?.52:world.scale));
+ return hit?.q||null;
+}
+function startGate(z){
+ cancelAction();clearFocus();infraForm(null,'porton',false);
+ draft.terrenoId=z.id;
+ draft.nombre=('Portón '+z.name+' '+(1+world.infra.filter(x=>x.tipo==='porton'&&x.terrenoId===z.id).length)).slice(0,100);
+ const d=max(z.width/(W/H),z.height)*(small()?2.45:2.55);
+ target={x:z.mid[0]-(small()?0:z.width*.17),z:z.mid[1]+(small()?z.height*.25:0),y:.25,yaw:0,pitch:1.425,dist:clip(d,8,overview().dist*1.35),home:false};
+ drawInfra(true);
+}
 function pickZone(a){
  cancelAction();clearFocus();focus=a;focusArea(a);
  panel('zone',a.name,a.state);
+ if(!a.onlyBorder){
+  const linked=world.infra.filter(g=>g.tipo==='porton'&&g.terrenoId===a.id);
+  actions(button('Añadir portón',()=>startGate(a),'fi-main'),button('Bebedero',()=>{clearFocus();infraForm(null,'bebedero',true)}));
+  if(linked.length){
+   const list=el('div',null,'fi-results');
+   for(const g of linked){const b=button(g.nombre,()=>{clearFocus();infraForm(g)});b.append(el('small',gateTitle(g)+' · '+fmt(g.paso||4)+' m'));list.append(b)}
+   body.append(list);
+  }
+ }
  const rows=[['Superficie',fmt(a.area)+' ha']];
  if(a.use==='pasto'){
   const kg=mass(a.cows);
@@ -260,18 +285,19 @@ function infraMenu(){
  }
  body.append(palette);
  const list=el('div',null,'fi-results');
- for(const a of world.infra||[]){
-  const b=button(a.nombre,()=>infraForm(a));b.append(el('small',tipos()[a.tipo].label+' · '+(a.estado==='existente'?'Existente':'Proyectado')));list.append(b);
+ for(const a of [...world.infra,...oldGates()]){
+  const b=button(a.nombre,()=>infraForm(a));b.append(el('small',(a.tipo==='porton'?gateTitle(a):tipos()[a.tipo].label)+' · '+(a.estado==='existente'?'Existente':'Proyectado')));list.append(b);
  }
  if(list.childElementCount)body.append(el('small','Gestionar elementos guardados','fi-sub'),list);
  else text('Todavía no has añadido infraestructura.');
 }
 function infraForm(a,k='camino',quick=false){
  const count=(world.infra||[]).filter(x=>x.tipo===k).length+1;
- draft={id:a?.id||crypto.randomUUID(),tipo:a?.tipo||k,nombre:a?.nombre||tipos()[k].label.split(' / ')[0]+' '+count,estado:a?.estado||'proyectado',
-  ancho:a?.ancho||tipos()[k].ancho||0,notas:a?.notas||'',ps:(a?.ps||[]).map(p=>p.slice()),edit:!!a,revision:world.revision||0,baseRevision:a?.revision||0};
+ selectedVertex=-1;
+ draft={accionamiento:a?.accionamiento||'manual',abierto:!!a?.abierto,paso:a?.paso||4,terrenoId:a?.terrenoId||'',legacyId:a?.legacyId||'',id:a?.id||crypto.randomUUID(),tipo:a?.tipo||k,nombre:a?.nombre||tipos()[k].label.split(' / ')[0]+' '+count,estado:a?.estado||'proyectado',
+  ancho:a?.ancho||tipos()[k].ancho||0,notas:a?.notas||'',ps:(a?.ps||[]).map(p=>p.slice()),edit:!!a&&!a.legacyId,revision:world.revision||0,baseRevision:a?.revision||0};
  drawing=false;hoverPoint=null;node.classList.remove('fi-building');
- if(a?.ps?.length){const p=a.ps[0];target={x:p[0],y:1,z:p[1],dist:min(overview().dist,36),yaw:view.yaw,pitch:.82}}
+ if(a?.ps?.length){const p=a.ps[0];target={x:p[0],y:1,z:p[1],dist:min(overview().dist,a.tipo==='porton'?max(9,(a.paso||4)*world.scale*2):36),yaw:view.yaw,pitch:.82}}
  if(quick)drawInfra(true);else infraFields();
 }
 const minPoints=t=>({point:1,line:2,polygon:3}[t.geo]);
@@ -292,16 +318,38 @@ function infraFields(){
  const select=el('select');for(const [k,v] of Object.entries(tipos()))select.add(new Option(v.label,k));
  select.value=d.tipo;select.disabled=d.edit;
  select.onchange=()=>{d.tipo=select.value;d.ps=[];d.ancho=tipos()[d.tipo].ancho||0;d.nombre=tipos()[d.tipo].label.split(' / ')[0]+' '+((world.infra||[]).filter(x=>x.tipo===d.tipo).length+1);drawInfra(true)};
- field('Tipo',select);
+ if(d.tipo!=='porton')field('Tipo',select);
+ else{
+  pop.dataset.mode='gate';
+  const owner=el('select');owner.add(new Option('Ubicación libre',''));
+  for(const z of world.zones.filter(z=>!z.onlyBorder))owner.add(new Option(z.name,z.id));
+  if(d.terrenoId&&!gateZone(d))owner.add(new Option('Terreno pendiente de reasignar',d.terrenoId));
+  owner.value=d.terrenoId;
+  owner.onchange=()=>{d.terrenoId=owner.value;if(d.ps.length){const q=gateSnap(d,d.ps[0]);d.ps=q?[q]:[]}infraFields()};
+  field('Cerca del terreno',owner);
+  const gates=el('div',null,'fi-gate-switch');
+  for(const [key,label] of [['manual','Manual'],['electrico','Eléctrico']]){
+   const b=button(label,()=>{d.accionamiento=key;infraFields()});b.setAttribute('aria-pressed',String(d.accionamiento===key));gates.append(b);
+  }
+  body.append(gates);
+  const width=el('input');width.type='number';width.min=1;width.max=20;width.step=.5;width.value=d.paso;
+  width.oninput=()=>{d.paso=Number(width.value);if(d.ps.length&&d.paso>=1&&d.paso<=20){const q=gateSnap(d,d.ps[0]);if(q)d.ps=[q]}};
+  field('Ancho de paso (m)',width);
+  const open=button(d.abierto?'Marcar cerrado':'Marcar abierto',()=>{d.abierto=!d.abierto;infraFields()});
+  actions(open,button('Mover portón',()=>drawInfra(false)));
+  text(gateTitle(d)+' en el plano. Sin conexión al equipo físico.');
+  if(d.legacyId)text('Guardar convierte la referencia anterior en un portón editable.');
+ }
  const name=el('input');name.maxLength=100;name.placeholder=t.label;name.value=d.nombre;name.oninput=()=>d.nombre=name.value;field('Nombre',name);
  const status=el('select');for(const [k,v] of [['proyectado','Proyectado'],['existente','Existente']])status.add(new Option(v,k));status.value=d.estado;status.onchange=()=>d.estado=status.value;field('Estado',status);
  if(t.ancho){const width=el('input');width.type='number';width.min=1;width.max=40;width.step=.5;width.value=d.ancho||5;width.oninput=()=>d.ancho=Number(width.value);field('Ancho (m)',width)}
  const note=el('input');note.maxLength=500;note.placeholder='Opcional';note.value=d.notas;note.oninput=()=>d.notas=note.value;field('Notas',note);
- metrics([['Puntos',String(d.ps.length)],['Medida',infraMeasure(d)]]);
+ if(d.tipo!=='porton')metrics([['Puntos',String(d.ps.length)],['Medida',infraMeasure(d)]]);
  if(!world.demo&&world.limite.length&&d.ps.length>=minPoints(t)&&!window.Territorio.infraDentro(world.limite.map(world.toGeo),d.ps.map(world.toGeo),t.geo))body.append(el('p','Parte del trazo queda fuera del contorno de referencia. Se puede guardar.','fi-warn'));
  const save=button(world.demo?'Aplicar en la maqueta':'Guardar en finca',()=>persistInfra(false,save),'fi-main');
- save.disabled=d.ps.length<minPoints(t);actions(save);
- actions(button(d.ps.length?'Ajustar puntos':'Marcar en 3D',()=>drawInfra(false)),button('Redibujar',()=>drawInfra(true)),button('Volver a herramientas',infraMenu));
+ save.disabled=d.ps.length<minPoints(t);actions(save);if(d.tipo==='porton')body.lastElementChild.classList.add('fi-save-gate');
+ if(d.tipo==='porton'){const z=gateZone(d);actions(button('Herramientas',infraMenu),...(z?[button('Volver al terreno',()=>pickZone(z))]:[]))}
+ else actions(button(d.ps.length?'Ajustar puntos':'Marcar en 3D',()=>drawInfra(false)),button('Redibujar',()=>drawInfra(true)),button('Volver a herramientas',infraMenu));
  if(d.edit)actions(button('Eliminar elemento',()=>{
   panel('build','¿Eliminar '+d.nombre+'?',world.name);text('Se quitará solo el elemento de infraestructura.');
   const remove=button('Confirmar eliminación',()=>persistInfra(true,remove));actions(remove,button('Cancelar',infraFields));
@@ -338,7 +386,7 @@ function drawInfra(reset=false){
  panel('build',tipos()[draft.tipo].label,'Trazar sobre el terreno');pop.dataset.mode='draw';
  const t=tipos()[draft.tipo];
  const count=el('strong','');count.id='f3-build-count';body.append(count);
- text(t.geo==='point'?'Toca para colocar. Arrastra el punto para corregir.':t.geo==='line'?'Haz clic para prolongar el trazado. Arrastra los puntos para ajustar.':'Marca las esquinas en orden. Arrastra para ajustar.');
+ text(gateZone(draft)?'Toca la cerca de '+gateZone(draft).name+'. El portón se ajusta al tramo más cercano.':t.geo==='point'?'Toca para colocar. Arrastra el punto para corregir.':t.geo==='line'?'Haz clic para prolongar el trazado. Arrastra los puntos para ajustar.':'Marca las esquinas en orden. Arrastra para ajustar.');
  const undo=button('Deshacer',undoDraw);undo.id='f3-build-undo';
  const rm=button('Quitar punto',()=>{if(selectedVertex>=0){drawRecord();draft.ps.splice(selectedVertex,1);selectedVertex=-1;updateDraw()}});rm.id='f3-build-remove';
  const done=button('Revisar y guardar',infraFields,'fi-main');done.id='f3-build-done';actions(undo,rm,done);
@@ -358,7 +406,7 @@ function placeInfra(x,y){
  if(!draft||!drawing)return;
  const p=groundAt(x,y),t=tipos()[draft.tipo];
  if(!canPlace(p)){announce(world.demo?'Marca dentro de La Ribera.':'Toca el suelo del área de trabajo. Puedes ampliar el plano desde el satélite.');return}
- if(t.geo==='point'){drawRecord();draft.ps=[p];selectedVertex=0}
+ if(t.geo==='point'){const q=gateSnap(draft,p);if(!q){announce('Reduce el ancho de paso en la ficha del portón.');return}drawRecord();draft.ps=[q];selectedVertex=0}
  else{
   if(draft.ps.length>=200){announce('Máximo de 200 puntos por elemento.');return}
   if(draft.ps.some(q=>hypot(p[0]-q[0],p[1]-q[1])<.00001)){announce('Ese punto ya está marcado.');return}
@@ -371,6 +419,11 @@ async function persistInfra(remove,btn){
  const d=draft,scene=currentFarm,wasDemo=world.demo,oldWorld=world;
  btn.disabled=true;const original=btn.textContent;btn.textContent='Guardando…';
  try{
+  if(!remove&&d.tipo==='porton'&&d.terrenoId){
+   const q=gateSnap(d,d.ps[0]);
+   if(!q||!gateZone(d))throw Error('Revisa el terreno y el ancho del portón.');
+   d.ps=[q];
+  }
   if(wasDemo){
    if(remove)demoInfra=demoInfra.filter(a=>a.id!==d.id);
    else{
@@ -380,8 +433,8 @@ async function persistInfra(remove,btn){
     demoInfra=d.edit?demoInfra.map(a=>a.id===d.id?item:a):[...demoInfra,item];
    }
   }else{
-   const data={id:d.id,tipo:d.tipo,nombre:d.nombre,estado:d.estado,ancho:d.ancho,notas:d.notas,puntos:d.ps.map(world.toGeo)};
-   await saveInfra(scene,data,{remove,edit:d.edit,revision:d.revision,...(d.edit?{baseRevision:d.baseRevision}:{})});
+   const data={accionamiento:d.accionamiento,terrenoId:d.terrenoId,paso:d.paso,abierto:d.abierto,id:d.id,tipo:d.tipo,nombre:d.nombre,estado:d.estado,ancho:d.ancho,notas:d.notas,puntos:d.ps.map(world.toGeo)};
+   await saveInfra(scene,data,{remove,legacyId:d.legacyId,edit:d.edit,revision:d.revision,...(d.edit?{baseRevision:d.baseRevision}:{})});
   }
   if(!node.open||currentFarm!==scene||world!==oldWorld)return;
   const oldCamera=view&&{...view},geoCenter=!wasDemo&&oldCamera?oldWorld.toGeo([oldCamera.x,oldCamera.z]):null;
@@ -391,7 +444,10 @@ async function persistInfra(remove,btn){
    if(geoCenter&&world.toScene){const q=world.toScene(geoCenter);oldCamera.x=q[0];oldCamera.z=q[1];oldCamera.dist=clip(oldCamera.dist*world.scale/oldWorld.scale,6,overview().dist*1.45)}
    target={...oldCamera,home:false};view={...target};
   }
-  infraMenu();announce(remove?'Elemento eliminado.':wasDemo?'Elemento añadido al ensayo.':'Infraestructura guardada en la finca.');
+  const savedGate=d.tipo==='porton'&&!remove&&world.infra.find(g=>g.id===d.id);
+  if(savedGate){dismiss();clearFocus();const [x,z]=savedGate.ps[0];target={x,y:.7,z,dist:clip(savedGate.paso*(world.demo?.52:world.scale)*2.5,9,overview().dist),yaw:atan2(1,2),pitch:.57,home:false};if(reduce)view={...target}}
+  else infraMenu();
+  announce(remove?'Elemento eliminado.':wasDemo?'Elemento añadido al ensayo.':'Infraestructura guardada en la finca.');
  }catch(err){if(node.open&&draft===d){announce(err.message||'No se pudo guardar.',6500);body.append(el('p',err.message||'No se pudo guardar.','fi-warn'));btn.disabled=false;btn.textContent=original}}
 }
 function help(){
@@ -400,6 +456,7 @@ function help(){
  panel('help','Cómo explorar','Controles');
  text('Arrastra para girar y cambiar la inclinación. Pellizca con dos dedos o usa la rueda para acercarte. Toca un terreno o un animal para ver su ficha.');
  text('En Pilotar, mueve la palanca y arrastra el paisaje para mirar. Sube y baja con las flechas. Con teclado usa WASD y Q/E.');
+ text('Toca un potrero y elige Añadir portón. Puedes cambiar el tipo, la ubicación y el estado del portón desde su ficha 3D.');
  text('Construir permite dibujar caminos, cercas, corrales, ubicar bebederos y líneas eléctricas. Los cambios en La Ribera son solo ensayos.');
  text('La lupa busca por arete, chip, lote o terreno. El arreo es un ensayo visual sin cambios en Hato ni Rotación.');
  text(world.demo?'La Ribera es una finca ficticia. Dibuja potreros o caminos en Satélite para ver tu propio plano, sin marcar perímetro.':'El plano usa coordenadas guardadas y una base ilustrativa alrededor de los potreros. Las figuras, el fondo, las cercas, las alturas y la luz son ilustrativos. La asignación de animales depende de la rotación activa del lote.');
@@ -623,7 +680,7 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=e=>{
  const r=canvas.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
- if(drawing&&activePointers.size===0){const q=groundAt(px,py);hoverPoint=canPlace(q)?q:null;return}
+ if(drawing&&activePointers.size===0){const q=groundAt(px,py);hoverPoint=canPlace(q)?gateSnap(draft,q):null;return}
  if(!touch||!activePointers.has(e.pointerId))return;
  const [x,y]=activePointers.get(e.pointerId);activePointers.set(e.pointerId,[e.clientX,e.clientY]);
  if(activePointers.size>=2){const d=pinDistance();zoom(touch.d/d);touch.d=d;return}
@@ -631,7 +688,7 @@ canvas.onpointermove=e=>{
  interrupt();touch.moved=true;hoverPoint=null;
  if(drawing&&touch.vertex>=0){
   const q=groundAt(px,py);
-  if(canPlace(q)){if(!touch.recorded){drawRecord();touch.recorded=true}draft.ps[touch.vertex]=q;updateDraw()}
+  if(canPlace(q)&&gateSnap(draft,q)){if(!touch.recorded){drawRecord();touch.recorded=true}draft.ps[touch.vertex]=gateSnap(draft,q);updateDraw()}
   return;
  }
  if(drawing&&drawPan){
@@ -680,7 +737,7 @@ function pick(x,y){
  if(dir[1]>=0)return;
  const p=sum(cam.eye,mul(dir,-cam.eye[1]/dir[1]));
  let bestInfra=null,bestDist=14;
- for(const a of world.infra||[]){
+ for(const a of [...world.infra,...oldGates()]){
   const vs=a.ps.map(q=>screen(pt(q,.15)));
   const distTo=v=>hypot(v[0]-x,v[1]-y);
   const t=tipos()[a.tipo],len=t.geo==='polygon'?vs.length:vs.length-1;
@@ -709,11 +766,11 @@ function labels(){
  }
  for(const a of (world.infra||[]).slice(0,100)){
   const b=button('',()=>{infraMenu();infraForm(a)},'fi-tag');
-  b.append(el('strong',a.nombre),el('small',tipos()[a.tipo].label));b.style.setProperty('--spot',tipos()[a.tipo].color);
+  b.append(el('strong',a.nombre),el('small',a.tipo==='porton'?gateTitle(a):tipos()[a.tipo].label));b.style.setProperty('--spot',tipos()[a.tipo].color);
   b.hidden=true;$('pins').append(b);stageLabels.push({b,p:pt(a.ps[Math.floor((a.ps.length-1)/2)],3)});
  }
  for(const mark of world.refs.slice(0,40)){
-  const b=button('',()=>{cancelAction();clearFocus();dismiss();target={x:mark.p[0],z:mark.p[1],y:1,dist:20,yaw:view.yaw,pitch:.565};announce(mark.tipo+' · '+mark.nombre)},'fi-tag');
+  const b=button('',()=>{cancelAction();clearFocus();if(mark.tipo==='Portón'&&mark.id){infraForm(oldGates().find(g=>g.id===mark.id));return}dismiss();target={x:mark.p[0],z:mark.p[1],y:1,dist:20,yaw:view.yaw,pitch:.565};announce(mark.tipo+' · '+mark.nombre)},'fi-tag');
   b.append(el('strong',mark.nombre),el('small',mark.tipo));b.hidden=true;$('pins').append(b);
   stageLabels.push({b,p:pt(mark.p,4)});
  }
@@ -771,6 +828,20 @@ function effects(t){
   }
  }
  if(mode==='build'&&draft){
+  const zone=gateZone(draft);
+  if(zone)highlight(zone,running,'#c7ff7c');
+  if(draft.tipo==='porton'&&(hoverPoint||draft.ps.length)){
+   const q=hoverPoint||draft.ps[0],width=draft.paso*(world.demo?.52:world.scale);
+   const edge=zone&&window.Territorio.gateOnEdge(zone.polygon,q,width);
+   const u=edge?.u??1,v=edge?.v??0,w=max(1.35,width)/2;
+   const a=screen([q[0]-u*w,.3,q[1]-v*w]),b=screen([q[0]+u*w,.3,q[1]+v*w]);
+   if(a[2]>0&&b[2]>0&&Number.isFinite(w)){
+    pen.save();pen.strokeStyle=draft.accionamiento==='electrico'?'#65f4fb':'#ffce74';pen.lineWidth=7;
+    pen.beginPath();pen.moveTo(a[0],a[1]);pen.lineTo(b[0],b[1]);pen.stroke();
+    pen.fillStyle='#10313b';pen.fillRect((a[0]+b[0])/2-62,(a[1]+b[1])/2-39,124,23);
+    pen.fillStyle='#fff';pen.font='bold 12px sans-serif';pen.textAlign='center';pen.fillText((draft.accionamiento==='electrico'?'Eléctrico':'Manual')+' · '+fmt(draft.paso)+' m',(a[0]+b[0])/2,(a[1]+b[1])/2-23);pen.restore();
+   }
+  }
   const t=tipos()[draft.tipo],points=draft.ps.map(p=>screen(pt(p,.20)));
   if(points.length&&points.every(p=>p[2]>.05)){
    pen.beginPath();points.forEach(([x,y],i)=>i?pen.lineTo(x,y):pen.moveTo(x,y));

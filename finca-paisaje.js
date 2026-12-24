@@ -160,7 +160,31 @@ function world(plan){
             }
         }
     }
+    const gates=(plan.infra||[]).filter(a=>a.tipo==='porton').map(a=>{
+        const zone=zones.find(z=>z.id===a.terrenoId),p=a.ps[0];
+        const w=(a.paso||4)*(demo?.52:plan.scale);
+        const edge=zone&&window.Territorio.gateOnEdge(zone.polygon,p,w);
+        const fit=edge&&edge.dist<(demo?.01:.25*plan.scale);
+        const span=fit?min(edge.len,2*min(edge.t,edge.len-edge.t),max(1.35,w)):max(1.35,w);
+        return {a,p,u:fit?edge.u:1,v:fit?edge.v:0,span,fit};
+    });
     function fence(a,b,gap=false,whiteRails=false){
+        const len=hypot(b[0]-a[0],b[1]-a[1]);if(!len)return;
+        const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len,holes=[];
+        for(const g of gates){
+            if(!g.fit||abs(g.u*v-g.v*u)>.001)continue;
+            const x=g.p[0]-a[0],z=g.p[1]-a[1],t=x*u+z*v;
+            if(abs(x*v-z*u)>.002||t+g.span/2<0||t-g.span/2>len)continue;
+            holes.push([max(0,t-g.span/2),min(len,t+g.span/2)]);
+        }
+        const at=t=>[a[0]+u*t,a[1]+v*t];let cursor=0;
+        for(const [lo,hi] of holes.sort((x,y)=>x[0]-y[0])){
+            if(lo>cursor)rails(at(cursor),at(lo),gap,whiteRails);
+            cursor=max(cursor,hi);
+        }
+        if(cursor<len)rails(at(cursor),b,gap,whiteRails);
+    }
+    function rails(a,b,gap=false,whiteRails=false){
         const len=hypot(a[0]-b[0],a[1]-b[1]);
         if(len<.18)return;
         const n=max(1,Math.round(len/3.6)),scale=min(1,.33+len/5);
@@ -310,7 +334,7 @@ function world(plan){
                     for(const j of [14,20])lamp(x,j);
                 }else{
                     const l=hypot(q[0]-p[0],q[1]-p[1]);
-                    if(l>1.2){fence(p,q,false,isPasture);posts+=Math.ceil(l/3.6)}
+                    if(l>1.2||gates.some(g=>g.a.terrenoId===a.id)){fence(p,q,false,isPasture);posts+=Math.ceil(l/3.6)}
                     else path([p,q],.068,.17,white);
                 }
             }
@@ -447,9 +471,26 @@ function world(plan){
             }
         }else if(a.tipo==='bebedero'||a.tipo==='pozo')trough(x,z,.64);
         else if(a.tipo==='porton'){
-            for(const d of [-.95,.95])m.box(x+d,.8,z,.16,1.6,.16,wood);
-            for(const y of [.35,.78,1.22])m.beam([x-.95,y,z],[x+.95,y,z],.075,steel);
-            m.beam([x-.95,.35,z],[x+.95,1.22,z],.06,steel);
+            const {span:w,u,v}=gates.find(g=>g.a===a),k=min(1,w/1.5),electric=a.accionamiento==='electrico';
+            const at=(d,h,r=0)=>[x+u*d-v*r,h*k,z+v*d+u*r];
+            const leaf=(d,h)=>!a.abierto?at(d-w/2,h):electric?at(d-w*1.52,h,.15*k):at(-w/2,h,d);
+            const color=electric?0x147b86:0xa85b28;
+            for(const sign of [-1,1]){
+                const [px,,pz]=at(sign*w/2,0);
+                m.box(px,.87*k,pz,.19*k,1.74*k,.19*k,ink);
+                m.box(px,1.76*k,pz,.24*k,.12*k,.24*k,electric?0xffbc38:white);
+                contact(px,pz,.45*k);
+            }
+            for(const y of [.23,.64,1.06,1.45])m.beam(leaf(0,y),leaf(w,y),.07*k,color);
+            for(const d of [0,w/2,w])m.beam(leaf(d,.23),leaf(d,1.45),.06*k,steel);
+            m.beam(leaf(0,.23),leaf(w/2,1.45),.05*k,steel);
+            m.beam(leaf(w/2,1.45),leaf(w,.23),.05*k,steel);
+            if(electric){
+                const [px,,pz]=at(-w/2,0,.24*k);
+                m.box(px,.48*k,pz,.36*k,.88*k,.35*k,teal);
+                m.box(px,.99*k,pz,.19*k,.15*k,.19*k,a.abierto?0x56efad:0xff9d3e);
+                led(px,.99*k,pz,.32);
+            }
         }else if(a.tipo==='almacen')barn(x,z,.36);else lamp(x,z);
     }
     for(const l of lights)contact(l.p[0],l.p[2],6*l.h,6*l.h,.91,true);

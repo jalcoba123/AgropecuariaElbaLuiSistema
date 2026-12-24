@@ -1,5 +1,5 @@
-const CACHE = 'ganadocontrol-mobile-v41';
-const appFiles = ['./', './index.html', './manifest.json', './logo.jpg', './icon-180.png', './icon-192.png', './icon-512.png', './pagos.js?v=3', './nomina.js?v=23', './geo-campo.js?v=1', './territorio.js?v=3', './mosaico-finca.js?v=2', './detalle-mapa.js?v=1', './satelite-finca.js?v=2', './potreros.js?v=38', './finca-motor.js?v=1', './finca-paisaje.js?v=3', './finca-3d.js?v=3', './finca-3d.css?v=3', './campo-mod.js?v=26', './campo-mod.css?v=22', './mapa-campo.css?v=3', './ajustes-modulos.js?v=7', './max.js?v=20', './max.css', './fin-act.js?v=43'];
+const CACHE = 'ganadocontrol-mobile-v42';
+const appFiles = ['./', './index.html', './manifest.json', './logo.jpg', './icon-180.png', './icon-192.png', './icon-512.png', './pagos.js?v=3', './nomina.js?v=23', './geo-campo.js?v=1', './territorio.js?v=4', './mosaico-finca.js?v=2', './detalle-mapa.js?v=1', './satelite-finca.js?v=2', './potreros.js?v=39', './finca-motor.js?v=1', './finca-paisaje.js?v=4', './finca-3d.js?v=4', './finca-3d.css?v=4', './campo-mod.js?v=26', './campo-mod.css?v=22', './mapa-campo.css?v=3', './ajustes-modulos.js?v=7', './max.js?v=20', './max.css', './fin-act.js?v=43'];
 const sdk = ['app','auth','firestore','storage'].map(name => 'https://www.gstatic.com/firebasejs/10.9.0/firebase-' + name + '.js');
 const excel = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
 const optional = [excel, ...['js','css'].map(ext => 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.' + ext)];

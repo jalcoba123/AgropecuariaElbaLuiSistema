@@ -574,9 +574,10 @@ function poligonos(){
         const t=infraTipos[a.tipo];if(!t||!a.puntos.length||modo==='infra'&&seleccionOr?.id===a.id)continue;
         const opts={color:t.color,weight:a.tipo==='camino'?6:3.5,opacity:1,fillColor:t.color,fillOpacity:.22,
             dashArray:a.estado==='existente'?null:'7 5',interactive:action&&!modo,bubblingMouseEvents:false};
+        if(a.tipo==='porton')opts.fillColor=a.accionamiento==='electrico'?'#00aacb':'#eab265';
         const shape=(t.geo==='point'?L.circleMarker(a.puntos[0],{...opts,radius:8,color:'#fff',fillOpacity:1}):
             t.geo==='line'?L.polyline(a.puntos,opts):L.polygon(a.puntos,opts)).addTo(guardados);
-        if(labelOn&&!editor&&!modo)shape.bindTooltip(el('span',a.nombre),{permanent:false,direction:'top',className:'pt-tip pt-poi'});
+        if(labelOn&&!editor&&!modo)shape.bindTooltip(el('span',a.nombre+(a.tipo==='porton'?' · '+(a.accionamiento==='electrico'?'Eléctrico':'Manual')+' · '+(a.abierto?'Abierto':'Cerrado'):'')),{permanent:false,direction:'top',className:'pt-tip pt-poi'});
         shape.on('click',()=>verInfra(f,a));
         chips.set(t.label,t.color);
     }
@@ -783,7 +784,13 @@ function editarInfra(f,a,edit){
     const summary=t.geo==='polygon'?area(a.puntos):t.geo==='line'?distance(G.length(a.puntos)):a.puntos[0].lat.toFixed(6)+', '+a.puntos[0].lng.toFixed(6);
     const fields=[note(f+' · '+t.label+' · '+summary),label('Nombre',nombre),label('Estado',estado),...(t.ancho?[label('Ancho (m)',ancho)]:[]),label('Notas',notas)];
     if(limite(f).length&&!T.infraDentro(limite(f),a.puntos,t.geo))fields.unshift(note('Parte del trazo está fuera del contorno de referencia. Puedes guardarlo igualmente.'));
-    const data=()=>({...a,nombre:nombre.value.trim(),estado:estado.value,notas:notas.value.trim(),ancho:t.ancho?Number(ancho.value):0});
+    const gate=a.tipo==='porton',motor=selectOf([['manual','Manual'],['electrico','Eléctrico']],a.accionamiento||'manual');
+    const apertura=selectOf([['cerrado','Cerrado'],['abierto','Abierto']],a.abierto?'abierto':'cerrado');
+    const paso=field('number',a.paso||4);paso.min=1;paso.max=20;paso.step=.5;
+    const owner=selectOf([['','Ubicación libre'],...rows.filter(r=>r.finca===f).map(r=>[r.id,r.nombre])],a.terrenoId||'');owner.required=false;
+    if(gate)fields.push(label('Accionamiento',motor),label('Estado en el plano',apertura),label('Ancho de paso (m)',paso),label('Ajustar a la cerca de',owner));
+    const data=()=>({...a,nombre:nombre.value.trim(),estado:estado.value,notas:notas.value.trim(),ancho:t.ancho?Number(ancho.value):0,
+        ...(gate?{accionamiento:motor.value,abierto:apertura.value==='abierto',paso:Number(paso.value),terrenoId:owner.value}:{})});
     if(!modo&&edit){
         fields.push(btn('Ajustar trazado / mover',()=>{modalMap.close();iniciar('infra',{...data(),finca:f,edit:true});enfocar(a.puntos)}));
         fields.push(btn('Redibujar completo',()=>{modalMap.close();iniciar('infra',{...data(),puntos:[],finca:f,edit:true})}));
@@ -797,6 +804,11 @@ function editarInfra(f,a,edit){
     }
     ask(edit?'Editar infraestructura':'Guardar infraestructura',fields,async start=>{
         const x=data();
+        if(gate&&x.terrenoId){
+            const r=rows.find(p=>p.finca===f&&p.id===x.terrenoId);
+            if(!r)throw Error('Selecciona un terreno disponible.');
+            x.puntos=[T.gateGeo(puntos(r),x.puntos[0],x.paso)];
+        }
         await guardarInfra(start,f,x,{edit,revision:a.planRevision,...(edit?{baseRevision:a.baseRevision}: {})});
         if(start.activa()){if(modo==='infra')parar();notice('Infraestructura guardada.')}
     },'Guardar');
@@ -1274,6 +1286,7 @@ $('pt-export').onclick=()=>{
         for(const a of config[f]?.infraestructuraPlano||[]){
             const t=infraTipos[a.tipo],props={finca:f,tipo:a.tipo,nombre:a.nombre,estado:a.estado,ancho_m:a.ancho||0,id:a.id};
             if(!t||!a.puntos?.length)continue;
+            if(a.tipo==='porton')Object.assign(props,{accionamiento:a.accionamiento||'manual',abierto:!!a.abierto,ancho_m:a.paso||4,terrenoId:a.terrenoId||''});
             if(t.geo==='polygon'){polygon(a.puntos,props);continue}
             const coords=a.puntos.map(p=>[p.lng,p.lat]);
             features.push({type:'Feature',properties:props,geometry:{type:t.geo==='line'?'LineString':'Point',coordinates:t.geo==='line'?coords:coords[0]}});
