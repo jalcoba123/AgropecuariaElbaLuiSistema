@@ -182,7 +182,7 @@
         const ctx=contextoMovimiento,btn=e.currentTarget.querySelector('[type=submit]'),msg=$('fin-form-msg');
         if(!ctx||btn.disabled||ctx.fila?.origen==='RRHH')return;
         const r=ctx.fila,fb=window.__GC_FB,origen=$('fin-finca-reg').value;
-        const datos={fecha:$('fin-fecha').value,semanaRegistro:$('fin-semana').valueAsNumber,tipo:$('fin-tipo').value,
+        const datos={fecha:$('fin-fecha').value,semanaRegistro:week($('fin-fecha').value),tipo:$('fin-tipo').value,
             monto:$('fin-monto').valueAsNumber,categoria:$('fin-categoria').value.trim(),subcategoria:$('fin-subcategoria').value.trim(),
             concepto:$('fin-concepto').value.trim(),centro:$('fin-centro').value,activoId:$('fin-activo').value||null};
         if(!origen||!Number.isFinite(datos.monto)||datos.monto<=0||!datos.fecha||!Number.isInteger(datos.semanaRegistro)||datos.semanaRegistro<1||datos.semanaRegistro>54)return;
