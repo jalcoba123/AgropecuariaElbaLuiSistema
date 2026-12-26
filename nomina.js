@@ -88,6 +88,7 @@
         if(doc)corte.value=doc.resumen.corte;
         const ok=!!doc||corte.checkValidity()&&calcular(vista.r,corte.value).listo;
         $('nom-issue').hidden=!!doc;$('nom-issue').disabled=!ok||vista.guardando;$('nom-print').disabled=!ok;
+        controles();
         $('nom-preview').replaceChildren(ok?papel(doc?doc.resumen:resumen(vista.r,corte.value),doc):nodo('p','Selecciona una fecha entre el ingreso y hoy.'));
     }
     function opciones(v,seleccion){
@@ -128,6 +129,26 @@
         }catch(err){if(activa(v))$('nom-msg').textContent=err.code?'No se pudo emitir. Revisa la conexión y tus permisos.':err.message;}
         finally{v.guardando=false;if(activa(v))pintar();}
     };
+    const editar=nodo('button','Editar factura','fin-secondary'), borrar=nodo('button','Eliminar factura','fin-secondary');
+    for(const b of [editar,borrar]){b.type='button';b.hidden=true;$('nom-issue').parentElement.append(b);}
+    function controles(){const d=vista?.docs.get(hist.value);for(const b of [editar,borrar]){b.hidden=!d;b.disabled=!!vista?.guardando;}}
+    async function modificar(eliminar){
+        const v=vista,d=v?.docs.get(hist.value);if(!activa(v)||!d||v.guardando)return;
+        let nuevo=null;
+        if(eliminar){if(!confirm('¿Eliminar '+d.folio+'? No se eliminarán los pagos reales del trabajador.'))return;}
+        else{const f=prompt('Fecha de corte (AAAA-MM-DD)',d.resumen.corte);if(f===null)return;
+            if(!/^\d{4}-\d{2}-\d{2}$/.test(f)||f<v.r.inicio||f>hoy()||!Number.isFinite(dia(f))||iso(dia(f))!==f){$('nom-msg').textContent='Fecha de corte inválida.';return;}
+            nuevo=resumen(v.r,f);if(!confirm('Actualizar factura con saldo '+dinero(nuevo.saldo,nuevo.moneda)+'?'))return;}
+        const fb=window.__GC_FB;v.guardando=true;pintar();
+        try{await fb.runTransaction(fb.db,async tx=>{
+            const ref=fb.doc(fb.db,'nomina_facturas',d.id),actual=await tx.get(ref);
+            if(!activa(v)||!actual.exists()||actual.data().trabajadorId!==v.r.id||actual.data().finca!==v.r.finca||JSON.stringify(actual.data().resumen)!==JSON.stringify(d.resumen))throw Error('La factura cambió. Vuelve a abrirla.');
+            if(eliminar)tx.delete(ref);else{const persona=await tx.get(fb.doc(fb.db,'personal_finca',v.r.id));if(!persona.exists()||JSON.stringify(resumen({...persona.data(),id:v.r.id},nuevo.corte))!==JSON.stringify(nuevo))throw Error('Cambió el saldo.');tx.update(ref,{resumen:nuevo,editadaEn:fb.serverTimestamp()});}
+        });if(activa(v)){if(eliminar)v.docs.delete(d.id);else v.docs.set(d.id,{...d,resumen:nuevo});opciones(v,eliminar?'':d.id);$('nom-msg').textContent=eliminar?'Factura eliminada.':'Factura actualizada.';}}
+        catch(e){if(activa(v))$('nom-msg').textContent=e.code?'No se pudo guardar. Revisa permisos y conexión.':e.message;}
+        finally{v.guardando=false;if(activa(v))pintar();}
+    }
+    editar.onclick=()=>modificar(false);borrar.onclick=()=>modificar(true);
     $('nom-print').onclick=()=>{
         if(!activa(vista))return;
         const modelo=$('nom-preview').querySelector('.nom-paper');if(!modelo)return;
