@@ -520,7 +520,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 <script defer src="./detalle-mapa.js?v=1"></script>
 <script defer src="./satelite-finca.js?v=2"></script>
 <script defer src="./potreros.js?v=39"></script>
-    <script defer src="./campo-mod.js?v=27"></script>
+    <script defer src="./campo-mod.js?v=28"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=22">
 <link rel="stylesheet" href="./mapa-campo.css?v=3">
     <script defer src="./ajustes-modulos.js?v=7"></script>
@@ -1773,6 +1773,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
      <label>Tarifa diaria<input name="paga" type="number" min="0" step=".01" required></label><label>Moneda<select name="moneda"><option>USD</option><option>VES</option></select></label>
      <p id="per-note" class="campo-muted fin-wide"></p>
     </fieldset>
+    <div style="margin-top:1rem"><button type="button" id="per-delete" class="fin-edit rrhh-borrar" hidden>🗑️ Borrar permanentemente</button></div>
     <p id="per-edit-msg" class="campo-note rrhh-status" role="status"></p>
     <div class="fin-actions rrhh-modal-actions"><button type="button" id="per-contract-open" class="fin-secondary rrhh-start">Ver contrato</button><button type="button" class="fin-secondary" data-campo-close>Cancelar</button><button type="submit" class="erp-btn-primary">Guardar ficha</button></div>
    </form></dialog>

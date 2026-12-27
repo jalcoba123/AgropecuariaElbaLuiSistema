@@ -108,8 +108,6 @@
             const saldo=celda(tr,'Saldo',c.listo?m(c.saldo):'—','campo-money campo-saldo '+(c.saldo>0?'rrhh-amount-due':c.saldo===0?'rrhh-amount-paid':''));if(c.saldo<0)saldo.append(nom.nodo('small','Anticipo'));
             const a=acciones(celda(tr,'Acciones',null,'campo-acciones'));a.append(boton('Editar ficha',()=>ficha(r)));
             if(c.listo&&!r.fin)a.append(boton('Finalizar',()=>finalizar(r)));if(c.listo&&r.fin&&r.fin<=nom.hoy())a.append(boton('Reactivar',()=>reactivar(r)));if(c.listo)a.append(boton('Entregas',()=>abrirCuenta(r),'fin-edit campo-destacado'),boton('Factura',()=>nom.abrir(r,sesion)));
-            const borrar=boton('🗑️ Borrar',()=>borrarTrabajador(r),'fin-edit rrhh-borrar');
-            borrar.setAttribute('aria-label','Borrar permanentemente a '+r.nombre);a.append(borrar);
         }
         if(!body.rows.length)vacia(body,6,!listo?'Cargando trabajadores…':q||filtroPersonal.value!=='todos'?'Sin coincidencias.':'Sin trabajadores registrados en esta finca.');
         for(const [id,k] of [['per-gross','bruto'],['per-paid','entregado'],['per-net','saldo'],['per-due','pendiente']]){
@@ -146,6 +144,7 @@
                 tx.delete(ref);
             });
             if(s.activa()){
+                if(editing?.id===r.id){editing=null;if($('per-editor').open)$('per-editor').close();}
                 rows=rows.filter(x=>x.id!==r.id);
                 render();
                 msg('per-msg','Ficha de '+r.nombre+' eliminada permanentemente.');
@@ -186,11 +185,12 @@
         if(r)for(const [k,v] of Object.entries(r)){const input=per.elements.namedItem(k);if(input)input.value=v??'';}
         if(r&&!r.inicio)per.elements.paga.value='';
         per.elements.inicio.readOnly=!!r?.inicio;per.elements.moneda.disabled=!!r?.inicio;destino(per,sesion,r);
-        $('per-contract-open').hidden=!r;msg('per-edit-msg','');
+        $('per-contract-open').hidden=!r;$('per-delete').hidden=!r;msg('per-edit-msg','');
         msg('per-note',r&&!r.inicio?'Pago anterior: '+(r.paga??'—')+' '+(r.moneda||'')+' · '+(r.periodo||'').trim():r?.inicio?'Los cambios de tarifa se aplican desde hoy.':'La paga se acumula por día calendario desde el ingreso.');
         $('per-employment-status').value=r?.fin?'ended':'active';estadoLaboral();
         cargarEsquema(r);$('per-editor').showModal();per.elements.nombre.focus();
     }
+    $('per-delete').onclick=()=>{if(editing)borrarTrabajador(editing);};
     $('per-nuevo').onclick=()=>ficha();$('per-search').oninput=tabla;
     per.onsubmit=async e=>{
         e.preventDefault();
