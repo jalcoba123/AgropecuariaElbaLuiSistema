@@ -434,6 +434,8 @@
         #tab-finanzas label {display:grid;gap:.3rem;color:var(--fin-muted);font-size:.82rem;font-weight:650}
         #tab-finanzas :is(input,select) {max-width:100%;min-width:0;color:var(--fin-ink);background:var(--fin-paper);border:1px solid var(--fin-line);border-radius:6px;padding:.5rem .65rem;font:inherit;min-height:40px;box-sizing:border-box}
         .fin-secondary,.fin-edit {background:var(--fin-paper);color:var(--fin-accent);border:1px solid var(--fin-line);border-radius:6px;padding:.45rem .8rem;font-weight:650;cursor:pointer}
+        #tab-personal .rrhh-borrar {color:#b42318;border-color:#f2b7af;background:#fff5f4}
+        body.modo-oscuro #tab-personal .rrhh-borrar {color:#ffb4ab;border-color:#98463e;background:#411d21}
         .fin-edit {min-height:34px;padding:.3rem .6rem}
         #tab-finanzas button:disabled {opacity:.5;cursor:default}
         #tab-finanzas :is(button,input,select,summary):focus-visible {outline:3px solid #38bdf8;outline-offset:2px}
@@ -518,7 +520,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 <script defer src="./detalle-mapa.js?v=1"></script>
 <script defer src="./satelite-finca.js?v=2"></script>
 <script defer src="./potreros.js?v=39"></script>
-    <script defer src="./campo-mod.js?v=26"></script>
+    <script defer src="./campo-mod.js?v=27"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=22">
 <link rel="stylesheet" href="./mapa-campo.css?v=3">
     <script defer src="./ajustes-modulos.js?v=7"></script>
@@ -692,7 +694,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
             <button class="cat-chip" onclick="switchTab('operaciones', this)">🚜 Operaciones & Activos</button>
             <button class="cat-chip" onclick="switchTab('finanzas', this)">💰 Finanzas & Costos</button>
 <button class="cat-chip" onclick="switchTab('personal', this)">👥 Recursos Humanos</button>
-            <button class="cat-chip" onclick="switchTab('potreros', this)">Potreros</button>
+            <button class="cat-chip" onclick="switchTab('potreros', this)">🌱 Potreros</button>
             <button class="cat-chip" onclick="switchTab('documentos', this)">📁 Documentos & Planillas</button>
             <button class="cat-chip" onclick="switchTab('bitacora', this)" style="background: #f0fdf4; border: 1px solid #16a34a; color: #166534;">📜 Bitácora General</button>
         </nav>
@@ -1737,7 +1739,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
  <div class="fin-shell rrhh-shell">
   <div class="fin-heading"><h2>👥 Recursos Humanos</h2><span id="per-scope" class="rrhh-scope"></span></div>
   <section id="fin-trabajadores" class="campo-ui" aria-labelledby="per-title">
-   <div class="fin-section-head rrhh-overview-head"><h3>Resumen de personal y nómina</h3><button type="button" id="per-nuevo" class="erp-btn-primary">+ Nuevo trabajador</button></div>
+   <div class="fin-section-head rrhh-overview-head"><h3>👥 Resumen de personal y nómina</h3><button type="button" id="per-nuevo" class="erp-btn-primary">+ Nuevo trabajador</button></div>
    <div class="erp-kpi-grid fin-kpis campo-kpis rrhh-kpis">
     <div class="erp-kpi-card green"><span class="erp-kpi-label">Trabajadores activos</span><p class="erp-kpi-val" id="per-active">—</p></div>
     <div class="erp-kpi-card"><span class="erp-kpi-label">Trabajadores retirados</span><p class="erp-kpi-val" id="per-retired">—</p></div>

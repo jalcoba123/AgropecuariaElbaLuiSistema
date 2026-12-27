@@ -108,6 +108,8 @@
             const saldo=celda(tr,'Saldo',c.listo?m(c.saldo):'—','campo-money campo-saldo '+(c.saldo>0?'rrhh-amount-due':c.saldo===0?'rrhh-amount-paid':''));if(c.saldo<0)saldo.append(nom.nodo('small','Anticipo'));
             const a=acciones(celda(tr,'Acciones',null,'campo-acciones'));a.append(boton('Editar ficha',()=>ficha(r)));
             if(c.listo&&!r.fin)a.append(boton('Finalizar',()=>finalizar(r)));if(c.listo&&r.fin&&r.fin<=nom.hoy())a.append(boton('Reactivar',()=>reactivar(r)));if(c.listo)a.append(boton('Entregas',()=>abrirCuenta(r),'fin-edit campo-destacado'),boton('Factura',()=>nom.abrir(r,sesion)));
+            const borrar=boton('🗑️ Borrar',()=>borrarTrabajador(r),'fin-edit rrhh-borrar');
+            borrar.setAttribute('aria-label','Borrar permanentemente a '+r.nombre);a.append(borrar);
         }
         if(!body.rows.length)vacia(body,6,!listo?'Cargando trabajadores…':q||filtroPersonal.value!=='todos'?'Sin coincidencias.':'Sin trabajadores registrados en esta finca.');
         for(const [id,k] of [['per-gross','bruto'],['per-paid','entregado'],['per-net','saldo'],['per-due','pendiente']]){
@@ -118,6 +120,39 @@
         msg('per-count',listo?visibles+' de '+rows.length+' trabajadores':'Consultando trabajadores…');
         const finca=sesion?.farm==='Global'?'Consolidado':sesion?.farm==='El Sur'?'Del Sur':sesion?.farm||'';
         msg('per-scope',[finca,'Nómina al '+nom.fecha(hoy)].filter(Boolean).join(' · '));
+    }
+    async function borrarTrabajador(r){
+        const s=sesion;
+        if(!s?.activa()||s.prefix!=='per'||s.borrando)return;
+        const c=nom.calcular(r);
+        const saldo=c.listo?nom.dinero(c.saldo,r.moneda||'USD'):'sin calcular';
+        const identidad=[r.nombre,r.cedula,r.finca==='El Sur'?'Del Sur':r.finca].filter(Boolean).join(' · ');
+        const respuesta=await preguntar('Borrar trabajador permanentemente',
+            identidad+' · Saldo: '+saldo+'. Se eliminarán la ficha, el contrato y el historial de nómina, incluidas las solicitudes y facturas. Los gastos registrados en Finanzas se conservarán. Esta acción no se puede deshacer.',
+            [{name:'confirmacion',label:'Escribe BORRAR para confirmar'}],'Borrar permanentemente');
+        if(!respuesta||!s.activa()||s.borrando)return;
+        if(respuesta.confirmacion.trim().toUpperCase()!=='BORRAR'){
+            msg('per-msg','No se borró la ficha. Debes escribir BORRAR para confirmar.');return;
+        }
+        s.borrando=true;
+        msg('per-msg','Borrando ficha…');
+        try{
+            const api=fb(),ref=api.doc(api.db,s.tabla,r.id);
+            await api.runTransaction(api.db,async tx=>{
+                const snap=await tx.get(ref),actual=snap.exists()?snap.data():null;
+                if(!s.activa()||!actual||actual.finca!==r.finca||!window.registroDeFinca(actual,s.farm)||
+                    actual.nombre!==r.nombre||(actual.revision||0)!==(r.revision||0))
+                    throw Error('La ficha cambió o ya no existe. Revisa la lista antes de volver a intentarlo.');
+                tx.delete(ref);
+            });
+            if(s.activa()){
+                rows=rows.filter(x=>x.id!==r.id);
+                render();
+                msg('per-msg','Ficha de '+r.nombre+' eliminada permanentemente.');
+            }
+        }catch(e){
+            if(s.activa())msg('per-msg',e.code?'No se pudo borrar la ficha. Revisa la conexión y los permisos.':e.message);
+        }finally{s.borrando=false;}
     }
     async function finalizar(r){
         const s=sesion;if(!s?.activa())return;
