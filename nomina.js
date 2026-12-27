@@ -21,8 +21,10 @@
         if(listo)ts.forEach((t,i)=>{
             const desde=Math.max(dia(r.inicio),dia(t.fecha)),hasta=Math.min(ultimo,ts[i+1]?dia(ts[i+1].fecha)-1:ultimo);
             if(desde>hasta||!Number.isFinite(hasta))return;
-            const dias=hasta-desde+1,importe=dias*t.centavos;
-            tramos.push({desde:iso(desde),hasta:iso(hasta),dias,tarifa:t.centavos,importe});bruto+=importe;
+            const dias=hasta-desde+1,plan=window.rrhhVE?.valid(t.planMensual)?t.planMensual:null;
+            const desglose=plan?window.rrhhVE.split(plan,iso(desde),iso(hasta)):null;
+            const importe=desglose?Object.values(desglose).reduce((a,b)=>a+b,0):dias*t.centavos;
+            tramos.push({desde:iso(desde),hasta:iso(hasta),dias,tarifa:t.centavos,importe,...(plan?{desglose,planMensual:plan}: {})});bruto+=importe;
         });
         (r.importes||[]).forEach((x,i)=>{
             if(!Number.isSafeInteger(x.centavos)||x.centavos<=0)return;
@@ -53,7 +55,10 @@
     }
     function resumen(r,corte){
         const c=calcular(r,corte);
-        return {trabajadorId:r.id,nombre:r.nombre,cedula:r.cedula||'',cargo:r.cargo||'',finca:r.finca,moneda:r.moneda||'USD',inicio:r.inicio,corte,bruto:c.bruto,entregado:c.entregado,saldo:c.saldo,tramos:c.tramos,entregas:c.entregas};
+        const previo=corte<(r.reingreso||r.inicio)?(r.periodosLaborales||[]).find(p=>p.inicio<=corte&&p.fin>=corte):null;
+        const extra=window.rrhhVE?.estimate(previo?{...r,reingreso:previo.inicio,fin:previo.fin}:r,corte,tarifas(r));
+        const datosVE=extra?{beneficiosVE:{...extra,pagos:(r.pagosLaborales||[]).filter(p=>p.fecha<=corte)},referenciaVE:r.referenciaVE||null,alimentacionVE:r.alimentacionVE||'No registrada',motivoSalida:r.fin&&r.fin<=corte?r.motivoSalida||'Sin clasificar':''}:{};
+        return {...datosVE,trabajadorId:r.id,nombre:r.nombre,cedula:r.cedula||'',cargo:r.cargo||'',finca:r.finca,moneda:r.moneda||'USD',inicio:r.inicio,corte,bruto:c.bruto,entregado:c.entregado,saldo:c.saldo,tramos:c.tramos,entregas:c.entregas};
     }
     function nodo(tag,text,cl){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cl)el.className=cl;return el;}
     function par(dl,k,v,cl){const d=nodo('div',null,cl);d.append(nodo('dt',k),nodo('dd',v));dl.append(d);}
@@ -77,6 +82,20 @@
         a.append(cab,nodo('h3','Factura de nómina'),datos,
             detalle('Pago acumulado',['Desde','Hasta','Días','Tarifa diaria','Subtotal'],f.tramos.map(t=>[fecha(t.desde),fecha(t.hasta),t.dias,monto(t.tarifa),monto(t.importe)])),
             detalle('Entregas descontadas',['Fecha','Forma de entrega','Concepto','Importe'],f.entregas.map(p=>[fecha(p.fecha),p.metodo||'—',p.concepto,monto(p.importe)])),tot);
+        const ve=window.rrhhVE;
+        if(f.tramos.some(t=>t.desglose)){
+            const lines=f.tramos.flatMap(t=>t.desglose?ve.keys.filter(k=>t.desglose[k]).map(k=>[fecha(t.desde)+' – '+fecha(t.hasta),ve.labels[k],monto(t.desglose[k])]):[[fecha(t.desde)+' – '+fecha(t.hasta),'Tarifa histórica sin desglose',monto(t.importe)]]);
+            tot.before(detalle('Desglose de remuneración salarial',['Período','Concepto','Importe'],lines));
+            tot.before(nodo('p','Importes mensuales prorrateados por días calendario de cada mes. Los bonos habituales forman parte de la remuneración salarial.'));
+        }
+        if(f.beneficiosVE){
+            const b=f.beneficiosVE;
+            if(f.referenciaVE?.tasa)a.append(nodo('p','Tasa BCV de referencia: '+f.referenciaVE.tasa+' Bs/USD · '+fecha(f.referenciaVE.fecha)+' · salario mínimo de referencia: '+f.referenciaVE.minimoBs+' Bs.'));
+            a.append(nodo('p','Alimentación: '+f.alimentacionVE+' · No descontada del salario.'),detalle('Pagos laborales separados del saldo de nómina',['Fecha','Concepto','Referencia','Importe'],b.pagos.map(p=>[fecha(p.fecha),p.tipo,(p.nota||'—')+(p.tasaBCV?' · BCV '+p.tasaBCV+' · '+p.importePago+' '+p.monedaPago:''),monto(p.centavos)])));
+            a.append(nodo('p','Estimación laboral orientativa al corte; no constituye liquidación definitiva. No incluye intereses, utilidades reales ni condiciones especiales.'));
+            a.append(detalle('Prestaciones y otros conceptos (referenciales)',['Concepto','Importe'],[['Garantía estimada',monto(b.garantia)],['Cálculo retroactivo estimado',monto(b.retro)],['Prestaciones estimadas (mayor valor)',monto(b.prestaciones)],['Pagos de prestaciones registrados',monto(b.acreditado)],['Prestaciones pendientes estimadas',monto(b.pendientePrestaciones)],['Utilidades mínimas ejercicio actual',monto(b.utilidades)],['Vacaciones estimadas',monto(b.vacaciones)],['Bono vacacional estimado',monto(b.bonoVacacional)],['Pago anual adicional de referencia',monto(b.anual)]]));
+            if(f.motivoSalida){const ref=Math.max(0,f.saldo)+b.pendientePrestaciones+Math.max(0,b.utilidades-b.utilidadesPagadas)+Math.max(0,b.vacaciones-b.vacacionesPagadas)+Math.max(0,b.bonoVacacional-b.bonoPagado);a.append(nodo('p','Motivo de salida: '+f.motivoSalida+' · Liquidación orientativa: '+monto(ref)+' · Excluye intereses, indemnización y utilidades anteriores. Requiere revisión.'));}
+        }
         return a;
     }
     const modal=$('nom-dialog'),corte=$('nom-cut'),hist=$('nom-history');
@@ -166,5 +185,5 @@
         vista.r=r;if(!hist.value&&!vista.guardando)pintar();
     }
     window.saldoTrabajador=r=>calcular(r).saldo;
-    window.nominaCampo={hoy,fecha,dinero,tarifas,calcular,aplicarEntrega,abrir,actualizar,par,nodo};
+    window.nominaCampo={hoy,fecha,dinero,tarifas,calcular,aplicarEntrega,abrir,actualizar,par,nodo,resumen};
 })();

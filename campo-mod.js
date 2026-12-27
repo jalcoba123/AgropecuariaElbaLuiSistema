@@ -12,14 +12,21 @@
     function destino(form,s,r){
         const el=form.elements.finca;el.parentElement.hidden=s.farm!=='Global';el.disabled=s.farm!=='Global'||!!r;el.required=!el.disabled;el.value=r?.finca||(s.farm==='Global'?'':s.farm);
     }
-    const rrhh=document.createElement('fieldset');rrhh.className='fin-fields rrhh-form-section';rrhh.innerHTML='<legend>Remuneración mensual · Venezuela</legend><label class="rrhh-check"><input type="checkbox" id="rrhh-plan" aria-controls="rrhh-plan-fields"> Usar esquema mensual en USD</label><div class="fin-fields" id="rrhh-plan-fields" hidden><label>Base mensual Bs.<input id="rrhh-base" type="number" min="0" step=".01" value="130"></label><label>Alimentación USD<input id="rrhh-food" type="number" min="0" step=".01" value="0"></label><label>Bonos salariales USD<input id="rrhh-bonus" type="number" min="0" step=".01" value="0"></label><label>Otros complementos USD<input id="rrhh-other" type="number" min="0" step=".01" value="0"></label><label>Objetivo mensual USD<input id="rrhh-target" type="number" min="0" step=".01" value="240"></label><label>Tasa BCV de referencia<input id="rrhh-rate" type="number" min=".000001" step="any"></label><button type="button" id="rrhh-quote" class="fin-secondary">Consultar BCV</button><p id="rrhh-preview" role="status"></p></div>';per.querySelector('.rrhh-compensation').after(rrhh);
-    const fields=['base','food','bonus','other','target','rate'];
-    function esquema(){return Object.fromEntries(fields.map(k=>[k,Number($('rrhh-'+k).value)]));}
-    function preview(){const v=esquema(),total=v.rate>0?v.base/v.rate+v.food+v.bonus+v.other:0;$('rrhh-preview').textContent=v.rate>0?'Total mensual: '+total.toFixed(2)+' USD · '+(total>=v.target?'Alcanza objetivo':'Por debajo del objetivo')+' · Referencia diaria: '+(total/30).toFixed(2)+' USD':'Indica tasa BCV para calcular.';return total;}
-    function mostrarPlan(){const activo=$('rrhh-plan').checked;$('rrhh-plan-fields').hidden=!activo;preview();}
+    const ve=window.rrhhVE;
+    const rrhh=document.createElement('fieldset');rrhh.className='fin-fields rrhh-form-section';
+    rrhh.innerHTML='<legend>Remuneración mensual · Venezuela</legend><label class="rrhh-check fin-wide"><input type="checkbox" id="rrhh-plan"> Aplicar esquema mensual en USD</label><div class="fin-fields fin-wide" id="rrhh-plan-fields" hidden><label>Modelo<select id="rrhh-template"><option value="">Personalizado</option><option value="150">Trabajador · $150</option><option value="180">Encargado · $180</option></select></label>'+ve.keys.map(k=>'<label>'+ve.labels[k]+' (USD)<input id="rrhh-'+k+'" type="number" min="0" step=".01"></label>').join('')+'<label>Tasa BCV (Bs/USD)<input id="rrhh-rate" type="number" min=".000001" step="any"></label><label>Fecha de tasa<input id="rrhh-rate-date" type="date"></label><button type="button" id="rrhh-quote" class="fin-secondary">Consultar BCV</button><label>Salario mínimo de referencia (Bs)<input id="rrhh-min" type="number" min="0" step=".01" value="130"></label><p class="campo-muted fin-wide">Referencia editable; verifica decreto vigente. Los bonos habituales son salariales. Alimentación y prestaciones van aparte.</p><p id="rrhh-preview" class="fin-wide" role="status"></p></div><label class="fin-wide">Alimentación del trabajador<select id="rrhh-food-mode"><option>No registrada</option><option>Mercado/comedor colectivo de la finca (por verificar)</option><option>Beneficio individual (por verificar)</option></select></label><label class="fin-wide" id="rrhh-exit-wrap" hidden>Motivo de salida<select id="rrhh-exit"><option>Sin clasificar</option><option>Renuncia voluntaria</option><option>Abandono alegado / por verificar</option><option>Conflicto laboral / por verificar</option><option>Despido / por revisar</option><option>Mutuo acuerdo / por revisar</option><option>Otro</option></select></label>';per.querySelector('.rrhh-compensation').after(rrhh);
+    function esquema(){return Object.fromEntries(ve.keys.map(k=>[k,ve.money($('rrhh-'+k).value)]));}
+    function preview(){const plan=esquema(),total=ve.total(plan)/100,rate=Number($('rrhh-rate').value),min=Number($('rrhh-min').value);
+        $('rrhh-preview').textContent='Total salarial mensual: $'+total.toFixed(2)+(rate>0?' · Bs. '+(total*rate).toFixed(2)+' · '+(total*rate>=min?'Supera referencia salarial':'Inferior a referencia salarial'):' · Tasa no indicada')+'. No acredita cumplimiento integral.';
+        if($('rrhh-plan').checked)per.elements.paga.value=(total/30).toFixed(2);return total;}
+    function mostrarPlan(){const activo=$('rrhh-plan').checked;$('rrhh-plan-fields').hidden=!activo;per.elements.paga.readOnly=activo;preview();}
+    $('rrhh-template').onchange=()=>{const v=$('rrhh-template').value;if(!v)return;for(const [k,n] of Object.entries({base:100,productividad:30,asistencia:20,responsabilidad:v==='180'?30:0,otros:0}))$('rrhh-'+k).value=n;mostrarPlan();};
     rrhh.addEventListener('input',mostrarPlan);
-    $('rrhh-quote').onclick=async()=>{try{const q=(await window.consultarTasas()).find(x=>x.name==='USD BCV');if(!q?.value)throw Error();$('rrhh-rate').value=q.value;preview();}catch{$('rrhh-preview').textContent='No se pudo consultar BCV.';}};
-    function cargarEsquema(r){$('rrhh-plan').checked=!!r?.remuneracionVE;const v=r?.remuneracionVE||{base:130,food:0,bonus:0,other:0,target:240,rate:0};for(const k of fields)$('rrhh-'+k).value=v[k]??'';mostrarPlan();}
+    $('rrhh-quote').onclick=async()=>{try{const q=(await window.consultarTasas()).find(x=>x.name==='USD BCV');if(!q?.value||!q.date)throw Error();$('rrhh-rate').value=q.value;$('rrhh-rate-date').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Caracas'}).format(new Date(q.date));preview();}catch{$('rrhh-preview').textContent='No se pudo consultar BCV.';}};
+    function cargarEsquema(r){const t=r?nom.tarifas(r).at(-1):null,p=t?.planMensual;const encargado=/encargad/i.test(r?.cargo||'');$('rrhh-plan').checked=!!p||!r;$('rrhh-template').value=p?'':encargado?'180':'150';
+        const v=p||{base:10000,productividad:3000,asistencia:2000,responsabilidad:encargado?3000:0,otros:0};for(const k of ve.keys)$('rrhh-'+k).value=v[k]/100;
+        $('rrhh-rate').value=r?.referenciaVE?.tasa||'';$('rrhh-rate-date').value=r?.referenciaVE?.fecha||'';$('rrhh-min').value=r?.referenciaVE?.minimoBs??130;
+        $('rrhh-food-mode').value=r?.alimentacionVE||'No registrada';$('rrhh-exit').value=r?.motivoSalida||'Sin clasificar';mostrarPlan();}
     const action=$('rrhh-action-dialog'),actionForm=$('rrhh-action-form');
     $('rrhh-action-cancel').onclick=()=>action.close('cancel');
     function preguntar(titulo,mensaje='',campos=[],aceptar='Confirmar'){
@@ -103,11 +110,11 @@
             if(r.inicio)nombre.append(nom.nodo('small','Ingreso: '+nom.fecha(r.inicio)));
             if(r.periodosLaborales?.length)nombre.append(nom.nodo('small','Períodos anteriores: '+r.periodosLaborales.map(p=>nom.fecha(p.inicio)+' – '+nom.fecha(p.fin)).join(' · ')));if(!c.listo)nombre.append(nom.nodo('small','Completa la tarifa diaria y la fecha de ingreso.'));
             const tarifa=nom.tarifas(r).filter(t=>t.fecha<=hoy).at(-1)||nom.tarifas(r)[0];
-            celda(tr,'Por día',c.listo&&tarifa?m(tarifa.centavos):'—','campo-money');
+            const tdTarifa=celda(tr,'Por día',c.listo&&tarifa?m(tarifa.centavos):'—','campo-money');if(tarifa?.planMensual)tdTarifa.append(nom.nodo('small',m(ve.total(tarifa.planMensual))+' / mes'));
             celda(tr,'Acumulado',c.listo?m(c.bruto):'—','campo-money');celda(tr,'Entregado',c.listo?m(c.entregado):'—','campo-money');
             const saldo=celda(tr,'Saldo',c.listo?m(c.saldo):'—','campo-money campo-saldo '+(c.saldo>0?'rrhh-amount-due':c.saldo===0?'rrhh-amount-paid':''));if(c.saldo<0)saldo.append(nom.nodo('small','Anticipo'));
             const a=acciones(celda(tr,'Acciones',null,'campo-acciones'));a.append(boton('Editar ficha',()=>ficha(r)));
-            if(c.listo&&!r.fin)a.append(boton('Finalizar',()=>finalizar(r)));if(c.listo&&r.fin&&r.fin<=nom.hoy())a.append(boton('Reactivar',()=>reactivar(r)));if(c.listo)a.append(boton('Entregas',()=>abrirCuenta(r),'fin-edit campo-destacado'),boton('Factura',()=>nom.abrir(r,sesion)));
+            if(c.listo&&!r.fin)a.append(boton('Finalizar',()=>finalizar(r)));if(c.listo&&r.fin&&r.fin<=nom.hoy())a.append(boton('Reactivar',()=>reactivar(r)));if(c.listo)a.append(boton('Entregas',()=>abrirCuenta(r),'fin-edit campo-destacado'),boton('Factura',()=>nom.abrir(r,sesion)),boton('Prestaciones',()=>abrirBeneficios(r)));
         }
         if(!body.rows.length)vacia(body,6,!listo?'Cargando trabajadores…':q||filtroPersonal.value!=='todos'?'Sin coincidencias.':'Sin trabajadores registrados en esta finca.');
         for(const [id,k] of [['per-gross','bruto'],['per-paid','entregado'],['per-net','saldo'],['per-due','pendiente']]){
@@ -155,12 +162,12 @@
     }
     async function finalizar(r){
         const s=sesion;if(!s?.activa())return;
-        const datos=await preguntar('Finalizar período laboral',r.nombre,[{label:'Último día trabajado',name:'fecha',type:'date',value:nom.hoy(),min:r.reingreso||r.inicio,max:nom.hoy()}],'Continuar');
+        const datos=await preguntar('Finalizar período laboral',r.nombre,[{label:'Último día trabajado',name:'fecha',type:'date',value:nom.hoy(),min:r.reingreso||r.inicio,max:nom.hoy()},{label:'Motivo (renuncia, conflicto, abandono alegado, despido u otro)',name:'motivo',maxLength:120}],'Continuar');
         const fin=datos?.fecha;if(!fin||!s.activa())return;
         if(!/^\d{4}-\d{2}-\d{2}$/.test(fin)||!Number.isFinite(Date.parse(fin))||fin<r.inicio||fin>nom.hoy()||(r.reingreso&&fin<r.reingreso)){msg('per-msg','Fecha de salida inválida.');return;}
         const c=nom.calcular({...r,fin});
         if(!await confirmarRRHH('Confirmar salida',r.nombre+' · '+nom.fecha(fin)+'\nSaldo: '+nom.dinero(c.saldo,r.moneda||'USD')+'. El saldo pendiente se conserva.','Finalizar período')||!s.activa())return;
-        try{const actualizado=await s.guardar(r,{fin});if(s.activa()){msg('per-msg','Período finalizado. No se acumulará más salario.');if(c.saldo>0)abrirCuenta(actualizado);}}catch(e){if(s.activa())msg('per-msg',error(e));}
+        try{const actualizado=await s.guardar(r,{fin,motivoSalida:datos.motivo});if(s.activa()){msg('per-msg','Período finalizado. No se acumulará más salario.');if(c.saldo>0)abrirCuenta(actualizado);}}catch(e){if(s.activa())msg('per-msg',error(e));}
     }
     async function reactivar(r){
         const s=sesion;if(!s?.activa()||!r.fin)return;
@@ -173,11 +180,11 @@
         if(!/^\d{4}-\d{2}-\d{2}$/.test(inicio)||!Number.isFinite(Date.parse(inicio))||inicio<=r.fin||inicio>nom.hoy()){msg('per-msg','El reingreso debe ser posterior a la salida y no futuro.');return;}
         const centavos=Math.round(Number(valor)*100);if(!valor.trim()||!Number.isSafeInteger(centavos)||centavos<0){msg('per-msg','Tarifa inválida.');return;}
         const siguiente=new Date(Date.parse(r.fin+'T00:00:00Z')+86400000).toISOString().slice(0,10);
-        const tarifas=ts.filter(t=>t.fecha<=r.fin);if(siguiente<inicio)tarifas.push({fecha:siguiente,centavos:0});tarifas.push({fecha:inicio,centavos});
-        const periodos=[...(r.periodosLaborales||[]),{inicio:r.reingreso||r.inicio,fin:r.fin}];
-        try{await s.guardar(r,{fin:'',reingreso:inicio,periodosLaborales:periodos,tarifas,paga:String(centavos/100)});if(s.activa())msg('per-msg','Trabajador reactivado sin acumular salario durante su ausencia.');}catch(e){if(s.activa())msg('per-msg',error(e));}
+        const tarifas=ts.filter(t=>t.fecha<=r.fin);if(siguiente<inicio)tarifas.push({fecha:siguiente,centavos:0});tarifas.push({fecha:inicio,centavos,...(centavos===ultima.centavos&&ultima.planMensual?{planMensual:ultima.planMensual}:{})});
+        const periodos=[...(r.periodosLaborales||[]),{inicio:r.reingreso||r.inicio,fin:r.fin,motivoSalida:r.motivoSalida||'Sin clasificar'}];
+        try{await s.guardar(r,{fin:'',motivoSalida:'',reingreso:inicio,periodosLaborales:periodos,tarifas,paga:String(centavos/100)});if(s.activa())msg('per-msg','Trabajador reactivado sin acumular salario durante su ausencia.');}catch(e){if(s.activa())msg('per-msg',error(e));}
     }
-    function estadoLaboral(){const ended=$('per-employment-status').value==='ended';$('per-end-field').hidden=!ended;per.elements.fin.disabled=!ended;per.elements.fin.required=ended;}
+    function estadoLaboral(){const ended=$('per-employment-status').value==='ended';$('rrhh-exit-wrap').hidden=!ended;$('per-end-field').hidden=!ended;per.elements.fin.disabled=!ended;per.elements.fin.required=ended;}
     $('per-employment-status').onchange=estadoLaboral;
     function ficha(r=null){
         if(!sesion?.activa())return;
@@ -201,18 +208,62 @@
         v.fin=$('per-employment-status').value==='ended'?v.fin:'';
         if(r?.fin&&!v.fin){msg('per-edit-msg','Usa Reactivar desde la tabla para registrar el reingreso sin acumular salario durante la ausencia.');return;}
         if(v.fin&&v.fin<(r?.reingreso||v.inicio)){msg('per-edit-msg','La salida debe ser igual o posterior al ingreso.');return;}
-        let remuneracionVE=r?.remuneracionVE||null;
-        if($('rrhh-plan').checked){const plan=esquema();if((r?.inicio&&r.moneda!=='USD')||!(plan.rate>0)||fields.some(k=>!Number.isFinite(plan[k])||plan[k]<0)){msg('per-edit-msg','El esquema requiere cuenta USD y tasa válida.');return;}const total=preview();if(!await confirmarRRHH('Aplicar remuneración mensual','Total: '+total.toFixed(2)+' USD mensuales. Se usará como tarifa diaria de referencia desde la fecha de vigencia.','Aplicar remuneración')||!s.activa())return;v.moneda='USD';v.paga=(total/30).toFixed(2);remuneracionVE={...plan,total,fecha:nom.hoy()};}
-        const tarifas=r?nom.tarifas(r):[],centavos=Math.round(Number(v.paga)*100);
+        const activo=$('rrhh-plan').checked,plan=activo?esquema():null;
+        const tasa=Number($('rrhh-rate').value),fechaTasa=$('rrhh-rate-date').value,minimoBs=Number($('rrhh-min').value);
+        if(activo&&(!ve.valid(plan)||ve.total(plan)<=0||v.moneda!=='USD'||(tasa>0&&!fechaTasa)||fechaTasa>nom.hoy()||!Number.isFinite(minimoBs)||minimoBs<0)){msg('per-edit-msg','Revisa los importes, moneda USD y fecha de tasa.');return;}
+        if(activo)v.paga=(ve.total(plan)/3000).toFixed(2);
+        const tarifas=r?nom.tarifas(r):[],centavos=Math.round(Number(v.paga)*100),ultima=tarifas.at(-1);
         if(!Number.isSafeInteger(centavos)||centavos<0){msg('per-edit-msg','Revisa la tarifa diaria.');return;}
-        if(!tarifas.length)tarifas.push({fecha:v.inicio,centavos});
-        else if(tarifas.at(-1).centavos!==centavos){
-            const f=v.inicio>nom.hoy()?v.inicio:nom.hoy();if(tarifas.at(-1).fecha===f)tarifas.pop();tarifas.push({fecha:f,centavos});
-        }
+        const cambio=!ultima||ultima.centavos!==centavos||(!!ultima.planMensual!==!!plan||!!plan&&ve.keys.some(k=>ultima.planMensual?.[k]!==plan[k]));
+        if(cambio&&r?.fin){msg('per-edit-msg','No cambies la tarifa de un período finalizado. Usa Reactivar para un período nuevo.');return;}
+        const f=!tarifas.length?v.inicio:v.inicio>nom.hoy()?v.inicio:nom.hoy();
+        if(cambio&&activo&&!await confirmarRRHH('Aplicar remuneración mensual','Total salarial $'+(ve.total(plan)/100).toFixed(2)+' · Vigencia '+nom.fecha(f)+'. No se recalculan días anteriores a la vigencia.','Aplicar')||!s.activa())return;
+        if(cambio){if(ultima?.fecha===f)tarifas.pop();tarifas.push({fecha:f,centavos,...(plan?{planMensual:plan}:{})});}
+        const referenciaVE=activo?{tasa:tasa>0?tasa:null,fecha:fechaTasa||null,minimoBs}:r?.referenciaVE||null;
+        const motivoSalida=v.fin?$('rrhh-exit').value:'',alimentacionVE=$('rrhh-food-mode').value;
         btn.disabled=true;
-        try{await s.guardar(r,{...v,periodo:'Diario',tarifas,remuneracionVE});if(s.activa()&&editing===r){$('per-editor').close();msg('per-msg','Ficha guardada.');}}
+        try{await s.guardar(r,{...v,periodo:'Diario',tarifas,referenciaVE,motivoSalida,alimentacionVE});if(s.activa()&&editing===r){$('per-editor').close();msg('per-msg','Ficha guardada.');}}
         catch(err){if(s.activa())msg('per-edit-msg',error(err));}finally{btn.disabled=false;}
     };
+    const ben=document.createElement('dialog');ben.className='fin-dialog campo-wide rrhh-modal';ben.id='rrhh-beneficios';
+    ben.innerHTML='<div class="rrhh-modal-head"><div><small>Venezuela · LOTTT</small><h3>Prestaciones y beneficios</h3></div><button type="button" class="fin-secondary" id="ben-close">Cerrar</button></div><p id="ben-person"></p><div id="ben-summary"></div><p class="campo-muted">Estimaciones por período laboral con tarifas disponibles. Arts. 122, 131, 142–144, 190, 192, 196 LOTTT. No incluyen intereses, utilidad real, días disfrutados, incidencias ni regímenes especiales. Verificar antes de liquidar.</p><form id="ben-form" class="rrhh-panel"><h4>Registrar pago real / depósito</h4><div class="fin-fields"><label>Concepto<select name="tipo">'+ve.tipos.map(t=>'<option>'+t+'</option>').join('')+'</select></label><label>Período laboral<select name="periodo"></select></label><label>Importe en moneda de cuenta<input name="monto" type="number" min=".01" step=".01" required></label><label>Fecha de pago<input name="fecha" type="date" required></label><label>Ejercicio de utilidades / año<input name="ejercicio" type="number" min="1900" max="2100" required></label><label>Forma de pago<select name="metodo"><option>Transferencia</option><option>Efectivo</option><option>Pago móvil</option><option>Otro</option></select></label><label>Moneda pagada<select name="monedaPago"><option>USD</option><option>VES</option></select></label><label>BCV Bs/USD (si aplica)<input name="tasa" type="number" min=".000001" step="any"></label><label class="fin-wide">Referencia / soporte y observaciones<input name="nota" required maxlength="250"></label></div><p class="campo-muted">El pago anual adicional no reduce prestaciones. Clasifica como garantía, anticipo o liquidación solo con documentación válida; anticipos sujetos al art. 144. No registrar otra vez pagos ya incluidos en Finanzas.</p><button class="erp-btn-primary" type="submit">Registrar y contabilizar</button></form><h4>Historial laboral</h4><div id="ben-history"></div><p id="ben-msg" role="status"></p><button type="button" id="ben-receipt" class="fin-secondary">Ver recibo / PDF</button>';
+    document.body.append(ben);
+    let benRow=null;const bf=$('ben-form');$('ben-close').onclick=()=>ben.close();$('ben-receipt').onclick=()=>{if(benRow)nom.abrir(benRow,sesion);};
+    function abrirBeneficios(r){benRow=r;bf.reset();bf.elements.fecha.value=nom.hoy();bf.elements.fecha.max=nom.hoy();bf.elements.ejercicio.value=nom.hoy().slice(0,4);bf.elements.monedaPago.value=r.moneda||'USD';bf.elements.periodo.replaceChildren(...[...(r.periodosLaborales||[]).map(p=>p.inicio),r.reingreso||r.inicio].filter(Boolean).map(p=>new Option(nom.fecha(p),p)));bf.elements.periodo.value=r.reingreso||r.inicio;msg('ben-msg','');pintarBeneficios(r);ben.showModal();}
+    function pintarBeneficios(r){benRow=r;const periodo=bf.elements.periodo.value,anterior=(r.periodosLaborales||[]).find(p=>p.inicio===periodo),base=anterior?{...r,reingreso:anterior.inicio,fin:anterior.fin}:r;
+        const b=ve.estimate(base,nom.hoy(),nom.tarifas(r)),m=x=>nom.dinero(x,r.moneda||'USD');msg('ben-person',r.nombre+' · '+r.finca+' · '+(base.motivoSalida||'Período laboral')+' · '+nom.fecha(periodo));
+        const root=$('ben-summary');root.replaceChildren();if(b){const dl=nom.nodo('dl',null,'campo-balances rrhh-balances');for(const [k,v] of [['Salario mensual ref.',b.mensual],['Garantía estimada',b.garantia],['Retroactivo estimado',b.retro],['Prestaciones estimadas (mayor valor)',b.prestaciones],['Pagos documentados registrados',b.acreditado],['Pendiente estimado prestaciones',b.pendientePrestaciones],['Utilidades mínimas ejercicio actual',b.utilidades],['Utilidades pagadas del ejercicio',b.utilidadesPagadas],['Vacaciones estimadas',b.vacaciones],['Vacaciones pagadas',b.vacacionesPagadas],['Bono vacacional estimado',b.bonoVacacional],['Bono vacacional pagado',b.bonoPagado],['Mes adicional referencial',b.anual],['Pagos extra anuales registrados',b.anualPagado],['Saldo salarial (todos los períodos)',nom.calcular(r).saldo]])nom.par(dl,k,m(v));root.append(dl);if(base.fin&&base.fin<=nom.hoy()){const ref=Math.max(0,nom.calcular(r).saldo)+b.pendientePrestaciones+Math.max(0,b.utilidades-b.utilidadesPagadas)+Math.max(0,b.vacaciones-b.vacacionesPagadas)+Math.max(0,b.bonoVacacional-b.bonoPagado);root.append(nom.nodo('p','Liquidación orientativa (sin intereses, indemnización ni utilidades anteriores): '+m(ref)+' · No autoriza pago definitivo.'));}}
+        const list=$('ben-history');list.replaceChildren();for(const p of [...(r.pagosLaborales||[])].sort((a,b)=>b.fecha.localeCompare(a.fecha)))list.append(nom.nodo('p',nom.fecha(p.fecha)+' · '+p.tipo+' · '+m(p.centavos)+' · '+nom.fecha(p.periodo)+' · '+p.nota));if(!list.children.length)list.append(nom.nodo('p','Sin pagos laborales separados.'));}
+    bf.elements.periodo.onchange=()=>{if(benRow)pintarBeneficios(benRow);};
+    bf.onsubmit=async e=>{e.preventDefault();const r=benRow,s=sesion,btn=e.submitter;if(!r||!s?.activa()||btn.disabled)return;const v=Object.fromEntries(new FormData(bf)),centavos=ve.money(v.monto),moneda=r.moneda||'USD';let tasa=Number(v.tasa),fuenteTasa='Tasa registrada por usuario',fechaTasa=v.fecha;
+        if(!ve.tipos.includes(v.tipo)||!Number.isSafeInteger(centavos)||centavos<=0||v.fecha>nom.hoy()||v.fecha<v.periodo||!v.nota.trim())return msg('ben-msg','Revisa importe, fecha y soporte.');
+        const requiereTasa=moneda==='VES'||v.monedaPago==='VES';btn.disabled=true;
+        try{if(requiereTasa&&!(tasa>0)&&v.fecha===nom.hoy()){const q=(await window.consultarTasas()).find(x=>x.name==='USD BCV');if(q?.value&&q.date){tasa=q.value;fechaTasa=q.date;fuenteTasa=q.source||'BCV';}}
+        if(requiereTasa&&(!Number.isFinite(tasa)||tasa<=0))throw Error('Indica tasa BCV para la fecha del pago.');
+        const usd=moneda==='VES'?Math.round(centavos/tasa):centavos,importePago=v.monedaPago==='VES'?moneda==='VES'?centavos:Math.round(centavos*tasa):usd;if(!Number.isSafeInteger(usd)||usd<=0||!Number.isSafeInteger(importePago)||importePago<=0)throw Error('Conversión inválida.');
+        if(!await confirmarRRHH('Registrar pago laboral',v.tipo+' · '+nom.dinero(centavos,moneda)+' · Pago '+nom.dinero(importePago,v.monedaPago)+' · Egreso USD '+(usd/100).toFixed(2)+'. No modifica el saldo salarial.','Registrar')||!s.activa())return;
+        const api=fb(),id=api.doc(api.collection(api.db,'personal_finca')).id,mid='laboral-'+r.id+'-'+id;
+        const p={id,tipo:v.tipo,centavos,fecha:v.fecha,periodo:v.periodo,ejercicio:v.ejercicio,metodo:v.metodo,nota:v.nota,monedaPago:v.monedaPago,importePago:importePago/100,movimientoId:mid,...(requiereTasa?{tasaBCV:tasa,fechaTasa,fuenteTasa}:{})};
+        const datos={fecha:v.fecha,tipo:'Egreso',centro:'Nómina fija',categoria:'Personal',subcategoria:v.tipo,concepto:v.tipo+' · '+r.nombre+' · '+v.nota,monto:usd/100,moneda:'USD',metodoPago:v.metodo,monedaCuenta:moneda,importeCuenta:centavos/100,monedaPago:v.monedaPago,importePago:importePago/100,pagoLaboralId:id,...(requiereTasa?{tasaBCV:tasa,fechaTasa,fuenteTasa}:{})};
+        const nuevo=await s.guardar(r,{pagosLaborales:[...(r.pagosLaborales||[]),p]},{id:mid,nuevo:true,datos});if(s.activa()&&ben.open){pintarBeneficios(nuevo);bf.elements.monto.value='';bf.elements.nota.value='';msg('ben-msg','Pago guardado y contabilizado.');}
+        }catch(e){msg('ben-msg',error(e));}finally{btn.disabled=false;}
+    };
+    const foodBtn=boton('🍽️ Mercado de finca',()=>mercado(),'fin-secondary');$('per-finance').after(foodBtn);
+    async function mercado(){const s=sesion;if(!s?.activa()||s.mercado)return;
+        const v=await preguntar('Alimentación colectiva','Registra el costo real del mercado una sola vez por finca. No es salario ni acredita automáticamente el cestaticket.',[
+            ...(s.farm==='Global'?[{name:'finca',label:'Finca (Agua Clara o El Sur)'}]:[]),
+            {name:'fecha',label:'Fecha de compra',type:'date',value:nom.hoy(),max:nom.hoy()},
+            {name:'monto',label:'Costo equivalente en USD',type:'number',min:'.01',step:'.01'},
+            {name:'beneficiarios',label:'Número de trabajadores beneficiados',type:'number',min:1,step:1},
+            {name:'metodo',label:'Forma de pago',value:'Transferencia'},
+            {name:'nota',label:'Factura / referencia, período y detalle',maxLength:250}
+        ],'Revisar');if(!v||!s.activa())return;
+        const finca=s.farm==='Global'?v.finca.trim():s.farm,monto=Number(v.monto),cantidad=Number(v.beneficiarios);
+        if(!['Agua Clara','El Sur','Pruebas'].includes(finca)||!window.registroDeFinca({finca,isTest:finca==='Pruebas'},s.farm)||!Number.isFinite(monto)||monto<=0||!Number.isSafeInteger(cantidad)||cantidad<1||v.fecha>nom.hoy())return msg('per-msg','Revisa datos del mercado.');
+        s.mercado=true;try{if(!await confirmarRRHH('Contabilizar mercado',finca+' · $'+monto.toFixed(2)+' · '+cantidad+' trabajadores · No registrar nuevamente en Finanzas.','Registrar gasto')||!s.activa())return;
+            const api=fb();await api.addDoc(api.collection(api.db,'finanzas_movimientos'),{fecha:v.fecha,tipo:'Egreso',centro:'Nómina fija',categoria:'Personal',subcategoria:'Alimentación colectiva',concepto:'Mercado de finca · '+v.nota,monto,moneda:'USD',metodoPago:v.metodo,finca,isTest:finca==='Pruebas',origen:'RRHH',beneficiarios:cantidad,referenciaPorPersona:monto/cantidad,creadoEn:api.serverTimestamp()});window.cargarFinanzas?.();msg('per-msg','Mercado registrado en Finanzas. Referencia por persona: $'+(monto/cantidad).toFixed(2)+'.');
+        }catch(e){msg('per-msg',error(e));}finally{s.mercado=false;}
+    }
     function modoPago(){
         const entrega=pay.elements.tipo.value==='Entregado';$('pay-method').hidden=!entrega;pay.elements.metodo.required=entrega;
         $('pay-save').disabled=pagando;$('pay-save').textContent=entrega?'Registrar entrega':'Registrar solicitud';$('pay-settle').disabled=pagando;
@@ -347,7 +398,7 @@ function openContract(row){
         tabla();if(payRow&&$('pay-dialog').open){const r=rows.find(x=>x.id===payRow.id);if(r)cuenta(r);else $('pay-dialog').close();}nom.actualizar(rows);
     }
     function cerrar(){
-        if(stop)stop();stop=null;sesion=null;rows=[];listo=false;pastos.cerrar();
+        if(ben.open)ben.close();benRow=null;if(stop)stop();stop=null;sesion=null;rows=[];listo=false;pastos.cerrar();
         if(confirmando&&$('pago-dialog').open)$('pago-dialog').close();confirmando=false;pagando=false;
         for(const id of ['rrhh-action-dialog','per-dialog','nom-dialog','pay-dialog','per-editor'])if($(id).open)$(id).close('cancel');
         [per,pay,contract].forEach(f=>f.reset());editing=null;payRow=null;contractRow=null;msg('per-msg','');
