@@ -174,7 +174,7 @@ function drawAnimals(){
     $('cg-num').textContent=draft.animales.length+' animales';const body=$('cg-animal-body');body.replaceChildren();
     draft.animales.forEach((a,i)=>{
         const tr=body.insertRow(),make=(key,kind,opts)=>{const td=tr.insertCell();if(!editable&&key!=='pesoCompra'){td.textContent=a[key]||'—';return}
-            const e=document.createElement(kind);if(kind==='select')e.innerHTML=opciones(opts,a[key]);else{e.value=a[key]??'';if(key==='pesoCompra'){e.type='number';e.min='0.1';e.step='0.1';e.placeholder='—'}else e.placeholder=key==='arete'?'Sin arete':'Opcional'}
+            const e=document.createElement(kind);if(kind==='select')e.innerHTML=opciones(opts,a[key]);else{e.value=key==='pesoCompra'?(a[key]||''):(a[key]??'');if(key==='pesoCompra'){e.type='number';e.min='0.1';e.step='0.1';e.placeholder='—'}else e.placeholder=key==='arete'?'Sin arete':'Opcional'}
             e.setAttribute('aria-label',key+' animal '+(i+1));e.oninput=()=>{a[key]=e.value;preview()};td.append(e)};
         make('arete','input');make('chipRfid','input');make('categoria','select',categories);make('lote','select',window.lotesDeFinca?.($('cg-form').elements.finca.value)||['General']);make('pesoCompra','input');
         tr.insertCell().dataset.cost=String(i);
