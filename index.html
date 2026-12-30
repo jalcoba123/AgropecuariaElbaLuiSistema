@@ -419,6 +419,24 @@
     
         #tab-finanzas,#tab-personal { --fin-paper:#fff; --fin-soft:#f6f9fb; --fin-ink:#172e42; --fin-muted:#506576; --fin-line:#d8e2e8; --fin-accent:#0369a1; }
         body.modo-oscuro #tab-finanzas,body.modo-oscuro #tab-personal { --fin-paper:#111827; --fin-soft:#192439; --fin-ink:#eef5ff; --fin-muted:#bfccda; --fin-line:#39465b; --fin-accent:#7dd3fc; }
+        /* Agronomía: fichas de siembra y superficie en hectáreas. */
+        #tab-palma{--fin-paper:#fff;--fin-soft:#f6f9fb;--fin-ink:#172e42;--fin-muted:#506576;--fin-line:#d8e2e8;--fin-accent:#0369a1}
+        body.modo-oscuro #tab-palma{--fin-paper:#111827;--fin-soft:#192439;--fin-ink:#eef5ff;--fin-muted:#bfccda;--fin-line:#39465b;--fin-accent:#7dd3fc}
+        #tab-palma [hidden]{display:none!important}
+        #tab-palma .agp-shell{padding:clamp(12px,2.4vw,25px)}
+        #tab-palma .fin-cap-summary{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+        #tab-palma .fin-cap-summary article{padding:.8rem}
+        #tab-palma .fin-nav{margin:1rem 0}
+        #tab-palma .agp-overview{padding:1rem;border:1px solid var(--fin-line);border-radius:8px;background:var(--fin-soft)}
+        #tab-palma label{display:grid;gap:.35rem;color:var(--fin-muted);font-size:.85rem;font-weight:650}
+        #tab-palma :is(input,select,textarea){min-width:0;max-width:100%;padding:.55rem;border:1px solid var(--fin-line);background:var(--fin-paper);color:var(--fin-ink);border-radius:6px;min-height:40px;font:inherit;box-sizing:border-box}
+        #tab-palma .fin-toolbar label{flex:1;min-width:150px}.agp-actions{display:flex;flex-wrap:wrap;gap:.35rem;min-width:185px}
+        #tab-palma .agp-dialog{width:min(720px,calc(100% - 1.5rem));max-height:92dvh}
+        .agp-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+        #agp-area-note,#agp-msg{display:block;color:#b45309;font-size:.82rem;margin-top:.4rem}
+        body.modo-oscuro #agp-area-note,body.modo-oscuro #agp-msg{color:#fbbf24}
+        #agp-form button:disabled{opacity:.55}
+        @media(max-width:420px){.agp-counts{grid-template-columns:1fr}}
         /* Desglose de venta de ganado */
         .bv-traste-area{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 0;margin:0 0 10px;border-top:1px solid #bbf7d0}
         .bv-traste-area input{box-sizing:border-box;width:100%;min-height:40px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}
@@ -539,6 +557,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
     <script defer src="./max.js?v=20"></script>
     <script defer src="./pagos.js?v=5"></script>
     <script defer src="./compras-ganado.js?v=2"></script>
+<script defer src="./plantaciones.js?v=1"></script>
     <script defer src="./rrhh-ve.js?v=1"></script>
     <script defer src="./nomina.js?v=25"></script>
 <script defer src="./geo-campo.js?v=1"></script>
@@ -1669,15 +1688,66 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
 
             <!-- MÓDULO 4: PALMA & AGRONOMÍA -->
             <div id="tab-palma" class="section-view">
-                <div class="erp-kpi-grid">
-                        <div class="erp-kpi-card"><span class="erp-kpi-label">Cosecha del mes por cultivo y lote</span><div class="erp-kpi-val" id="agro-res">—</div></div><div class="erp-kpi-card"><span class="erp-kpi-label">Labores registradas</span><p class="erp-kpi-val" id="kpi-palma-cantidad">—</p></div></div>
-                <div style="background: white; padding: 20px; border-radius: 12px; border: 1px solid var(--border-light);">
+                <div class="fin-shell agp-shell">
 <h2>🌴 Palma y Agronomía</h2>
-<p>Palma aceitera de Agua Clara y labores agrícolas por finca.</p><div id="agro-territorio" class="campo-tools"></div>
+<p class="fin-field-note">Plantaciones, siembras y labores agrícolas por finca.</p>
+<nav class="fin-nav campo-tools" aria-label="Secciones de Agronomía">
+  <button type="button" class="fin-secondary" id="agro-nav-resumen" aria-pressed="true">Resumen</button>
+  <button type="button" class="fin-secondary" id="agro-nav-plantaciones" aria-pressed="false">Plantaciones</button>
+  <button type="button" class="fin-secondary" id="agro-nav-labores" aria-pressed="false">Labores y cosechas</button>
+</nav>
+<section id="agro-vista-resumen" class="agp-view">
+  <div class="fin-section-head"><h3>Estado de las plantaciones</h3><button type="button" class="erp-btn-primary" id="agro-plant-overview-new">+ Nueva plantación</button></div>
+  <div class="fin-cap-summary" id="agro-plant-kpis"></div>
+  <div class="agp-overview">
+    <strong>Planificación de nuevas siembras</strong>
+    <p id="agro-plant-overview" role="status">Consultando plantaciones…</p>
+    <button type="button" class="fin-secondary" id="agro-plant-view">Ver plantaciones</button>
+  </div>
+</section>
+<section id="agro-vista-plantaciones" class="agp-view" hidden>
+  <div class="fin-section-head"><div><h3>Plantaciones</h3><p class="fin-field-note">Registra lotes sembrados y planifica nuevas siembras, con o sin perímetro trazado.</p></div><button type="button" class="erp-btn-primary" id="agro-plant-new">+ Nueva plantación</button></div>
+  <div class="fin-toolbar"><label>Buscar plantación<input id="agro-plant-search" type="search" placeholder="Nombre, variedad, finca…"></label><label>Estado<select id="agro-plant-filter"><option>Todas</option><option>Planificada</option><option>En establecimiento</option><option>En producción</option><option>Finalizada</option><option>Archivadas</option></select></label></div>
+  <p id="agro-plant-status" role="status"></p>
+  <div class="erp-table-wrap"><table class="fin-table"><thead><tr><th>Plantación</th><th>Cultivo / variedad</th><th>Finca</th><th>Terreno</th><th>Estado</th><th>Siembra / edad</th><th>Área sembrada o prevista</th><th>Plantas</th><th>Vivas</th><th>Pérdidas</th><th>Acciones</th></tr></thead><tbody id="agro-plant-list"></tbody></table></div>
+</section>
+<dialog id="agp-dialog" class="fin-dialog agp-dialog" aria-labelledby="agp-title">
+  <form id="agp-form">
+    <div class="fin-heading"><h3 id="agp-title">Nueva plantación</h3><button type="button" id="agp-close" class="fin-secondary" aria-label="Cerrar">×</button></div>
+    <div class="fin-fields">
+      <label class="fin-wide">Nombre de la plantación / lote<input name="nombre" required maxlength="100" placeholder="Ej. Palma sector norte"></label>
+      <label>Finca<select name="finca" required></select></label>
+      <label>Estado<select name="estado"><option>Planificada</option><option>En establecimiento</option><option>En producción</option><option>Finalizada</option></select></label>
+      <label>Cultivo<input name="especie" required maxlength="100" list="agp-cultivos" placeholder="Ej. Palma aceitera"></label>
+      <datalist id="agp-cultivos"><option>Palma aceitera</option><option>Forraje</option><option>Auyama</option><option>Patilla</option><option>Maíz</option><option>Otro</option></datalist>
+      <label>Variedad<input name="variedad" maxlength="100" list="agp-variedades" placeholder="Ej. ASD Themba"></label>
+      <datalist id="agp-variedades"><option>ASD Themba</option><option>Avalanche</option><option>Cuba 22</option><option>Medícula</option></datalist>
+      <label><span id="agp-date-label">Fecha prevista de siembra</span><input type="date" name="fechaSiembra"></label>
+      <label><span id="agp-plants-label">Cantidad de plantas prevista</span><input type="number" min="0" max="100000000" step="1" name="plantas" placeholder="Sin dato"></label>
+      <label class="fin-wide">Terreno del mapa (opcional)<select name="terrenoId"><option value="">Sin terreno trazado</option></select><small id="agp-geonote" class="fin-field-note"></small></label>
+      <label>Superficie de esta plantación (ha)<input name="areaHa" type="number" step="0.0001" min="0.0001" placeholder="Sin dato"></label>
+      <div><button type="button" id="agp-use-ha" class="fin-secondary">Usar área del mapa</button><small id="agp-area-note" role="status"></small></div>
+      <div id="agp-existing-counts" class="fin-wide agp-counts" hidden>
+        <label>Plantas vivas (último censo)<input name="vivas" type="number" min="0" max="100000000" step="1" placeholder="Sin dato"></label>
+        <label>Plantas perdidas registradas<input name="bajas" type="number" min="0" max="100000000" step="1" placeholder="Sin dato"></label>
+      </div>
+      <div class="fin-preview fin-wide"><span>Densidad calculada</span><output id="agp-density">—</output></div>
+      <label class="fin-wide">Observaciones<textarea name="notas" rows="3" maxlength="2000" placeholder="Procedencia, fecha aproximada, sector, etc."></textarea></label>
+    </div>
+    <p id="agp-msg" role="status"></p>
+    <div class="fin-actions"><button type="button" class="fin-secondary" id="agp-cancel">Cancelar</button><button type="submit" class="erp-btn-primary" id="agp-save">Crear plantación</button></div>
+  </form>
+</dialog>
+<section id="agro-vista-labores" class="agp-view" hidden>
+  <div class="erp-kpi-grid">
+    <div class="erp-kpi-card"><span class="erp-kpi-label">Cosecha del mes por cultivo y lote</span><div class="erp-kpi-val" id="agro-res">—</div></div><div class="erp-kpi-card"><span class="erp-kpi-label">Labores registradas</span><p class="erp-kpi-val" id="kpi-palma-cantidad">—</p></div>
+  </div>
+  <div id="agro-territorio" class="campo-tools"></div>
 
                     <div class="erp-module-body">
-                        <section class="campo-panel" aria-labelledby="titulo-palma"><header><h3 id="titulo-palma">Agenda agronómica y calidad de cosecha</h3></header><div class="campo-report" id="campo-palma">Cargando registros…</div></section>
+                        <section class="campo-panel" aria-labelledby="titulo-palma"><header><h3 id="titulo-palma">Próximas labores</h3></header><div class="campo-report" id="campo-palma">Cargando registros…</div></section>
                         <form id="form-agronomia" class="erp-form-grid">
+                            <label>Plantación (opcional)<select id="agro-plantacion"><option value="">Sin vincular · labor general</option></select><small id="agro-plant-info"></small></label>
                             <input type="date" id="agro-fecha" required>
                             <select id="agro-cultivo" required>
                                 <option value="Palma - ASD Themba">Palma Aceitera - ASD Themba</option>
@@ -1696,7 +1766,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
 <label>Terreno en el mapa<select id="agro-parcela"><option value="">Sin vínculo · usar lote actual</option></select><small id="agro-vinculo"></small></label>                            <select id="agro-lote" required><option value="">Cargando potreros...</option></select>
                             <label>Unidad <select id="agro-unidad"><option value="">Sin especificar</option><option>kg</option><option>t</option><option>racimos</option><option>unidades</option></select></label>
                             <label>Próxima labor del mismo tipo <input id="agro-proxima" type="date"></label>
-                            <label>Hectáreas productivas del lote <input id="agro-ha" type="number" min="0.01" step="0.01" placeholder="Opcional"></label>
+                            <label>Superficie trabajada (ha) <input id="agro-ha" type="number" min="0.0001" step="0.0001" placeholder="Opcional"></label>
                             <fieldset id="campo-muestra" hidden><legend>Muestra de racimos</legend><label>Racimos evaluados <input type="number" min="1" step="1" id="agro-muestra"></label><label>Racimos maduros <input type="number" min="0" step="1" id="agro-maduros"></label></fieldset>
                             <input type="number" id="agro-cantidad" placeholder="Cantidad (kg, ton o unid.)" step="0.1" required>
                             <button type="submit" class="erp-btn-primary">Registrar Labor</button>
@@ -1708,7 +1778,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                                     <tr>
                                         <th>Fecha</th>
                                         <th>Cultivo / Variedad</th>
-                                        <th>Lote</th>
+                                        <th>Plantación / lote</th>
                                         <th>Labor</th>
                                         <th>Cantidad</th>
                                         <th>Acción</th>
@@ -1718,6 +1788,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                             </table>
                         </div>
                     </div>
+                </section>
                 </div>
             </div>
 
@@ -5738,7 +5809,11 @@ chipRfid:animal.chipRfid||'',
 
         // PALMA & AGRONOMÍA
         window.cargarAgronomia = async () => {
-window.Territorio?.palma();            const tbody = document.getElementById('tbody-agronomia');
+if(window.agroDestino){document.getElementById('agro-plantacion').value='';window.Plantaciones?.setLaborFields();window.Plantaciones?.goto('labores');}
+await window.Territorio?.palma();
+await window.Plantaciones?.refresh();
+if(window.Plantaciones?.selected())window.Plantaciones.setLaborFields(true);
+            const tbody = document.getElementById('tbody-agronomia');
             if (!tbody) return;
             document.getElementById('kpi-palma-cantidad').textContent = '—';
             try {
@@ -5748,6 +5823,7 @@ window.Territorio?.palma();            const tbody = document.getElementById('tb
                 const filtrados = lista.filter(perteneceFinca);
                 document.getElementById('kpi-palma-cantidad').textContent = filtrados.length;
                 window.campoInforme?.('palma', filtrados);
+                window.Plantaciones?.consumeLabors(filtrados);
                 const cosechas = filtrados.filter(x=>x.fecha?.startsWith(window.hoyISO().slice(0,7)) && x.labor?.startsWith('Cosecha'));
                 const filas = window.agruparKpi(cosechas,['finca','cultivo','lote']).map(([nombre,grupo])=>{
                     const sumas = window.agruparKpi(grupo,['unidad']).map(([unidad,items]) =>
@@ -5765,8 +5841,8 @@ window.Territorio?.palma();            const tbody = document.getElementById('tb
                     ? filtrados.map(x => `
                         <tr>
                             <td>${x.fecha || '--'}</td>
-                            <td><strong>${x.cultivo || '--'}</strong></td>
-                            <td>${String(x.lote||'--').replaceAll('&','&amp;').replaceAll('<','&lt;')}</td>
+                            <td><strong>${String(x.cultivo||'--').replaceAll('&','&amp;').replaceAll('<','&lt;')}</strong></td>
+                            <td>${String(x.plantacionNombre||x.lote||'--').replaceAll('&','&amp;').replaceAll('<','&lt;')}</td>
                             <td>${x.labor || '--'}</td>
                             <td><strong>${x.cantidad || 0}</strong></td>
                             <td><button type="button" onclick="window.borrarDocColeccion('agronomia_labores', '${x.id}', window.cargarAgronomia)" class="erp-btn-del">Borrar</button></td>
@@ -5781,11 +5857,12 @@ window.Territorio?.palma();            const tbody = document.getElementById('tb
         document.getElementById('form-agronomia')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const fecha = document.getElementById('agro-fecha').value;
-            const cultivo = document.getElementById('agro-cultivo').value; if(!cultivo)return window.mostrarToast('Elige el cultivo o variedad de la labor.','warning');
+            const plantacion=window.Plantaciones?.selected();if(document.getElementById('agro-plantacion').value&&!plantacion)return window.mostrarToast('Revisa la plantación seleccionada.','warning');
+            const cultivo = plantacion?.cultivo||document.getElementById('agro-cultivo').value; if(!cultivo)return window.mostrarToast('Elige el cultivo o variedad de la labor.','warning');
             const labor = document.getElementById('agro-labor').value;
-const parcela=window.Territorio?.parcela();if(document.getElementById('agro-parcela').value&&!parcela)return window.mostrarToast('Revisa la parcela seleccionada.','warning'); const lote=parcela?.nombre||document.getElementById('agro-lote').value;
+const parcela=window.Territorio?.parcela();if(!plantacion&&document.getElementById('agro-parcela').value&&!parcela)return window.mostrarToast('Revisa la parcela seleccionada.','warning'); const lote=plantacion?.nombre||parcela?.nombre||document.getElementById('agro-lote').value;
             const cantidad = parseFloat(document.getElementById('agro-cantidad').value) || 0;
-const fincaDoc=parcela?.finca||(window.fincaActual==='Global'?'Agua Clara':window.fincaActual);if(parcela?.uso==='palma'&&!cultivo.includes('Palma'))return window.mostrarToast('Elige la variedad de palma para esta parcela.','warning');if(cultivo.includes('Palma')&&(fincaDoc==='El Sur'||(parcela&&parcela.uso!=='palma')))return window.mostrarToast('Para palma selecciona una parcela de palma de Agua Clara.','warning');
+const fincaDoc=plantacion?.finca||parcela?.finca||(window.fincaActual==='Global'?'Agua Clara':window.fincaActual);if(parcela?.uso==='palma'&&!cultivo.includes('Palma'))return window.mostrarToast('Elige la variedad de palma para esta parcela.','warning');if(cultivo.includes('Palma')&&(fincaDoc==='El Sur'||(parcela&&parcela.uso!=='palma')))return window.mostrarToast('Para palma selecciona una parcela de palma de Agua Clara.','warning');
 
             const proximaLabor = document.getElementById('agro-proxima').value;
             if (proximaLabor && proximaLabor <= fecha) {
@@ -5798,8 +5875,8 @@ const fincaDoc=parcela?.finca||(window.fincaActual==='Global'?'Agua Clara':windo
                 window.mostrarToast('Indica el total evaluado y los maduros dentro de esa muestra.', 'warning'); return;
             }
             await addDoc(collection(db, 'agronomia_labores'), {
-terrenoId:parcela?.id||null,                proximaLabor, muestraRacimos: muestraPalma && evaluados > 0 ? {evaluados, maduros} : null,
-                fecha, cultivo, labor, lote, cantidad, unidad: document.getElementById('agro-unidad').value, hectareas: Number(document.getElementById('agro-ha').value) || (parcela?Number(window.GeoCampo.ha(parcela.puntos||[]).toFixed(4)):null), finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
+terrenoId:plantacion?plantacion.terrenoId||null:parcela?.id||null, plantacionId:plantacion?.id||null, plantacionNombre:plantacion?.nombre||'',                proximaLabor, muestraRacimos: muestraPalma && evaluados > 0 ? {evaluados, maduros} : null,
+                fecha, cultivo, labor, lote, cantidad, unidad: document.getElementById('agro-unidad').value, hectareas: Number(document.getElementById('agro-ha').value) || (!plantacion&&parcela?Number(window.GeoCampo.ha(parcela.puntos||[]).toFixed(4)):null), finca: fincaDoc, isTest: window.modoTestActivo, creadoEn: serverTimestamp()
             });
             await window.registrarBitacora('Agronomia', `${labor} en ${cultivo} (${lote}): ${cantidad}`);
             e.target.reset();
@@ -6189,7 +6266,7 @@ terrenoId:parcela?.id||null,                proximaLabor, muestraRacimos: muestr
         // PURGAR DATOS TEST
         window.purgarDatosTest = async () => {
             if (!window.modoTestActivo || !confirm('¿Eliminar todos los registros marcados como TEST en las colecciones del ERP?')) return;
-            const colecciones = ['compras_ganado', 'animales', 'ordenos', 'invoices_leche', 'alimentacion_lotes', 'agronomia_labores', 'operaciones_maquinaria', 'finanzas_movimientos', 'bitacora_operaciones', 'jornadas_manga'];
+            const colecciones = ['agronomia_plantaciones', 'compras_ganado', 'animales', 'ordenos', 'invoices_leche', 'alimentacion_lotes', 'agronomia_labores', 'operaciones_maquinaria', 'finanzas_movimientos', 'bitacora_operaciones', 'jornadas_manga'];
             let eliminados = 0;
             for (const col of colecciones) {
                 const snap = await getDocs(collection(db, col));
