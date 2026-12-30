@@ -85,7 +85,7 @@ function renderLaborOptions(){
 async function refresh(){
     if(!$('tab-palma')?.classList.contains('active'))return;
     const c=current();if(!c.uid)return;
-    const next=c.uid+'|'+c.scope,seq=++request;if(next!==scopeKey){scopeKey=next;plantings=[];lands=[];loaded=false;loadError='';$('agro-plantacion').value='';setLaborFields();if($('agp-dialog').open&&!saving)$('agp-dialog').close();render()}
+    const next=c.uid+'|'+c.scope,seq=++request;if(next!==scopeKey){scopeKey=next;plantings=[];lands=[];loaded=false;loadError='';$('agro-plantacion').value='';setLaborFields();if($('agp-dialog').open&&!saving&&(!editing||!valid(editing._ctx)))$('agp-dialog').close();render()}
     const fb=api();
     try{
         const [p,...l]=await Promise.all([fb.getDocs(fb.collection(fb.db,COL)),...farms(c.scope).map(f=>fb.getDocs(fb.query(fb.collection(fb.db,'potreros_rotacion'),fb.where('finca','==',f))))]);
@@ -93,6 +93,7 @@ async function refresh(){
         plantings=p.docs.map(d=>({...d.data(),id:d.id})).filter(r=>belongs(r,c.scope));
         lands=l.flatMap(s=>s.docs.map(d=>({...d.data(),id:d.id}))).filter(r=>belongs(r,c.scope)&&!r.archivadoEn);
         loaded=true;loadError='';render();
+        if($('agp-dialog').open&&editing&&valid(editing._ctx)&&!saving)fillLands($('agp-form').elements.terrenoId.value);
     }catch(e){if(seq===request&&valid(c)){loadError='No se pudieron consultar plantaciones o terrenos. Revisa la conexión y los permisos.';render()}}
 }
 function openMap(r){if(!r.terrenoId||!belongs(r))return;if(window.fincaActual==='Global')window.setFinca(r.finca);window.mapaDestino={finca:r.finca,id:r.terrenoId};window.switchTab('potreros')}
