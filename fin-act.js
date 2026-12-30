@@ -62,15 +62,15 @@
             tr.cells[0].textContent=fechaLegible(r.fecha);tr.cells[9].className='fin-amount';
             const badge=document.createElement('span');badge.className='fin-kind '+({Ingreso:'fin-income',Egreso:'fin-cost','Inversión':'fin-invest'}[r.tipo]||'');
             badge.textContent=tipoTexto(r.tipo);tr.cells[5].replaceChildren(badge);
-            if(r.origen==='RRHH'){
+            if(r.origen==='RRHH'||r.compraGanadoId){
                 const celda=tr.insertCell(),btn=document.createElement('button');
-                btn.type='button';btn.className='fin-edit';btn.textContent='Ver en RRHH';btn.onclick=()=>window.switchTab('personal');celda.append(btn);
-                celda.title='Movimiento vinculado a una entrega de nómina. Se gestiona desde Recursos Humanos.';
+                btn.type='button';btn.className='fin-edit';btn.textContent=r.compraGanadoId?'Ver compra':'Ver en RRHH';btn.onclick=()=>r.compraGanadoId?window.ComprasGanado.abrirDesdeFinanzas(r.compraGanadoId):window.switchTab('personal');celda.append(btn);
+                celda.title=r.compraGanadoId?'Pago vinculado a una compra de ganado. Corrígelo desde la factura.':'Movimiento vinculado a una entrega de nómina. Se gestiona desde Recursos Humanos.';
                 const labels=['Fecha','','','','Finca','Tipo','Categoría','Subcategoría','Descripción','Monto'];
                 Array.from(tr.cells).forEach((td,i)=>{if(labels[i])td.dataset.label=labels[i];});
                 if(r.metodoPago)tr.cells[8].append(document.createTextNode(' · '+r.metodoPago));
             }else accionEditar(tr,['Fecha','','','','Finca','Tipo','Categoría','Subcategoría','Descripción','Monto'],r.concepto||category(r),()=>abrirMovimiento(r));
-            if(!r.facturaLecheId&&r.origen!=='RRHH'){
+            if(!r.facturaLecheId&&r.origen!=='RRHH'&&!r.compraGanadoId){
                 const borrar=document.createElement('button');
                 borrar.type='button';borrar.className='erp-btn-del';borrar.textContent='Eliminar';
                 borrar.onclick=async()=>{
@@ -138,7 +138,7 @@
         });
     }
     async function abrirMovimiento(r=null){
-        if(r&&(!belongs(r)||r.origen==='RRHH'))return;
+        if(r&&(!belongs(r)||r.origen==='RRHH'||r.compraGanadoId))return;
         const ctx=contexto(r);contextoMovimiento=ctx;
         if(usaCatalogo){
             try{
@@ -173,14 +173,14 @@
     $('fin-fecha').onchange=()=>{$('fin-semana').value=week($('fin-fecha').value);};
     $('fin-quitar').onclick=()=>{
         const ctx=contextoMovimiento;
-        if(!ctx?.fila||ctx.fila.origen==='RRHH')return;
+        if(!ctx?.fila||ctx.fila.origen==='RRHH'||ctx.fila.compraGanadoId)return;
         validarContexto(ctx);$('fin-ficha').close();
         window.borrarDocColeccion('finanzas_movimientos',ctx.fila.id,window.cargarFinanzas);
     };
     $('form-finanzas').onsubmit=async e=>{
         e.preventDefault();
         const ctx=contextoMovimiento,btn=e.currentTarget.querySelector('[type=submit]'),msg=$('fin-form-msg');
-        if(!ctx||btn.disabled||ctx.fila?.origen==='RRHH')return;
+        if(!ctx||btn.disabled||ctx.fila?.origen==='RRHH'||ctx.fila?.compraGanadoId)return;
         const r=ctx.fila,fb=window.__GC_FB,origen=$('fin-finca-reg').value;
         const datos={fecha:$('fin-fecha').value,semanaRegistro:week($('fin-fecha').value),tipo:$('fin-tipo').value,
             monto:$('fin-monto').valueAsNumber,categoria:$('fin-categoria').value.trim(),subcategoria:$('fin-subcategoria').value.trim(),
@@ -749,6 +749,7 @@
         [
             'Venta de leche',
             'Venta de animales|Venta de Mautes|Venta de Carne|Venta de Res',
+            'Compra de ganado|Compra de animales',
             'Otros ingresos|Alquiler tractor|Alquiler',
             'Personal|Trabajador|Nómina',
             'Alimentación|Mercado|Alimento de Animales|Mercado adicional',

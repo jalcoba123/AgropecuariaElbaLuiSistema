@@ -419,6 +419,25 @@
     
         #tab-finanzas,#tab-personal { --fin-paper:#fff; --fin-soft:#f6f9fb; --fin-ink:#172e42; --fin-muted:#506576; --fin-line:#d8e2e8; --fin-accent:#0369a1; }
         body.modo-oscuro #tab-finanzas,body.modo-oscuro #tab-personal { --fin-paper:#111827; --fin-soft:#192439; --fin-ink:#eef5ff; --fin-muted:#bfccda; --fin-line:#39465b; --fin-accent:#7dd3fc; }
+        /* Compras: mismo lenguaje visual que Finanzas y Hato. */
+        #h-compras,.cg-dialog {--fin-paper:#fff;--fin-soft:#f6f9fb;--fin-ink:#172e42;--fin-muted:#506576;--fin-line:#d8e2e8;--fin-accent:#0369a1}
+        body.modo-oscuro #h-compras,body.modo-oscuro .cg-dialog {--fin-paper:#111827;--fin-soft:#192439;--fin-ink:#eef5ff;--fin-muted:#bfccda;--fin-line:#39465b;--fin-accent:#7dd3fc}
+        #h-compras [hidden],.cg-dialog [hidden]{display:none!important}
+        #h-compras .cg-shell{padding:clamp(12px,2.4vw,25px)}
+        #h-compras label,.cg-dialog label{display:grid;gap:.3rem;color:var(--fin-muted);font-size:.85rem;font-weight:650}
+        #h-compras :is(input,select),.cg-dialog :is(input,select){min-width:0;max-width:100%;width:100%;padding:.55rem;border:1px solid var(--fin-line);background:var(--fin-paper);color:var(--fin-ink);border-radius:6px;min-height:40px;font:inherit;box-sizing:border-box}
+        #h-compras .fin-cap-summary{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+        #h-compras .fin-cap-summary article{padding:.75rem}
+        .cg-suggestion{border:1px solid var(--fin-line);padding:1rem;border-radius:10px;background:var(--fin-soft)}
+        .cg-suggestion .fin-section-head{margin:0 0 .75rem}.cg-bull-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:.6rem;max-height:300px;overflow:auto}
+        .cg-bull{display:grid;gap:.25rem;text-align:left}.cg-bull span,.cg-bull small{color:var(--fin-muted);font-size:.8rem}
+        .cg-dialog{width:min(980px,calc(100% - 1.5rem));max-height:92dvh}.cg-dialog .fin-fields{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
+        .cg-dialog .erp-table-wrap{overflow:auto}.cg-dialog table input,.cg-dialog table select{min-width:108px}.cg-dialog table select{min-width:145px}
+        .cg-dialog .fin-preview{margin:.75rem 0}.cg-dialog .cg-total{font-size:1.15rem;border-left:3px solid var(--fin-accent)}
+        .cg-pick{display:grid;gap:.35rem;max-height:220px;overflow:auto;padding:.45rem;background:var(--fin-soft);border-radius:8px}.cg-pick label{display:flex;align-items:center;gap:.5rem;padding:.3rem}.cg-pick input{width:20px;min-height:20px;flex-shrink:0}
+        .cg-row-actions{display:flex;flex-wrap:wrap;gap:.35rem;min-width:170px}.cg-dialog #cg-msg{color:#b45309;font-weight:650}.cg-dialog button:disabled{opacity:.55}
+        #h-compras .fin-toolbar label{flex:1;min-width:140px}#h-compras .fin-actions{margin-top:0}.cg-dialog .fin-section-head .fin-actions{margin:0}
+        @media(max-width:600px){.cg-dialog{padding:.7rem}.cg-dialog .fin-actions button{flex:1}.cg-dialog table td,.cg-dialog table th{padding:.45rem}}
         #tab-finanzas [hidden] {display:none!important}
         .fin-shell {padding:clamp(14px,2.4vw,27px);background:var(--fin-paper);color:var(--fin-ink);border:1px solid var(--fin-line);border-radius:12px;min-width:0}
         .fin-heading,.fin-section-head,.fin-toolbar,.fin-actions,.fin-pager {display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
@@ -508,7 +527,8 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 .erp-saving{opacity:.75;cursor:wait!important}.erp-saving::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:erp-spin .8s linear infinite;vertical-align:-.08em}@keyframes erp-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.erp-saving::before{animation:none}}</style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js?v=20"></script>
-    <script defer src="./pagos.js?v=3"></script>
+    <script defer src="./pagos.js?v=4"></script>
+    <script defer src="./compras-ganado.js?v=1"></script>
     <script defer src="./rrhh-ve.js?v=1"></script>
     <script defer src="./nomina.js?v=25"></script>
 <script defer src="./geo-campo.js?v=1"></script>
@@ -525,7 +545,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
     <link rel="stylesheet" href="./campo-mod.css?v=22">
 <link rel="stylesheet" href="./mapa-campo.css?v=3">
     <script defer src="./ajustes-modulos.js?v=7"></script>
-    <script defer src="./fin-act.js?v=44"></script>
+    <script defer src="./fin-act.js?v=45"></script>
 
 <style id="mobile-layout-v3">
 @media screen and (max-width: 700px){
@@ -921,6 +941,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                 </div>
 
                 <!-- SUB-PÁGINA 1B: VENTAS Y MUERTES (EGRESOS DE HATO) -->
+                <div id="h-compras" class="modulo-hato hv" style="display:none"></div>
                 <div id="subtab-bajas" class="modulo-hato" style="display: none;">
                     <div class="erp-kpi-grid">
                         <div class="erp-kpi-card green">
@@ -2922,6 +2943,7 @@ El ingreso se registrará en Finanzas al marcar la venta como cobrada.
             if(tabName==='dashboard')window.cargarControlProductivo?.();
  window.alertasPagos?.(tabName==='dashboard');
             window.abrirCampoModulo?.(tabName);
+            window.ComprasGanado?.scopeChanged();
             if (tabName === 'documentos' && window.cargarDocumentos) window.cargarDocumentos();
             if (tabName === 'bitacora' && window.cargarBitacoraGeneral) window.cargarBitacoraGeneral();
         };
@@ -2944,6 +2966,7 @@ El ingreso se registrará en Finanzas al marcar la venta como cobrada.
                 selectorAnimal.value = destino;
             }
             window.fincaActual = finca;
+            window.ComprasGanado?.scopeChanged();
             window.finLibro.syncScope();
             window.finLibro.cargarActivos();
             localStorage.setItem('gc_finca_activa', finca);
@@ -3596,6 +3619,7 @@ pintarVista(id,rows,titulos[id],id==='pesajes'&&lotes.size?'Ganancia diaria por 
                 snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
                 arr.sort((a, b) => String(a.arete || '').localeCompare(String(b.arete || ''), undefined, { numeric: true }));
                 window.inventarioCache = arr.filter(item => window.esRegistroPrueba(item) === window.modoTestActivo);
+                window.ComprasGanado?.syncAnimals();
                 window.sincronizarLotes();
                 window.aplicarFiltroHato();
                 window.renderizarTablaBajas();
@@ -3734,6 +3758,7 @@ const hGrupos=[
 ['Producción y Rendimiento',['hato-pesajes','Pesajes'],['h-rend','Rendimiento'],['subtab-planificacion-bovina','Planificación bovina']],
 ['Sanidad',['hato-sanidad','Resumen'],['subtab-calendario','Calendario'],['h-trat','Tratamientos'],['h-pend','Pendientes']],
 ['Lector RFID (Manga)',['subtab-lector','Manga']],
+['Compras de ganado',['h-compras','Compras']],
 ['Ventas y Muertes',['subtab-bajas','Salidas']],
 ['Ajustes',['subtab-ajustes-hato','General'],['subtab-config','Lotes'],['h-vac','Vacunas'],['h-prot','Protocolos']]
 ];
@@ -3757,6 +3782,7 @@ function hIr(id){
     if(id==='subtab-ajustes-hato')planEl(id)?.refresh?.();
     if(id==='subtab-lector'){setTimeout(()=>planEl('rfid-scanner-input')?.focus(),80);window.cargarJornadasMangaPendientes()}
     if(id==='subtab-planificacion-bovina')window.calcularMovimientoRebano();
+    if(id==='h-compras')window.ComprasGanado?.abrir();
     if(hVistas[dest])hVistas[dest](true);
 }
 window.cambiarModuloHato=(_,id)=>hIr(id);
@@ -4143,6 +4169,7 @@ window.identificarNacimiento=async id=>{
                 const madre = document.getElementById('a-madre').value.trim();
                 const estado = document.getElementById('a-estado').value;
 
+                if(document.getElementById('a-origen').value==='Compra'&&confirm('¿Registrar esta adquisición con precio, proveedor y pagos en Compras de ganado?')){document.getElementById('modal-animal').style.display='none';window.cambiarModuloHato(null,'h-compras');return;}
                 const esNacimiento=document.getElementById('a-origen').value==='Nacimiento en finca';
                 const pendienteIdentificacion=esNacimiento&&!arete&&!chipRfid;
                 if(!arete&&!esNacimiento){window.mostrarToast('Indica el arete del animal.','error');return;}
@@ -4191,6 +4218,7 @@ const formEvento=document.getElementById('form-nuevo-repro');if(formEvento){form
             const mp=document.createElement('div');mp.id='f-manipulacion';mp.style.cssText='grid-column:1/-1;padding:10px;border:1px solid var(--border-light);border-radius:8px';
             const info=document.createElement('div');const pend=animal.manipulacionPendiente;info.textContent=pend?.activa?'Pendiente: '+pend.motivo+' · Prioridad '+pend.prioridad+' · '+pend.observaciones:'Sin manipulación pendiente';mp.append(info);
 if(animal.raza){const raza=document.createElement('div');raza.textContent='Raza · '+animal.raza;mp.append(raza)}
+window.ComprasGanado?.enFicha(animal,mp);
             if(!String(animal.estado||'').includes('Baja')){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent=pend?.activa?'Resolver pendiente':'Marcar pendiente';b.onclick=()=>window.gestionarManipulacion(animal.id);mp.append(b);}
             for(const h of (animal.historialManipulacion||[]).slice(-5).reverse()){const d=document.createElement('div');d.textContent='Resuelto: '+h.motivo+' · '+h.resolucion+' · '+String(h.resueltoEn||'').slice(0,10);mp.append(d);}chipBox.after(mp);
             document.getElementById('f-padre').textContent = animal.padre || '--';
@@ -4584,6 +4612,7 @@ tx.update(refSalida,salida);
         }
 
         window.eliminarAnimal = async (id, arete) => {
+            if(window.inventarioCache.find(a=>a.id===id)?.compraGanadoId){window.mostrarToast('Este animal está vinculado a una compra. Elimina o conserva el comprobante desde Compras de ganado antes de borrar su ficha.','warning');return;}
             if (!confirm(`¿Eliminar permanentemente el registro del Arete #${arete}?`)) return;
             await deleteDoc(doc(db, 'animales', id));
             document.getElementById('modal-ficha').style.display = 'none';
@@ -6107,7 +6136,7 @@ terrenoId:parcela?.id||null,                proximaLabor, muestraRacimos: muestr
         // PURGAR DATOS TEST
         window.purgarDatosTest = async () => {
             if (!window.modoTestActivo || !confirm('¿Eliminar todos los registros marcados como TEST en las colecciones del ERP?')) return;
-            const colecciones = ['animales', 'ordenos', 'invoices_leche', 'alimentacion_lotes', 'agronomia_labores', 'operaciones_maquinaria', 'finanzas_movimientos', 'bitacora_operaciones', 'jornadas_manga'];
+            const colecciones = ['compras_ganado', 'animales', 'ordenos', 'invoices_leche', 'alimentacion_lotes', 'agronomia_labores', 'operaciones_maquinaria', 'finanzas_movimientos', 'bitacora_operaciones', 'jornadas_manga'];
             let eliminados = 0;
             for (const col of colecciones) {
                 const snap = await getDocs(collection(db, col));

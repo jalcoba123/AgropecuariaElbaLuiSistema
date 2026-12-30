@@ -83,7 +83,7 @@ window.alertasPagos=enabled=>{
     if(key===current)return;
     current=key;stops.forEach(stop=>stop());stops=[];clearInterval(timer);
     const box=$('control-pagos');box.replaceChildren();if(!key)return;
-    const tables=['invoices_leche','animales','personal_finca'],rows={},errors=new Set();
+    const tables=['invoices_leche','animales','personal_finca','compras_ganado'],rows={},errors=new Set();
     function render(){
         if(current!==key)return;box.replaceChildren();let pending=0,unknown=0;
         const line=t=>{const p=document.createElement('p');p.textContent=t;box.append(p);};
@@ -91,6 +91,10 @@ window.alertasPagos=enabled=>{
             if(!rows[table])continue;
             for(const r of rows[table]){
                 if(!window.registroDeFinca(r,scope))continue;
+                if(table==='compras_ganado'){
+                    const saldo=window.ComprasGanado?.outstanding(r)||0;
+                    if(saldo>0){pending++;line('Compra de ganado · '+r.numero+' · '+(r.finca||'Agua Clara')+' · Por pagar '+importe(saldo/100,'USD'));}continue;
+                }
                 if(table==='personal_finca'){
                     if(!r.inicio)continue;
                     const saldo=window.saldoTrabajador?.(r);
@@ -106,7 +110,7 @@ window.alertasPagos=enabled=>{
         }
         if(errors.size)line('No se pudieron verificar todos los pendientes. Revisa la conexión o los permisos.');
         else if(tables.some(t=>!rows[t]))line('Consultando pendientes…');
-        else if(!pending)line('Sin cobros ni saldos de nómina marcados como pendientes.');
+        else if(!pending)line('Sin cobros, nómina ni compras de ganado pendientes.');
         if(unknown)line(unknown+' ventas anteriores por verificar en Lechería o Hato.');
     }
     render();
