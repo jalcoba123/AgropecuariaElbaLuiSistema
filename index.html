@@ -419,6 +419,16 @@
     
         #tab-finanzas,#tab-personal { --fin-paper:#fff; --fin-soft:#f6f9fb; --fin-ink:#172e42; --fin-muted:#506576; --fin-line:#d8e2e8; --fin-accent:#0369a1; }
         body.modo-oscuro #tab-finanzas,body.modo-oscuro #tab-personal { --fin-paper:#111827; --fin-soft:#192439; --fin-ink:#eef5ff; --fin-muted:#bfccda; --fin-line:#39465b; --fin-accent:#7dd3fc; }
+        /* Desglose de venta de ganado */
+        .bv-traste-area{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 0;margin:0 0 10px;border-top:1px solid #bbf7d0}
+        .bv-traste-area input{box-sizing:border-box;width:100%;min-height:40px;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font:inherit}
+        .bv-traste-area small{font-size:.72rem;display:block;margin-top:5px;color:#475569;line-height:1.35}
+        #bv-monto-total{font-weight:800;font-size:1.15rem;color:#065f46;border:2px solid #16a34a;background:#fff}
+        body.modo-oscuro .bv-traste-area small{color:#cbd5e1}
+        body.modo-oscuro #bv-bloque-venta{background:#163227!important;color:#e3f6e8;border-color:#37644c!important}
+        body.modo-oscuro #bv-resumen-rendimiento{color:#bbf7d0!important}
+        body.modo-oscuro #bv-monto-total{background:#142c22;color:#bbf7d0}
+        @media(max-width:390px){.bv-traste-area{grid-template-columns:1fr}}
         /* Compras: mismo lenguaje visual que Finanzas y Hato. */
         #h-compras,.cg-dialog {--fin-paper:#fff;--fin-soft:#f6f9fb;--fin-ink:#172e42;--fin-muted:#506576;--fin-line:#d8e2e8;--fin-accent:#0369a1}
         body.modo-oscuro #h-compras,body.modo-oscuro .cg-dialog {--fin-paper:#111827;--fin-soft:#192439;--fin-ink:#eef5ff;--fin-muted:#bfccda;--fin-line:#39465b;--fin-accent:#7dd3fc}
@@ -527,7 +537,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 .erp-saving{opacity:.75;cursor:wait!important}.erp-saving::before{content:'';display:inline-block;width:.8em;height:.8em;margin-right:.5em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:erp-spin .8s linear infinite;vertical-align:-.08em}@keyframes erp-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.erp-saving::before{animation:none}}</style>
 <link rel="stylesheet" href="./max.css">
     <script defer src="./max.js?v=20"></script>
-    <script defer src="./pagos.js?v=4"></script>
+    <script defer src="./pagos.js?v=5"></script>
     <script defer src="./compras-ganado.js?v=2"></script>
     <script defer src="./rrhh-ve.js?v=1"></script>
     <script defer src="./nomina.js?v=25"></script>
@@ -949,8 +959,12 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                             <p id="bajas-kpi-vendidos" class="erp-kpi-val">0</p>
                         </div>
                         <div class="erp-kpi-card green">
-                            <span class="erp-kpi-label">💰 Ingreso por Ventas</span>
+                            <span class="erp-kpi-label">💰 Valor total de ventas</span>
                             <p id="bajas-kpi-ingreso" class="erp-kpi-val">$0.00</p>
+                        </div>
+                        <div class="erp-kpi-card green">
+                            <span class="erp-kpi-label">Valor del traste registrado</span>
+                            <p id="bajas-kpi-traste" class="erp-kpi-val">$0.00</p>
                         </div>
                         <div class="erp-kpi-card blue">
                             <span class="erp-kpi-label">⚖️ Kg Vendidos (Pie / Canal)</span>
@@ -994,13 +1008,15 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                                         <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Categoría</th>
                                         <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Tipo de Salida</th>
                                         <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Peso / Rendimiento</th>
-                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Monto ($)</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Carne / animal ($)</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Traste ($)</th>
+                                        <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Total venta ($)</th>
                                         <th style="padding: 10px; border-bottom: 1px solid var(--border-light);">Comprador / Motivo</th>
                                         <th style="padding: 10px; border-bottom: 1px solid var(--border-light); text-align: center;">Acción</th>
                                     </tr>
                                 </thead>
                                 <tbody id="tbody-bajas-dedicado">
-                                    <tr><td colspan="9" style="padding: 20px; text-align: center; color: var(--text-muted);">Cargando historial de ventas y muertes...</td></tr>
+                                    <tr><td colspan="11" style="padding: 20px; text-align: center; color: var(--text-muted);">Cargando historial de ventas y muertes...</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -2326,13 +2342,25 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                             <input type="number" id="bv-precio-kg" step="0.01" min="0" placeholder="Ej. 2.10" oninput="window.recalcularTotalBajaVenta()" style="width: 100%; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;">
                         </div>
                         <div class="form-field" style="margin: 0;">
-                            <label style="font-size: 0.8rem; font-weight: 700;">Monto Total Venta ($)</label>
-                            <input type="number" id="bv-monto-total" step="0.01" min="0" placeholder="0.00" style="width: 100%; padding: 8px; border-radius: 6px; border: 2px solid #16a34a; font-weight: 800; color: #065f46; background: #ffffff;">
+                            <label for="bv-monto-base" id="bv-lbl-monto-base" style="font-size: 0.8rem; font-weight: 700;">Importe del animal sin traste ($)</label>
+                            <input type="number" id="bv-monto-base" step="0.01" min="0" placeholder="0.00" oninput="this.dataset.auto='false';window.recalcularTotalBajaVenta(false)" style="width:100%;padding:8px;border-radius:6px;border:1px solid #cbd5e1;">
+                        </div>
+                    </div>
+                    <div class="bv-traste-area">
+                        <div class="form-field" style="margin:0;">
+                            <label for="bv-valor-traste" style="font-weight:700;">Valor del traste ($)</label>
+                            <input type="number" id="bv-valor-traste" step="0.01" min="0" placeholder="0.00 (opcional)" oninput="window.recalcularTotalBajaVenta(false)">
+                            <small>Vísceras y órganos vendidos por separado. Deja vacío si no corresponde o ya está incluido en el importe del animal.</small>
+                        </div>
+                        <div class="form-field" style="margin:0;">
+                            <label for="bv-monto-total" style="font-weight:700;">Monto total de la venta ($)</label>
+                            <input type="number" id="bv-monto-total" step="0.01" min="0" readonly aria-label="Monto total de la venta" placeholder="0.00">
+                            <small>Importe del animal + traste.</small>
                         </div>
                     </div>
 
                     <div id="bv-resumen-rendimiento" style="font-size: 0.82rem; color: #166534; font-weight: 600;">
-                        💡 Ingresa peso y precio por kg para calcular automáticamente el monto total.
+                        Ingresa peso y precio por kg o el importe del animal. El traste se suma al total.
                     </div>
                 </div>
 
@@ -4219,6 +4247,12 @@ const formEvento=document.getElementById('form-nuevo-repro');if(formEvento){form
             const info=document.createElement('div');const pend=animal.manipulacionPendiente;info.textContent=pend?.activa?'Pendiente: '+pend.motivo+' · Prioridad '+pend.prioridad+' · '+pend.observaciones:'Sin manipulación pendiente';mp.append(info);
 if(animal.raza){const raza=document.createElement('div');raza.textContent='Raza · '+animal.raza;mp.append(raza)}
 window.ComprasGanado?.enFicha(animal,mp);
+if(animal.tipoSalida?.startsWith('Venta')){
+    const sale=document.createElement('div');
+    sale.style.marginTop='.5rem';
+    sale.textContent='Venta · Animal '+window.formatearMoneda(animal.montoVentaBase??animal.montoVenta??0)+' · Traste '+(animal.valorTraste!=null?window.formatearMoneda(animal.valorTraste):'no desglosado')+' · Total '+window.formatearMoneda(animal.montoVenta||0);
+    mp.append(sale);
+}
             if(!String(animal.estado||'').includes('Baja')){const b=document.createElement('button');b.type='button';b.className='fin-secondary';b.textContent=pend?.activa?'Resolver pendiente':'Marcar pendiente';b.onclick=()=>window.gestionarManipulacion(animal.id);mp.append(b);}
             for(const h of (animal.historialManipulacion||[]).slice(-5).reverse()){const d=document.createElement('div');d.textContent='Resuelto: '+h.motivo+' · '+h.resolucion+' · '+String(h.resueltoEn||'').slice(0,10);mp.append(d);}chipBox.after(mp);
             document.getElementById('f-padre').textContent = animal.padre || '--';
@@ -4509,11 +4543,14 @@ if(!(peso>0)){window.mostrarToast('Sin peso para #'+an.arete+'. No se destetó.'
 
         // VENTAS (PIE VS MATADERO) Y MUERTES / BAJAS
         window.abrirModalBajaVenta = (docId, arete) => {
+            document.getElementById('form-baja-venta').reset();
+            document.getElementById('bv-monto-base').dataset.auto='false';
             const sel = document.getElementById('bv-animal-select');
             const activos = filtrarPorFinca(window.inventarioCache).filter(a => !(a.estado || '').includes('Baja'));
 sel.replaceChildren(new Option('Seleccione un animal activo...',''),...activos.map(a=>new Option('#'+a.arete+' · '+(a.chipRfid||'Sin chip')+' · '+a.categoria+' · '+(a.pesoActual||0)+' kg · '+a.finca,a.id)));
             if (docId) sel.value = docId;
             document.getElementById('bv-fecha').value = window.hoyISO();
+            document.getElementById('bv-fecha').max = window.hoyISO();
             window.actualizarCamposBajaVenta();
             document.getElementById('modal-baja-venta').style.display = 'flex';
         };
@@ -4527,28 +4564,37 @@ document.getElementById('bv-contraparte').setAttribute('list',esVenta?'':'motivo
             document.getElementById('bv-bloque-venta').style.display = esVenta ? 'block' : 'none';
             document.getElementById('bv-div-sync-finanzas').style.display = esVenta ? 'block' : 'none';
             document.getElementById('bv-div-peso-canal').style.display = esMatadero ? 'block' : 'none';
+            for(const input of document.querySelectorAll('#bv-bloque-venta input'))input.disabled=!esVenta;
+            document.getElementById('bv-peso-canal').disabled=!esMatadero;
+            document.getElementById('bv-lbl-monto-base').textContent=esMatadero?'Importe de la carne (canal) sin traste ($)':'Importe del animal sin traste ($)';
             document.getElementById('bv-lbl-precio-kg').textContent = esMatadero ? 'Precio $/Kg Canal' : 'Precio $/Kg en Pie';
             document.getElementById('bv-lbl-contraparte').textContent = esVenta ? 'Comprador / Matadero / Frigorífico' : 'Causa / Motivo de Salida';
             window.recalcularTotalBajaVenta();
         };
 
-        window.recalcularTotalBajaVenta = () => {
+        window.recalcularTotalBajaVenta = (recalcularBase=true) => {
             const tipo = document.getElementById('bv-tipo').value;
             const pVivo = parseFloat(document.getElementById('bv-peso-vivo').value) || 0;
             const pCanal = parseFloat(document.getElementById('bv-peso-canal').value) || 0;
             const precio = parseFloat(document.getElementById('bv-precio-kg').value) || 0;
             const resEl = document.getElementById('bv-resumen-rendimiento');
 
-            let pesoFacturable = tipo === 'Venta a Matadero' ? pCanal : pVivo;
-            if (pesoFacturable > 0 && precio > 0) {
-                document.getElementById('bv-monto-total').value = (pesoFacturable * precio).toFixed(2);
+            const base=document.getElementById('bv-monto-base'),total=document.getElementById('bv-monto-total');
+            const pesoFacturable=tipo==='Venta a Matadero'?pCanal:pVivo;
+            if(recalcularBase){
+                if(pesoFacturable>0&&precio>0){base.value=(Math.round(pesoFacturable*precio*100)/100).toFixed(2);base.dataset.auto='true';}
+                else if(base.dataset.auto==='true'){base.value='';base.dataset.auto='false';}
             }
+            const traste=document.getElementById('bv-valor-traste').value;
+            const desglose=window.VentasTraste?.calcular(base.value,traste);
+            total.value=tipo.startsWith('Venta')&&desglose?(desglose.montoVenta.toFixed(2)):'';
+
 
             if (tipo === 'Venta a Matadero' && pVivo > 0 && pCanal > 0) {
                 const rend = ((pCanal / pVivo) * 100).toFixed(1);
                 resEl.textContent = `🥩 Rendimiento en Canal: ${rend}% (${pCanal} kg canal / ${pVivo} kg vivo)`;
             } else {
-                resEl.textContent = '💡 Ingresa peso y precio por kg para calcular automáticamente el monto total.';
+                resEl.textContent = 'Ingresa peso y precio por kg o el importe del animal. El traste se suma al total.';
             }
         };
 
@@ -4563,13 +4609,16 @@ document.getElementById('bv-contraparte').setAttribute('list',esVenta?'':'motivo
                 const tipoSalida = document.getElementById('bv-tipo').value;
                 const fechaSalida = document.getElementById('bv-fecha').value;
                 const pesoVivo = parseFloat(document.getElementById('bv-peso-vivo').value) || an.pesoActual || 0;
-                const pesoCanal = parseFloat(document.getElementById('bv-peso-canal').value) || 0;
-                const montoVenta = parseFloat(document.getElementById('bv-monto-total').value) || 0;
+                const pesoCanal = tipoSalida==='Venta a Matadero'?(parseFloat(document.getElementById('bv-peso-canal').value)||0):0;
+                const esVenta=tipoSalida.startsWith('Venta');
+                const desglose=esVenta?window.VentasTraste?.calcular(document.getElementById('bv-monto-base').value,document.getElementById('bv-valor-traste').value):{montoVentaBase:0,valorTraste:0,montoVenta:0};
+                if(!desglose)return window.mostrarToast('Revisa el importe del animal y el valor del traste.','error');
+                const {montoVentaBase,valorTraste,montoVenta}=desglose;
                 const contraparte = document.getElementById('bv-contraparte').value.trim();
                 const nota = document.getElementById('bv-nota').value.trim();
 const venta=tipoSalida.startsWith('Venta');
-if(!window.registroDeFinca(an)||String(an.estado).includes('Baja')||fechaSalida>window.hoyISO()||(venta&&!(montoVenta>0)))return window.mostrarToast('Revisa animal, fecha y monto de venta.','error');
-if(!confirm(tipoSalida+' · #'+an.arete+' · Chip '+(an.chipRfid||'sin asignar')+' · '+fechaSalida+(venta?' · $'+montoVenta.toFixed(2)+' pendiente de cobro':'')+' ¿Confirmar?'))return;
+if(!window.registroDeFinca(an)||String(an.estado).includes('Baja')||!fechaSalida||fechaSalida>window.hoyISO()||(venta&&!(montoVenta>0)))return window.mostrarToast('Revisa animal, fecha y monto de venta.','error');
+if(!confirm(tipoSalida+' · #'+an.arete+' · Chip '+(an.chipRfid||'sin asignar')+' · '+fechaSalida+(venta?' · Animal $'+montoVentaBase.toFixed(2)+' + traste $'+valorTraste.toFixed(2)+' = $'+montoVenta.toFixed(2)+' pendiente de cobro':'')+' ¿Confirmar?'))return;
 const salida={
 
 
@@ -4580,6 +4629,7 @@ const salida={
                     pesoVentaVivo: pesoVivo,
                     pesoVentaCanal: pesoCanal,
                     montoVenta,
+                    ...(venta?{montoVentaBase,valorTraste,precioVentaKg:Number(document.getElementById('bv-precio-kg').value)||0}:{}),
                     motivoBaja: `${contraparte}${nota ? ' - ' + nota : ''}`
 };
 const refSalida=doc(db,'animales',id);
@@ -4633,6 +4683,7 @@ tx.update(refSalida,salida);
 
             document.getElementById('bajas-kpi-vendidos').textContent = vendidos.length;
             document.getElementById('bajas-kpi-ingreso').textContent = window.formatearMoneda(totalIngreso);
+            document.getElementById('bajas-kpi-traste').textContent=window.formatearMoneda(vendidos.reduce((s,a)=>s+(Number(a.valorTraste)||0),0));
             document.getElementById('bajas-kpi-kilos').textContent = `${totalKg.toFixed(1)} kg`;
             document.getElementById('bajas-kpi-muertes').textContent = muertes.length;
 
@@ -4647,7 +4698,7 @@ tx.update(refSalida,salida);
             }
 
             if (!bajas.length) {
-                tbody.innerHTML = `<tr><td colspan="9" style="padding:18px; text-align:center; color:#64748b;">No hay salidas o bajas registradas con este filtro.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="11" style="padding:18px; text-align:center; color:#64748b;">No hay salidas o bajas registradas con este filtro.</td></tr>`;
                 return;
             }
 
@@ -4663,7 +4714,9 @@ tx.update(refSalida,salida);
                         <td style="padding:10px;">${a.categoria || '--'}</td>
                         <td style="padding:10px;"><strong>${a.tipoSalida || 'Baja'}</strong></td>
                         <td style="padding:10px;">${pesoTxt}</td>
-                        <td style="padding:10px; font-weight:700; color:#15803d;">${window.formatearMoneda(a.montoVenta || 0)}</td>
+                        <td style="padding:10px;">${a.tipoSalida?.startsWith('Venta')?window.formatearMoneda(a.montoVentaBase??a.montoVenta??0):'—'}</td>
+                        <td style="padding:10px;">${a.tipoSalida?.startsWith('Venta')&&a.valorTraste!=null?window.formatearMoneda(a.valorTraste):'—'}</td>
+                        <td style="padding:10px; font-weight:700; color:#15803d;">${a.tipoSalida?.startsWith('Venta')?window.formatearMoneda(a.montoVenta||0):'—'}</td>
                         <td style="padding:10px;">${a.motivoBaja || '--'}</td>
                         <td style="padding:10px; text-align:center;">
                             <button type="button" onclick="window.abrirFichaAnimal('${a.id}')" style="background:#f1f5f9; border:1px solid #cbd5e1; padding:4px 8px; border-radius:6px; cursor:pointer; font-size:0.78rem;">👁️ Ver</button>

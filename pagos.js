@@ -4,6 +4,23 @@ const $=id=>document.getElementById(id);
 const hoy=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Caracas',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
 const fuenteVenta=r=>String(r.tipoSalida||'').startsWith('Venta') && Number(r.montoVenta)>0;
 const importe=(n,m)=>Number(n).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})+' '+m;
+// El traste es un ingreso adicional, no un costo ni un segundo asiento.
+const dineroCentavos=v=>{
+    if(v===''||v==null)return 0;
+    const n=Number(v);
+    return Number.isFinite(n)&&n>=0&&n<=1e9?Math.round((n+Number.EPSILON)*100):null;
+};
+function calcularVenta(base,traste){
+    const b=dineroCentavos(base),t=dineroCentavos(traste);
+    if(b===null||t===null||!Number.isSafeInteger(b+t))return null;
+    return {montoVentaBase:b/100,valorTraste:t/100,montoVenta:(b+t)/100};
+}
+function detalleVenta(r){
+    const t=Number(r.valorTraste)||0;
+    return r.tipoSalida+' #'+r.arete+' · '+(r.chipRfid||'sin chip')+(t>0?' · Traste $'+t.toFixed(2):'');
+}
+window.VentasTraste={calcular:calcularVenta,detalle:detalleVenta};
+
 // Los asientos antiguos de leche se creaban al emitir la factura.
 window.movimientosDeCaja=async rows=>{
     if(!rows.some(r=>r.facturaLecheId))return rows;
@@ -50,7 +67,8 @@ window.controlCobro=(container,table,row,refresh)=>{
                     if((await tx.get(ingreso)).exists()||!context())throw Error();
                     tx.set(ingreso,{fecha:p.fecha,metodoPago:p.metodo,tipo:'Ingreso',centro:'Ganadería / Hato',
                         categoria:'Venta de animales',subcategoria:'Ganadería',animalVentaId:row.id,
-                        concepto:r.tipoSalida+' #'+r.arete+' · '+(r.chipRfid||'sin chip'),monto:Number(r.montoVenta),
+                        concepto:detalleVenta(r),monto:Number(r.montoVenta),
+                        ...(r.montoVentaBase!=null?{montoVentaBase:Number(r.montoVentaBase),valorTraste:Number(r.valorTraste)||0}:{}),
                         finca:r.finca||'Agua Clara',isTest:!!r.isTest,creadoEn:api.serverTimestamp()});
                     vinculo={movimientoVentaId:ingreso.id};
                 }
