@@ -382,7 +382,7 @@ function plano3D(){
         const items=rows.filter(r=>r.finca===name&&puntos(r).length>=3).map(r=>{
             const z=stats(r),group=z.g&&z.e==='pastoreo'?z.c.lote:'';
             const cows=normal(group)?roster.filter(a=>normal(a.group)===normal(group)):[];
-            return {id:r.id,name:r.nombre||'Terreno',use:r.uso||'pasto',state:estadoCorto(r,z),key:z.key,
+            return {id:r.id,revision:r.revision||0,name:r.nombre||'Terreno',use:r.uso||'pasto',state:estadoCorto(r,z),key:z.key,
                 area:z.size,points:puntos(r),cap:r.capacidad??null,group,cows,available:z.g&&!bloqueado(r),
                 vivas:r.vivas??null,variedad:r.variedad||'',lab:z.proxima?.proximaLabor?fecha(z.proxima.proximaLabor):'',cost:z.total};
         });
@@ -405,7 +405,7 @@ function mostrar3D(muestra=false){
         vista('map');
         if(id&&elegido()?.id!==id)seleccionar(id,true);
         requestAnimationFrame(()=>{if(start.activa()){map?.invalidateSize();stage.scrollIntoView({block:'nearest'})}});
-    },muestra,(f,data,opts)=>guardarInfra(start,f,data,opts));
+    },muestra,(f,data,opts)=>guardarInfra(start,f,data,opts),(f,data,opts)=>guardarTerreno3D(start,f,data,opts));
 }
 function revisar3D(){
     window.IslaCampo?.refresh?.();
@@ -752,6 +752,26 @@ async function guardarInfra(start,f,data,opts){
     if(start.activa()&&(config[f]?.version||0)<=next.version){
         config[f]={...config[f],...next};actualizar();
     }
+}
+async function guardarTerreno3D(start,f,data,opts){
+    if(!start.activa()||!config[f]||pasado())throw Error('Vuelve a abrir el plano de hoy.');
+    const nombre=String(data.nombre||'').trim(),uso=data.uso;
+    if(!nombre||nombre.length>100||!Object.hasOwn(usos,uso))throw Error('Revisa el nombre y uso del terreno.');
+    const issue=G.test(data.puntos);if(issue)throw Error(issue);
+    const old=opts.edit?all.find(r=>r.id===data.id&&r.finca===f&&T.esActivo(r)):null;
+    if(opts.edit&&(!old||(old.revision||0)!==opts.baseRevision))throw Error('El terreno cambió. Abre de nuevo su ficha.');
+    if(old&&uso!==(old.uso||'pasto')&&bloqueado(old))throw Error('Completa la actividad pendiente antes de cambiar el uso.');
+    if(old&&JSON.stringify(puntos(old))!==JSON.stringify(data.puntos)){
+        for(const gate of config[f].infraestructuraPlano||[]){
+            if(gate.tipo!=='porton'||gate.terrenoId!==old.id)continue;
+            const q=T.gateGeo(data.puntos,gate.puntos[0],gate.paso||4);
+            if(G.meters(q,gate.puntos[0])>.25)throw Error('El nuevo contorno desplaza el portón '+gate.nombre+'. Reubícalo o desvincúlalo antes de editar esta cerca.');
+        }
+    }
+    const patch={nombre,uso,puntos:data.puntos.map(p=>({...p}))};
+    if(!old)Object.assign(patch,ciclo(),{infraestructura:''});
+    const result=await T.commit(start,f,[{base:old?{id:old.id,finca:f,revision:opts.baseRevision}:null,id:data.id,patch}]);
+    if(start.activa())aplicar(result);
 }
 function nuevaInfra(){
     if(editor||modo||pasado())return;
