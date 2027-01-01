@@ -193,3 +193,41 @@
 #f3 .fi-gate-switch button:last-child:before{content:"";background:currentColor;width:11px;height:17px;clip-path:polygon(55% 0,100% 0,65% 42%,100% 42%,19% 100%,38% 56%,0 56%)}
 #f3 #f3-pop[data-mode=gate] .fi-save-gate{position:sticky;bottom:0;background:#082430;padding:5px 0;z-index:1}
 @media(max-width:674px){#f3 #f3-pop[data-mode=gate]{max-height:58%}}
+
+/* Modo territorial: lectura métrica y herramientas de construcción siempre a mano. */
+#f3 #f3-rail{right:max(10px,env(safe-area-inset-right));max-height:calc(100% - 177px);overflow:auto;scrollbar-width:thin;padding:4px;gap:2px}
+#f3 #f3-rail button{width:40px;min-height:38px;border-radius:10px}
+#f3 #f3-rail button[aria-pressed=true]{background:#d9f99a;color:#15332b}
+#f3 #f3-toolstrip{display:flex;align-items:center;gap:4px;padding:5px;border-radius:16px;background:#092633ed;border:1px solid #c9eeee43;box-shadow:0 6px 24px #001d2580;pointer-events:auto;overflow-x:auto;max-width:100%;scrollbar-width:thin}
+#f3 #f3-toolstrip button{padding:0 11px;min-height:43px;border-radius:10px;flex-shrink:0;font-size:12px;color:#e9ffe3}
+#f3 #f3-toolstrip button svg{color:#d9f99a;width:18px;height:18px}
+#f3 #f3-scale,#f3 #f3-mapkey{position:absolute;pointer-events:none;z-index:2;background:#092935cf;border:1px solid #cbe2df35;border-radius:10px;padding:7px 10px;font-size:11px;color:#ebf7ee;right:calc(var(--edge) + 54px);text-shadow:0 1px 2px #071f25}
+#f3 #f3-scale{bottom:calc(var(--foot) + 104px);display:grid;gap:4px;justify-items:start}
+#f3 #f3-scale-bar{display:block;height:5px;border:1px solid #e6ffee;border-top:0;min-width:15px}
+#f3 #f3-grid-label{color:#bce4cf;font-size:10px;white-space:nowrap}
+#f3 #f3-grid-label:empty{display:none}
+#f3 #f3-mapkey{top:calc(var(--top) + 72px);display:flex;gap:10px;align-items:center}
+#f3 #f3-mapkey span{display:flex;gap:5px;align-items:center;white-space:nowrap}
+#f3 #f3-mapkey i{width:16px;display:block;border-top:2px solid #65e0b3}
+#f3 #f3-mapkey span:last-child i{border-top:2px dashed #ffd079}
+#f3.fi-quickbar #f3-scale{bottom:calc(var(--foot) + 161px)}
+#f3.fi-quickbar #f3-pop{max-height:calc(100% - var(--top) - var(--foot) - 242px)}
+#f3.fi-building #f3-pop{max-height:min(380px,calc(100% - var(--top) - 180px))}
+@media(max-width:674px){
+ #f3 #f3-rail{top:46%;gap:0;padding:3px}
+ #f3 #f3-rail button{width:34px;min-height:32px}
+ #f3 #f3-rail button svg{width:17px;height:17px}
+ #f3 #f3-toolstrip{width:100%;justify-content:flex-start;border-radius:13px}
+ #f3 #f3-toolstrip button{font-size:11px;min-height:37px;padding:0 8px}
+ #f3 #f3-mapkey{top:calc(var(--top) + 63px);right:var(--edge);font-size:10px;padding:5px 8px}
+ #f3 #f3-scale{right:calc(var(--edge) + 45px);bottom:calc(var(--foot) + 87px)}
+ #f3.fi-building #f3-scale{bottom:calc(var(--foot) + 87px);right:var(--edge);transform:translateY(0)}
+ #f3.fi-building #f3-pop{bottom:calc(var(--foot) + 148px);top:auto;max-height:36%}
+ #f3.fi-quickbar #f3-pop{max-height:calc(100% - var(--top) - var(--foot) - 260px)}
+ #f3.fi-quickbar #f3-scale{bottom:calc(var(--foot) + 139px)}
+}
+@media(max-height:525px) and (orientation:landscape){
+ #f3 #f3-mapkey{top:calc(var(--top) + 62px);right:50px}
+ #f3 #f3-rail{max-height:70%}
+ #f3 #f3-scale{right:50px}
+}

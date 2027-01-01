@@ -102,4 +102,24 @@ console.log('PASS geometry and real meshes: no perimeter, outside-reference infr
  by('world').onpointerup(pe(854,380,'pointerup'));
  assert(!by('build-done').disabled);
  console.log('PASS editor 3D: creación sin perímetro, deshacer, guardado transaccional simulado, edición con revisión, ampliación y dibujo de camino arrastrando.');
+
+ const scale=by('scale'),grid=by('grid'),planToggle=by('plan');
+ callback(7000);assert.equal(scale.hidden,false);assert.match(by('scale-label').textContent,/m|km/);
+ assert.match(by('grid-label').textContent,/Cuadrícula/);
+ grid.onclick();callback(8000);assert.equal(by('grid-label').textContent,'');
+ grid.onclick();callback(9000);assert.match(by('grid-label').textContent,/Cuadrícula/);
+ planToggle.onclick();assert.equal(by('mapkey').hidden,true);planToggle.onclick();assert.equal(by('mapkey').hidden,false);
+ M.close();M.open(()=>emptySnap,()=>{},false,async()=>{},async()=>{});
+ callback(10000);by('build').onclick();
+ assert.equal(by('toolstrip').hidden,false);
+ assert(find(by('toolstrip'),n=>n.attrs?.['aria-label']==='Crear Potrero en el plano'));
+ find(by('toolstrip'),n=>n.textContent==='Seleccionar').onclick();assert.equal(by('pop').hidden,true);
+ assert.equal(by('pan').getAttribute('aria-pressed'),'true');
+ by('aerial').onclick();callback(11000);assert.equal(by('scale').hidden,false);
+ const metRoad={id:'metric',tipo:'camino',nombre:'Camino de 5 m',ancho:5,estado:'existente',puntos:[{lat:10,lng:-70},{lat:10,lng:-69.999}]};
+ const metric=M.fromFarm({...emptyFarm,items:[],limite:[],infra:[metRoad]});
+ const mesh=M.world(metric).objects[0].mesh,zs=[];
+ for(let i=0;i<mesh.length;i+=10)if(mesh[i+9]===-5)zs.push(mesh[i+2]);
+ assert(zs.length>0);assert(Math.abs((Math.max(...zs)-Math.min(...zs))/metric.scale-5)<.001);
+ console.log('PASS: navegación aérea, barra rápida, selección, escala métrica, cuadrícula y capa de estado; ancho real de carretera 5 m.');
 })().catch(e=>{console.error(e);process.exit(1)});
