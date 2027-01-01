@@ -558,6 +558,7 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
     <script defer src="./pagos.js?v=5"></script>
     <script defer src="./compras-ganado.js?v=2"></script>
 <script defer src="./plantaciones.js?v=2"></script>
+<script defer src="./rendimiento-hato.js?v=1"></script>
     <script defer src="./rrhh-ve.js?v=1"></script>
     <script defer src="./nomina.js?v=25"></script>
 <script defer src="./geo-campo.js?v=1"></script>
@@ -658,6 +659,54 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
 @media(max-width:950px){#h-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}#h-menu{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:670px){#h-boxes{grid-template-columns:1fr}#h-menu,#h-resumen .erp-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#h-menu button,#h-sub button{font-size:12px;white-space:normal;padding:7px}#tab-hato .hv{padding:11px}#tab-hato .hw :is(th,td){padding:8px}#h-resumen .erp-kpi-val{font-size:1.15rem}}
 @media print{#h-menu,#h-sub,#h-resumen,.hv,.modulo-hato#h-prot{display:none!important}}
+
+#h-boxes{grid-template-columns:repeat(2,minmax(0,1fr))}
+#h-rend .rh-shell{min-width:0;color:var(--hi)}
+#h-rend .rh-shell h3{color:var(--hi)}
+#h-rend .rh-filter{margin:12px 0}
+#h-rend .rh-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr));gap:10px}
+#h-rend label{display:grid;gap:5px;font-size:.82rem;font-weight:650;color:var(--hm);min-width:0}
+#h-rend input,#h-rend select{box-sizing:border-box;width:100%;padding:9px 10px;border:1px solid var(--hb);border-radius:8px;color:var(--hi);background:var(--hs);font:inherit;min-height:42px;min-width:0}
+#h-rend .rh-filter-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#rh-status{color:var(--hm);font-size:.82rem;margin:10px 0 0}
+#rh-nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+#rh-nav button{flex:1 1 auto;min-height:42px}
+#rh-nav button[aria-pressed=true]{color:white!important;background:#0369a1!important;border-color:#0369a1!important}
+#rh-search{max-width:460px}
+#rh-content{display:grid;gap:12px;margin-top:12px}
+.rh-subhead{font-size:.9rem;font-weight:700;color:var(--hi);margin:6px 0 0}
+.rh-kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.rh-card{display:flex;flex-direction:column;gap:6px;padding:13px 14px;border:1px solid var(--hb);background:var(--ht);border-radius:10px;border-left:3px solid #0284c7;font-variant-numeric:tabular-nums;min-width:0;overflow-wrap:anywhere}
+.rh-card.warn{border-left-color:#d97706}
+.rh-card strong{font-size:clamp(1.25rem,2.6vw,1.7rem);color:var(--hi);line-height:1.2}
+.rh-card small,.rh-note,.rh-pages small{font-size:.78rem;color:var(--hm);line-height:1.4}
+.rh-card small:first-child{font-weight:700;color:var(--hi);font-size:.82rem}
+.rh-panel{min-width:0;overflow:hidden}
+.rh-panel h3{font-size:1rem}
+.rh-scroll{overflow-x:auto;max-height:60vh;border:1px solid var(--hb);border-radius:8px;margin-top:10px}
+.rh-table{width:100%;border-collapse:separate;border-spacing:0;white-space:nowrap;text-align:left;font-size:.82rem}
+.rh-table :is(th,td){padding:9px 12px;color:var(--hi);background:var(--hs);border-bottom:1px solid var(--hb);vertical-align:middle;font-variant-numeric:tabular-nums}
+.rh-table th{position:sticky;top:0;background:var(--ht);z-index:2;font-size:.75rem;white-space:normal;min-width:95px}
+.rh-table td{max-width:420px;white-space:normal;overflow-wrap:anywhere}
+.rh-table .rh-animal{color:var(--ha);font-weight:700;cursor:pointer;border:0;padding:6px;background:transparent;text-decoration:underline}
+.rh-pages{margin-top:10px}.rh-pages button:disabled{opacity:.45;cursor:default}
+.rh-details{margin-top:12px}.rh-details summary{font-weight:650;color:var(--hi);cursor:pointer}
+.rh-legend{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0;color:var(--hm);font-size:.8rem}
+.rh-legend span::before{content:'';display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--rh-color);margin-right:5px}
+.rh-series-partos{--rh-color:#0284c7}.rh-series-abortos{--rh-color:#d97706}.rh-series-nacimientos{--rh-color:#16a34a}.rh-series-destetes{--rh-color:#0d9488}.rh-series-compras{--rh-color:#2563eb}.rh-series-ventas{--rh-color:#7c3aed}.rh-series-muertes{--rh-color:#b45309}.rh-series-traslados{--rh-color:#64748b}.rh-series-otras{--rh-color:#a3a3a3}
+.rh-chart-scroll{overflow-x:auto;margin-top:16px}
+.rh-chart{display:grid;grid-template-columns:repeat(var(--rh-cols),minmax(var(--rh-group-min,65px),1fr));gap:10px;min-width:calc(var(--rh-cols)*var(--rh-group-min,65px));align-items:end;min-height:172px;padding:16px 5px 4px;background:repeating-linear-gradient(to top,transparent 0,transparent 40px,var(--hb) 41px,transparent 42px);border-bottom:1px solid var(--hb)}
+.rh-group{display:grid;gap:7px;align-items:end;min-width:0}.rh-group small{text-align:center;font-size:.7rem;color:var(--hm);white-space:nowrap;background:var(--hs)}
+.rh-bars{height:132px;display:flex;align-items:end;gap:2px;justify-content:center}
+.rh-bar-slot{height:100%;flex:1;max-width:32px;display:flex;flex-direction:column;justify-content:end;align-items:center;position:relative}
+.rh-bar{width:100%;background:var(--rh-color);border-radius:3px 3px 0 0;min-width:2px}
+.rh-bar-value{font-size:.69rem;font-weight:700;line-height:1;white-space:nowrap;color:var(--hi);margin-bottom:2px}
+.rh-panel details{margin:10px 0 0;font-size:.82rem;color:var(--hm)}
+#rh-legacy .erp-kpi-grid{margin-top:12px}
+#rh-legacy .erp-kpi-card{min-width:0}
+@media(max-width:670px){#h-boxes{grid-template-columns:1fr}#rh-nav button{flex:1 1 30%;font-size:.78rem}#h-rend .rh-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.rh-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.rh-card{padding:10px}.rh-table :is(th,td){padding:8px}.rh-pages{gap:5px}.rh-pages button{font-size:.75rem}}
+@media print{#h-rend .rh-filter,#rh-nav,.rh-search,.rh-pages,#rh-legacy,#h-rend .fin-section-head button{display:none!important}#h-rend .rh-panel{display:block!important;break-inside:avoid}}
+
 </style></head>
 <body>
 
@@ -853,7 +902,7 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
             <div id="tab-hato" class="section-view">
 
 <nav id="h-menu" aria-label="Secciones de Hato"></nav><nav id="h-sub" aria-label="Vistas de Hato" hidden></nav>
-<section id="h-resumen" class="modulo-hato"><div class="fin-section-head"><h3>Resumen de Hato</h3></div><div class="erp-kpi-grid"><button type="button" class="erp-kpi-card green" onclick="window.cambiarModuloHato(event,'subtab-inventario')"><span class="erp-kpi-label">Animales activos</span><p class="erp-kpi-val" id="hr0">—</p></button><button type="button" class="erp-kpi-card blue" onclick="window.cambiarModuloHato(event,'hato-pesajes')"><span class="erp-kpi-label">Peso promedio</span><p class="erp-kpi-val" id="hr1">—</p></button><button type="button" class="erp-kpi-card blue" onclick="window.cambiarModuloHato(event,'h-rend')"><span class="erp-kpi-label">Ganancia diaria</span><p class="erp-kpi-val" id="hr2">—</p></button><button type="button" class="erp-kpi-card green" onclick="window.cambiarModuloHato(event,'hato-reproduccion')"><span class="erp-kpi-label">Preñez</span><p class="erp-kpi-val" id="hr3">—</p></button><button type="button" class="erp-kpi-card " onclick="window.cambiarModuloHato(event,'h-nac')"><span class="erp-kpi-label">Nacimientos del mes</span><p class="erp-kpi-val" id="hr4">—</p></button><button type="button" class="erp-kpi-card " onclick="window.cambiarModuloHato(event,'subtab-bajas')"><span class="erp-kpi-label">Muertes del mes</span><p class="erp-kpi-val" id="hr5">—</p></button><button type="button" class="erp-kpi-card amber" onclick="window.cambiarModuloHato(event,'hato-crianza')"><span class="erp-kpi-label">Crías sin chip</span><p class="erp-kpi-val" id="hr6">—</p></button><button type="button" class="erp-kpi-card amber" onclick="window.cambiarModuloHato(event,'hato-crianza')"><span class="erp-kpi-label">Sin identificación</span><p class="erp-kpi-val" id="hr7">—</p></button></div><div id="h-boxes"></div></section><section class="modulo-hato hv" id="h-prot" style="display:none"></section>
+<section id="h-resumen" class="modulo-hato"><div class="fin-section-head"><h3>Resumen operativo del Hato</h3><button type="button" class="fin-secondary" onclick="window.cambiarModuloHato(event,'h-rend')">Ver rendimiento del hato</button></div><div id="h-boxes"></div></section><section class="modulo-hato hv" id="h-prot" style="display:none"></section>
                 <div class="tabs-hato-container" style="display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; overflow-x: auto;">
                     <button class="tab-btn active" onclick="window.cambiarModuloHato(event, 'subtab-inventario')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: none; background: #0f172a; color: white; font-weight: bold; white-space: nowrap;">📦 Inventario General</button>
                     <button class="tab-btn" onclick="window.cambiarModuloHato(event, 'subtab-bajas')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: 1px solid #cbd5e1; background: white; color: #334155; font-weight: bold; white-space: nowrap;">📤 Ventas y Muertes</button>
@@ -863,9 +912,25 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                     <button class="tab-btn" onclick="window.cambiarModuloHato(event, 'subtab-planificacion-bovina')" style="padding: 10px 15px; cursor: pointer; border-radius: 8px; border: 1px solid #16a34a; background: #f0fdf4; color: #166534; font-weight: bold; white-space: nowrap;">🎯 Planificación Bovina</button>
 <button type="button" class="tab-btn fin-secondary" onclick="window.cambiarModuloHato(event,'hato-crianza')">🍼 Crianza</button><button type="button" class="tab-btn fin-secondary" onclick="window.cambiarModuloHato(event,'hato-pesajes')">⚖️ Pesajes</button><button type="button" class="tab-btn fin-secondary" onclick="window.cambiarModuloHato(event,'hato-reproduccion')">Reproducción</button><button type="button" class="tab-btn fin-secondary" onclick="window.cambiarModuloHato(event,'hato-sanidad')">Sanidad y pendientes</button></div><section class="modulo-hato" style="display:none" id="hato-crianza"><h3>🍼 Crianza</h3><p></p><div style="overflow:auto;max-height:65vh"><table style="white-space:nowrap;width:100%"></table></div></section><section class="modulo-hato" style="display:none" id="hato-pesajes"><h3>⚖️ Pesajes</h3><p></p><div style="overflow:auto;max-height:65vh"><table style="white-space:nowrap;width:100%"></table></div></section><section class="modulo-hato" style="display:none" id="hato-reproduccion"><h3>Reproducción</h3><p></p><div style="overflow:auto;max-height:65vh"><table style="white-space:nowrap;width:100%"></table></div></section><section class="modulo-hato" style="display:none" id="hato-sanidad"><h3>Sanidad y pendientes</h3><p></p><div style="overflow:auto;max-height:65vh"><table style="white-space:nowrap;width:100%"></table></div></section>
 
-                <!-- SUB-PÁGINA 1: INVENTARIO COMPLETO -->
-                <div id="subtab-inventario" class="modulo-hato" style="display: none;">
-                    <div class="erp-kpi-grid">
+                <section id="h-rend" class="modulo-hato" style="display:none">
+  <div class="fin-shell rh-shell">
+    <div class="fin-section-head"><div><h3>Rendimiento del Hato</h3><p class="fin-field-note">Reproducción, productividad, mortalidad y evolución de los animales.</p></div><button type="button" class="fin-secondary" onclick="window.cambiarModuloHato(event,'subtab-inventario')">Ir al inventario</button></div>
+    <section class="hv rh-filter" aria-label="Filtros de rendimiento">
+      <div class="rh-fields">
+        <label>Finca<select id="rh-finca"><option value="">Todas las fincas</option></select></label>
+        <label>Lote<select id="rh-lote"><option value="">Todos los lotes</option></select></label>
+        <label>Categoría<select id="rh-cat"><option value="">Todas las categorías</option></select></label>
+        <label>Período<select id="rh-periodo"><option value="365">Últimos 365 días</option><option value="mes">Este mes</option><option value="90">Últimos 90 días</option><option value="ano">Este año</option><option value="custom">Personalizado</option></select></label>
+        <label>Desde<input type="date" id="rh-from" disabled></label>
+        <label>Hasta<input type="date" id="rh-to" disabled></label>
+      </div>
+      <div class="rh-filter-actions"><p id="rh-status" role="status">Cargando datos…</p><button type="button" class="fin-secondary" id="rh-reset">Restablecer filtros</button></div>
+    </section>
+    <nav id="rh-nav" class="fin-nav rh-nav" aria-label="Vistas de Rendimiento del Hato"></nav>
+    <label class="rh-search">Buscar en las tablas<input type="search" id="rh-search" placeholder="Arete, finca, lote, detalle…"></label>
+    <div id="rh-content"><p>Consultando inventario…</p></div>
+    <details class="hv rh-details"><summary>Alcance y calidad de los datos</summary><p id="rh-quality"></p><p>Las estadísticas actuales utilizan únicamente los animales activos. Los eventos del período también pueden incluir animales vendidos o muertos.</p></details>
+    <details id="rh-legacy" class="hv rh-details"><summary>Indicadores generales de la finca (vista original)</summary><p class="rh-note">Estos indicadores y el detalle por lote corresponden a la finca activa del ERP y al mes actual, independientemente de los filtros del informe. Puedes configurarlos con Elegir KPIs.</p><div class="erp-kpi-grid"><button type="button" class="erp-kpi-card green" onclick="window.cambiarModuloHato(event,'subtab-inventario')"><span class="erp-kpi-label">Animales activos</span><p class="erp-kpi-val" id="hr0">—</p></button><button type="button" class="erp-kpi-card blue" onclick="window.cambiarModuloHato(event,'hato-pesajes')"><span class="erp-kpi-label">Peso promedio</span><p class="erp-kpi-val" id="hr1">—</p></button><button type="button" class="erp-kpi-card blue" onclick="window.cambiarModuloHato(event,'h-rend')"><span class="erp-kpi-label">Ganancia diaria</span><p class="erp-kpi-val" id="hr2">—</p></button><button type="button" class="erp-kpi-card green" onclick="window.cambiarModuloHato(event,'hato-reproduccion')"><span class="erp-kpi-label">Preñez</span><p class="erp-kpi-val" id="hr3">—</p></button><button type="button" class="erp-kpi-card " onclick="window.cambiarModuloHato(event,'h-nac')"><span class="erp-kpi-label">Nacimientos del mes</span><p class="erp-kpi-val" id="hr4">—</p></button><button type="button" class="erp-kpi-card " onclick="window.cambiarModuloHato(event,'subtab-bajas')"><span class="erp-kpi-label">Muertes del mes</span><p class="erp-kpi-val" id="hr5">—</p></button><button type="button" class="erp-kpi-card amber" onclick="window.cambiarModuloHato(event,'hato-crianza')"><span class="erp-kpi-label">Crías sin chip</span><p class="erp-kpi-val" id="hr6">—</p></button><button type="button" class="erp-kpi-card amber" onclick="window.cambiarModuloHato(event,'hato-crianza')"><span class="erp-kpi-label">Sin identificación</span><p class="erp-kpi-val" id="hr7">—</p></button></div><div class="erp-kpi-grid">
                         <div class="erp-kpi-card"><span class="erp-kpi-label">Animales en observación</span><div class="erp-kpi-val" id="h-observ">—</div></div>
                         <div class="erp-kpi-card"><span class="erp-kpi-label">Partos previstos en 30 días</span><div class="erp-kpi-val" id="h-partos">—</div></div>
                         <div class="erp-kpi-card"><span class="erp-kpi-label">Movimientos del mes</span><div class="erp-kpi-val" id="h-mov">—</div></div>
@@ -916,6 +981,9 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                         </table></div>
                     </section>
 
+                    </details></div></section>
+<!-- SUB-PÁGINA 1: INVENTARIO COMPLETO -->
+                <div id="subtab-inventario" class="modulo-hato" style="display: none;">
                     <div style="background: #fff1f2; border-radius: 12px; border: 1px solid #fecdd3; padding: 16px; margin-bottom: 20px;">
                         <h3 style="color: #be123c; margin-bottom: 10px; font-size: 0.95rem;">🏥 Animales en Observación Médica</h3>
                         <div id="panel-alertas" style="display: flex; gap: 10px; flex-wrap: wrap; font-size: 0.85rem;">
@@ -3043,6 +3111,7 @@ El ingreso se registrará en Finanzas al marcar la venta como cobrada.
  window.alertasPagos?.(tabName==='dashboard');
             window.abrirCampoModulo?.(tabName);
             window.ComprasGanado?.scopeChanged();
+            if(tabName==='hato')window.RendimientoHato?.refresh();
             if (tabName === 'documentos' && window.cargarDocumentos) window.cargarDocumentos();
             if (tabName === 'bitacora' && window.cargarBitacoraGeneral) window.cargarBitacoraGeneral();
         };
@@ -3241,7 +3310,7 @@ window.refrescarTodoElSistema = () => {
         window.addEventListener('hashchange',abrirEnlace3D);
         onAuthStateChanged(auth, (user) => {
             window.cerrarMax?.();
-            if (!user) {window.alertasPagos?.(false);window.abrirCampoModulo?.(null);}
+            if (!user) {window.hatoRendSnapshot=null;window.alertasPagos?.(false);window.abrirCampoModulo?.(null);}
             if (user) prepararSelectoresKpi(user.uid);
             const loginScreen = document.getElementById('login-screen');
             const appContainer = document.getElementById('app-container');
@@ -3710,10 +3779,12 @@ pintarVista(id,rows,titulos[id],id==='pesajes'&&lotes.size?'Ganancia diaria por 
         };
 
         window.iniciarSuscripcionesHato = () => {
+            window.hatoRendSnapshot=null;
             if (unsubAnimales) unsubAnimales();
             if (unsubConfig) unsubConfig();
 
-            unsubAnimales = onSnapshot(collection(db, 'animales'), (snap) => {
+            unsubAnimales = onSnapshot(collection(db, 'animales'), {includeMetadataChanges:true}, (snap) => {
+                window.hatoRendSnapshot=snap.metadata.fromCache?'cache':'server';
                 const arr = [];
                 snap.forEach(d => arr.push({ id: d.id, ...d.data() }));
                 arr.sort((a, b) => String(a.arete || '').localeCompare(String(b.arete || ''), undefined, { numeric: true }));
@@ -3724,7 +3795,7 @@ pintarVista(id,rows,titulos[id],id==='pesajes'&&lotes.size?'Ganancia diaria por 
                 window.renderizarTablaBajas();
                 window.actualizarKPIsDashboard();
                 window.actualizarContadoresManga();
-            });
+            },err=>{window.hatoRendSnapshot='error';console.warn('No se pudo consultar el hato:',err);window.RendimientoHato?.refresh();});
 
             unsubConfig = onSnapshot(doc(db, 'configuracion', window.modoTestActivo ? 'hato_parametros_pruebas' : 'hato_parametros'), (snap) => {
 catalogosPlan=snap.data()?.planesHato||{};
@@ -3854,14 +3925,15 @@ const hGrupos=[
 ['Resumen',['h-resumen','Resumen']],
 ['Inventario General',['subtab-inventario','Inventario']],
 ['Reproducción y Crianza',['hato-reproduccion','Reproducción'],['h-nac','Nacimientos'],['hato-crianza','Crianza'],['h-dest','Destete']],
-['Producción y Rendimiento',['hato-pesajes','Pesajes'],['h-rend','Rendimiento'],['subtab-planificacion-bovina','Planificación bovina']],
+['Rendimiento del Hato',['h-rend','Rendimiento del Hato']],
+['Pesajes y Planificación',['hato-pesajes','Pesajes'],['subtab-planificacion-bovina','Planificación bovina']],
 ['Sanidad',['hato-sanidad','Resumen'],['subtab-calendario','Calendario'],['h-trat','Tratamientos'],['h-pend','Pendientes']],
 ['Lector RFID (Manga)',['subtab-lector','Manga']],
 ['Compras de ganado',['h-compras','Compras']],
 ['Ventas y Muertes',['subtab-bajas','Salidas']],
 ['Ajustes',['subtab-ajustes-hato','General'],['subtab-config','Lotes'],['h-vac','Vacunas'],['h-prot','Protocolos']]
 ];
-const hRutas={'h-nac':'hato-crianza','h-dest':'hato-crianza','h-rend':'hato-pesajes','h-trat':'hato-sanidad','h-pend':'hato-sanidad','h-vac':'subtab-config'};
+const hRutas={'h-nac':'hato-crianza','h-dest':'hato-crianza','h-trat':'hato-sanidad','h-pend':'hato-sanidad','h-vac':'subtab-config'};
 let hActual='h-resumen';
 const hVistas={};
 function hIr(id){
@@ -3882,6 +3954,7 @@ function hIr(id){
     if(id==='subtab-lector'){setTimeout(()=>planEl('rfid-scanner-input')?.focus(),80);window.cargarJornadasMangaPendientes()}
     if(id==='subtab-planificacion-bovina')window.calcularMovimientoRebano();
     if(id==='h-compras')window.ComprasGanado?.abrir();
+    if(id==='h-rend')window.RendimientoHato?.refresh();
     if(hVistas[dest])hVistas[dest](true);
 }
 window.cambiarModuloHato=(_,id)=>hIr(id);
@@ -3907,7 +3980,6 @@ function pintarVista(id,rows,cols,extra){
         if(vista==='h-trat')data=data.filter(r=>r[5]!=='—');
         if(vista==='h-nac')data=data.filter(([a])=>a.nacimiento).sort(([a],[b])=>b.nacimiento.localeCompare(a.nacimiento));
         if(vista==='h-dest')data=data.filter(r=>r.at(-1)==='Evaluar destete'||/^\d{4}-/.test(r.at(-1)));
-        if(vista==='h-rend')data=data.filter(r=>r[4]!=='—');
         const head=['Arete','Chip RFID',...cols];
         el('.hh span').textContent=data.length+' registros';
         el('p').textContent=extra;el('p').hidden=!extra;
@@ -3995,6 +4067,7 @@ function pintarVista(id,rows,cols,extra){
         window.actualizarKPIsDashboard = () => {
             const lista = filtrarPorFinca(window.inventarioCache);
             const activos = lista.filter(a => !(a.estado || '').includes('Baja'));
+window.RendimientoHato?.refresh();
 pintarPlanes(activos);
 pintarHato(activos,lista);
             actualizarLotes(activos);
@@ -4059,10 +4132,6 @@ for(const [t,n,k] of [
 ['Tareas sanitarias vencidas',filasPlan.filter(r=>!r.p.peso&&r.dias<0).length,'subtab-calendario'],
 ['En observación',activos.filter(a=>a.estadoSalud&&!a.estadoSalud.includes('Sano')).length,'hato-sanidad']]){
 const b=pb(t,()=>hIr(k));b.className='hl';b.append(pn('strong',n,'hp '+(n?'late':'ok')));alertas.append(b)}
-for(const [t,fn] of [['Categorías',a=>a.categoria],['Lotes',a=>a.lote||'General'],['Fincas',fincaPlan],['Sexo según categoría',a=>/^(Maute|Becerro|Toro)/.test(a.categoria)?'Machos':/^(Mauta|Becerra|Novilla|Vaca)/.test(a.categoria)?'Hembras':'Sin determinar']]){
-const x=card(t),map=new Map();for(const a of activos){const k=fn(a)||'Sin dato';map.set(k,(map.get(k)||0)+1)}
-if(!map.size)x.append(pn('p','Sin animales activos'));
-for(const [k,n] of [...map].sort((a,b)=>b[1]-a[1])){const line=pn('div',k,'hh');line.append(pn('strong',n));const bar=pn('progress');bar.max=activos.length;bar.value=n;x.append(line,bar)}}
 const mov=card('Movimientos recientes'),entries=[];
 for(const a of lista){
 if(a.fechaSalida)entries.push([a.fechaSalida,a.tipoSalida||'Baja',a]);
