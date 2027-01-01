@@ -49,7 +49,7 @@ console.log('PASS geometry and real meshes: no perimeter, outside-reference infr
  // A DOM simulation runs the actual 3D gesture handlers and form against real scene geometry,
  // but does not use a WebGL display or authenticated database.
  M.webGL=()=>({lite:false,render(){},empty(){}});let lastCamera;const camera=M.camera;M.camera=(...args)=>(lastCamera=camera(...args));
- load('finca-3d.js');
+ load('finca-rutas.js');load('finca-3d.js');
  const actual={...farm,infra:[],limite:[],revision:0},snap={farms:[actual]},ops=[];
  const by=id=>ids.get('f3-'+id);
  const find=(elem,fn)=>elem&&typeof elem==='object'?(fn(elem)?elem:(elem.children||[]).map(c=>find(c,fn)).find(Boolean)):undefined;
@@ -156,4 +156,59 @@ console.log('PASS geometry and real meshes: no perimeter, outside-reference infr
  assert.equal(corrFarm.infra.filter(a=>a.corralId==='corr'&&a.tipo==='bebedero').length,2);
 
  console.log('PASS: atlas satelital acotado (imágenes simuladas), relaciones de corraleja, portón interior y protección contra cambios inválidos.');
+
+ // Connected network: closed gates, projected roads and unbridged fences must never permit a route.
+ const oa={id:'a',name:'A',mid:[5,5],polygon:[[0,0],[10,0],[10,10],[0,10]]},ob={id:'b',name:'B',mid:[35,5],polygon:[[30,0],[40,0],[40,10],[30,10]]};
+ const r1={id:'r1',tipo:'camino',estado:'existente',ancho:4,ps:[[10,5],[30,5]]};
+ const g1={id:'g1',nombre:'G1',tipo:'porton',estado:'existente',abierto:true,paso:3,ps:[[10,5]]},g2={...g1,id:'g2',nombre:'G2',ps:[[30,5]]};
+ const net={demo:false,scale:1,zones:[oa,ob],infra:[r1,g1,g2]};
+ assert(M.routePlan(net,oa,ob).ok);assert.equal(Math.round(M.routePlan(net,oa,ob).meters),30);
+ assert(!M.routePlan({...net,infra:[r1,g1,{...g2,abierto:false}]},oa,ob).ok);
+ assert(!M.routePlan({...net,infra:[{...r1,estado:'proyectado'},g1,g2]},oa,ob).ok);
+ const wall={id:'wall',tipo:'cerca',estado:'existente',ps:[[20,0],[20,10]]};
+ assert(!M.routePlan({...net,infra:[...net.infra,wall]},oa,ob).ok);
+ assert(M.routePlan({...net,infra:[...net.infra,wall,{...g1,id:'g3',nombre:'G3',ps:[[20,5]]}]},oa,ob).ok);
+ const disconnected={...net,infra:[{...r1,ps:[[10,5],[18,5]]},{...r1,id:'r2',ps:[[22,5],[30,5]]},g1,g2]};
+ assert(!M.routePlan(disconnected,oa,ob).ok);
+ const junction={...net,infra:[{...r1,ps:[[10,5],[25,5]]},{...r1,id:'r2',ps:[[20,3],[20,8]]},{...r1,id:'r3',ps:[[20,7],[30,7]]},g1,{...g2,ps:[[30,7]]}]};
+ assert(M.routePlan(junction,oa,ob).ok);
+ const adjacent={...ob,mid:[15,5],polygon:[[10,0],[20,0],[20,10],[10,10]]};
+ assert(M.routePlan({...net,zones:[oa,adjacent],infra:[g1]},oa,adjacent).ok);
+ console.log('PASS: ruta conectada, cruces de caminos, portones cerrados, cerca intermedia, caminos proyectados, carretera discontinua, portón compartido.');
+ // Split + merge preserve historical records and update gate ownership in the same transaction.
+ plots.clear();config={version:0,infraestructuraPlano:[]};
+ const [orig]=await T.commit(session,'Agua Clara',[{id:'A',patch:{nombre:'A',uso:'pasto',puntos:corral.puntos,capacidad:10}}]);
+ const eastGate={id:'eg',tipo:'porton',nombre:'Lateral este',terrenoId:'A',puntos:[{lat:10.00015,lng:-69.9997}],paso:3,estado:'existente'};
+ await T.commit(session,'Agua Clara',[],{infra:eastGate});
+ const cut=[{lat:9.9999,lng:-69.99985},{lat:10.0004,lng:-69.99985}],halves=G.split(corral.puntos,...cut);
+ let res=await T.commit(session,'Agua Clara',[{base:orig,patch:{nombre:'A',uso:'pasto',puntos:halves[0],capacidad:6}},{id:'B',patch:{nombre:'B',uso:'pasto',puntos:halves[1],capacidad:4}}],{reshape:{type:'split',keep:'A',other:'B'},checkPlan:true,revision:config.version});
+ assert.equal(res.rows.length,2);assert.equal(plots.get('A').historiaPlano.length,1);
+ assert.equal(config.infraestructuraPlano[0].terrenoId,'B');
+ const internalGate={...eastGate,id:'ig',nombre:'Interno',terrenoId:'A',puntos:[{lat:10.00015,lng:-69.99985}]};
+ await T.commit(session,'Agua Clara',[],{infra:internalGate});
+ const [A,B]=res.rows;
+ res=await T.commit(session,'Agua Clara',[{base:A,patch:{nombre:'A unido',uso:'pasto',puntos:G.join(A.puntos,B.puntos),capacidad:10}},{base:B,patch:{archivadoEn:'2026-12-24',fusionDestino:'A'}}],{reshape:{type:'join',keep:'A',other:'B'}});
+ assert.equal(plots.get('B').fusionDestino,'A');assert.equal(plots.get('A').capacidad,10);
+ assert.equal(config.infraestructuraPlano.find(g=>g.id==='eg').terrenoId,'A');
+ assert.equal(config.infraestructuraPlano.find(g=>g.id==='ig').terrenoId,'');
+ console.log('PASS: división y unión transaccional, capacidad conservada, historial, portón lateral reasignado e interior preservado.');
+
+ M.close();
+ const uiFarm={name:'Agua Clara',limite:[],refs:[],infra:[],roster:[],revision:1,items:[{id:'uiA',name:'Prueba A',use:'pasto',points:corral.puntos,area:G.ha(corral.puntos),cows:[],state:'Disponible',revision:1,reshapeAllowed:true,counts:{capacidad:10}}]};
+ const uiOps=[];
+ M.open(()=>({farms:[uiFarm]}),()=>{},false,async()=>{},async()=>{},async(f,d)=>{
+   uiOps.push(d);const a=uiFarm.items.find(x=>x.id===d.id);
+   if(d.type==='split'){const [A,B]=G.split(a.points,...d.cut);const item=(id,name,points,cap)=>({id,name,points,area:G.ha(points),use:'pasto',cows:[],state:'Disponible',revision:2,reshapeAllowed:true,counts:{capacidad:cap}});uiFarm.items=[item(a.id,d.nombre,A,10-d.allocations.capacidad),item(d.other,d.nombreB,B,d.allocations.capacidad)]}
+   else {const b=uiFarm.items.find(x=>x.id===d.other);a.points=G.join(a.points,b.points);uiFarm.items=[a]}
+   uiFarm.revision++;
+ });
+ callback(14000);by('build').onclick();find(by('body'),n=>n.tagName==='BUTTON'&&n.textContent.startsWith('Prueba A')).onclick();clickText('Dividir');callback(15000);
+ const shape=M.fromFarm(uiFarm).zones[0].polygon,bx=M.bounds(shape);
+ const mark=q=>{const v=lastCamera.project([q[0],0,q[1]]);hit((v[0]+1)*640,(1-v[1])*400)};
+ mark([bx.cx,bx.z+bx.h*.2]);mark([bx.cx,bx.z+bx.h*.8]);
+ assert(!by('build-done').disabled);by('build-done').onclick();assert.match(by('body').textContent,/Guardar división/);
+ const alloc=find(by('body'),n=>n.tagName==='INPUT'&&n.type==='number');alloc.value=4;
+ clickText('Guardar división');await new Promise(r=>setImmediate(r));assert.equal(uiOps.length,1);assert.equal(uiOps[0].allocations.capacidad,4);assert.equal(uiFarm.items.length,2);
+ callback(16000);find(by('body'),n=>n.tagName==='BUTTON'&&n.textContent.startsWith('Prueba A')).onclick();clickText('Unir');clickText('Unir y archivar');await new Promise(r=>setImmediate(r));assert.equal(uiOps[1].type,'join');assert.equal(uiFarm.items.length,1);
+ console.log('PASS: interacción de dividir mediante 2 puntos, revisión de dos superficies, distribución de capacidad y unión desde el editor 3D.');
 })().catch(e=>{console.error(e);process.exit(1)});

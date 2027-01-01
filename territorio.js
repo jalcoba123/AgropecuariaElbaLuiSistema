@@ -191,6 +191,22 @@ async function commit(s,f,changes=[],meta={}){
         validarCorrales(next.infraestructuraPlano,id);
         if(next.infraestructuraPlano.reduce((n,x)=>n+x.puntos.length,0)>4000)throw Error('Simplifica los trazos: máximo 4.000 vértices de infraestructura por finca.');
     }
+    if(meta.reshape){
+        const {type,keep,other}=meta.reshape,a=saved.get(keep),b=saved.get(other);
+        if(!a||!esActivo(a)||!b||type==='split'&&!esActivo(b)||type==='join'&&esActivo(b)||!['split','join'].includes(type))throw Error('Revisa el rediseño territorial.');
+        const pts=before.infraestructuraPlano||[];
+        let touched=false;
+        const snapGate=(gate,plot)=>{try{const q=gateGeo(plot.puntos,gate.puntos[0],gate.paso||4);return G.meters(q,gate.puntos[0])<=.25?q:null}catch{return null}};
+        const mapped=pts.map(g=>{
+            if(g.tipo!=='porton'||!([keep,other].includes(g.terrenoId)))return g;
+            const qa=snapGate(g,a),qb=type==='split'?snapGate(g,b):null;
+            if(!qa&&!qb&&type==='split')throw Error('El corte no deja espacio para el portón '+g.nombre+'. Ajusta el corte o el portón.');
+            const owner=qa?keep:qb?other:'',q=qa||qb||g.puntos[0];
+            if(owner===g.terrenoId&&G.meters(q,g.puntos[0])<.001)return g;
+            touched=true;return {...g,terrenoId:owner,puntos:[q],revision:(g.revision||0)+1};
+        });
+        if(touched)next.infraestructuraPlano=mapped;
+    }
     if(changed.size)control([...saved.values()],limite,changed);
     if(rot.size)validarCiclos([...saved.values()],rot);
     await b.runTransaction(b.db,async tx=>{
@@ -207,7 +223,7 @@ async function commit(s,f,changes=[],meta={}){
         }
         tx.set(ref,next,{merge:true});
     });
-    return meta.infra?next:edits.map(x=>x.result);
+    return meta.infra?next:meta.reshape?{rows:edits.map(x=>x.result),config:next}:edits.map(x=>x.result);
 }
 async function lista(f){
     const b=fb();
