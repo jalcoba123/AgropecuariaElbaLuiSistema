@@ -566,11 +566,11 @@ body.modo-oscuro .section-view{--aj-paper:#111827;--aj-soft:#192439;--aj-ink:#ee
 <link rel="stylesheet" href="./finca-3d.css?v=4">
 <script defer src="./finca-motor.js?v=1"></script>
 <script defer src="./finca-paisaje.js?v=4"></script>
-<script defer src="./finca-3d.js?v=4"></script>
+<script defer src="./finca-3d.js?v=5"></script>
 <script defer src="./mosaico-finca.js?v=2"></script>
 <script defer src="./detalle-mapa.js?v=1"></script>
 <script defer src="./satelite-finca.js?v=2"></script>
-<script defer src="./potreros.js?v=39"></script>
+<script defer src="./potreros.js?v=40"></script>
     <script defer src="./campo-mod.js?v=29"></script>
     <link rel="stylesheet" href="./campo-mod.css?v=22">
 <link rel="stylesheet" href="./mapa-campo.css?v=3">
@@ -1136,7 +1136,8 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
                                 <label style="font-weight: bold; color: #0f172a; display: block; font-size: 0.85rem; margin-bottom: 5px;">⚙️ Modo de Trabajo en Manga:</label>
                                 <select id="manga-modo-operacion" onchange="window.cambiarModoManga(this.value)" style="padding: 8px; border-radius: 6px; border: 2px solid #0ea5e9; font-weight: bold; color: #0369a1; background: #f0f9ff;">
                                     <option value="conteo">📊 Modo Conteo & Expediente (Ver Ficha)</option>
-                                    <option value="rafaga">⚡ Modo Ráfaga (Vacunación Masiva Automática)</option><option value="plan">Ejecutar protocolo</option>
+                                    <option value="rafaga">⚡ Modo Ráfaga (Vacunación Masiva Automática)</option>
+<option value="plan">Ejecutar protocolo</option>
                                 </select>
                             </div>
 
@@ -2047,7 +2048,8 @@ body.modo-oscuro #tab-hato{--hi:#f1f5f9;--hb:#3b5066;--hs:#152535;--hm:#bed0e2;-
     <label>Finca<select id="fin-finca-reg" required></select></label><label>Tipo<select id="fin-tipo"><option value="Ingreso">Ingreso</option><option value="Egreso">Gasto</option><option>Inversión</option></select></label>
     <label>Monto ($)<input type="number" id="fin-monto" min=".01" step=".01" required></label><label>Centro de costo<select id="fin-centro"><option value="">Sin asignar</option><option>Lechería</option><option>Ganadería / Hato</option><option>Palma & Cultivos</option><option>Potreros</option><option>Sanidad</option><option>Alimentación</option><option>Operaciones</option><option>Gastos generales</option><option>Nómina fija</option><option>Maquinaria & Nómina</option></select></label>
     <label>Categoría<select id="fin-categoria" required></select></label><label>Subcategoría<select id="fin-subcategoria" required></select></label>
-    <label class="fin-wide">Descripción<input id="fin-concepto" type="text"></label><label class="fin-wide">Activo relacionado<select id="fin-activo"><option value="">Sin activo específico</option></select></label><label class="fin-wide">Terreno relacionado<select id="fin-terreno"><option value="">Sin terreno específico</option></select></label>
+    <label class="fin-wide">Descripción<input id="fin-concepto" type="text"></label><label class="fin-wide">Activo relacionado<select id="fin-activo"><option value="">Sin activo específico</option></select></label>
+<label class="fin-wide">Terreno relacionado<select id="fin-terreno"><option value="">Sin terreno específico</option></select></label>
    </div>
    
    <p role="status" id="fin-form-msg"></p><div class="fin-actions"><button type="button" id="fin-quitar" class="erp-btn-del">Eliminar</button><button type="button" class="fin-secondary" onclick="this.closest('dialog').close()">Cancelar</button><button type="submit" class="erp-btn-primary">Guardar movimiento</button></div>
@@ -2585,7 +2587,8 @@ El ingreso se registrará en Finanzas al marcar la venta como cobrada.
                             <option value="Overo">
                             <option value="Blanco">
                             <option value="Cariblanco">
-                        </datalist><label>Raza<input id="raza-hato" list="razas-hato" placeholder="Opcional"></label><datalist id="razas-hato"></datalist><datalist id="motivos-baja"></datalist>
+                        </datalist>
+<label>Raza<input id="raza-hato" list="razas-hato" placeholder="Opcional"></label><datalist id="razas-hato"></datalist><datalist id="motivos-baja"></datalist>
                     </div>
                 </div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
@@ -2807,7 +2810,8 @@ El ingreso se registrará en Finanzas al marcar la venta como cobrada.
                         <select id="r-tipo" onchange="document.getElementById('div-tercio').style.display=this.value==='Palpación (+ Preñada)'?'block':'none'; document.getElementById('div-parto-cria').style.display=this.value==='Parto'?'block':'none';">
                             <option value="Palpación (+ Preñada)">Palpación (+ Preñada)</option>
                             <option value="Palpación (- Vacía)">Palpación (- Vacía)</option>
-                            <option value="Parto">Parto</option><option value="Servicio">Servicio / inseminación</option>
+                            <option value="Parto">Parto</option>
+<option value="Servicio">Servicio / inseminación</option>
                             <option value="Aborto">Aborto</option>
                         </select>
                     </div>
@@ -2834,7 +2838,8 @@ El ingreso se registrará en Finanzas al marcar la venta como cobrada.
                         </select>
                         <input type="number" id="r-cria-peso" min="0" step="0.1" placeholder="Peso Kg (opcional)">
                         <label>Resultado<select id="r-cria-resultado"><option value="viva">Cría viva</option><option value="muerta">Nacida muerta</option></select></label><input id="r-cria-chip" placeholder="Chip (opcional)">
-                    </div><label><input type="checkbox" id="hay-gemelo" style="width:auto" onchange="const f=document.getElementById('gemelo');f.hidden=f.disabled=!this.checked"> Segunda cría en este parto</label><fieldset id="gemelo" hidden disabled><legend>Segunda cría</legend>                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 6px;">
+                    </div>
+<label><input type="checkbox" id="hay-gemelo" style="width:auto" onchange="const f=document.getElementById('gemelo');f.hidden=f.disabled=!this.checked"> Segunda cría en este parto</label><fieldset id="gemelo" hidden disabled><legend>Segunda cría</legend>                    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 6px;">
                         <input type="text" id="gemelo-arete" placeholder="Arete (opcional)">
                         <select id="gemelo-sexo"><option value="">Sexo por confirmar</option>
                             <option value="Becerro">Becerro (M)</option>
@@ -2842,7 +2847,8 @@ El ingreso se registrará en Finanzas al marcar la venta como cobrada.
                         </select>
                         <input type="number" id="gemelo-peso" min="0" step="0.1" placeholder="Peso Kg (opcional)">
                         <label>Resultado<select id="gemelo-resultado"><option value="viva">Cría viva</option><option value="muerta">Nacida muerta</option></select></label><input id="gemelo-chip" placeholder="Chip (opcional)">
-                    </div></fieldset>
+                    </div>
+</fieldset>
                 </div>
                 <button type="submit" class="btn-action" style="width: 100%; margin-top: 10px; background: #0284c7;">Guardar Evento Reproductivo</button>
             </form>
@@ -5927,7 +5933,8 @@ if(window.Plantaciones?.selected())window.Plantaciones.setLaborFields(true);
             e.preventDefault();
             const fecha = document.getElementById('agro-fecha').value;
             const plantacion=window.Plantaciones?.selected();if(document.getElementById('agro-plantacion').value&&!plantacion)return window.mostrarToast('Revisa la plantación seleccionada.','warning');
-            const cultivo = plantacion?.cultivo||document.getElementById('agro-cultivo').value; if(!cultivo)return window.mostrarToast('Elige el cultivo o variedad de la labor.','warning');
+            const cultivo = plantacion?.cultivo||document.getElementById('agro-cultivo').value;
+ if(!cultivo)return window.mostrarToast('Elige el cultivo o variedad de la labor.','warning');
             const labor = document.getElementById('agro-labor').value;
 const parcela=window.Territorio?.parcela();if(!plantacion&&document.getElementById('agro-parcela').value&&!parcela)return window.mostrarToast('Revisa la parcela seleccionada.','warning'); const lote=plantacion?.nombre||parcela?.nombre||document.getElementById('agro-lote').value;
             const cantidad = parseFloat(document.getElementById('agro-cantidad').value) || 0;
