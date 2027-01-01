@@ -161,9 +161,9 @@ function world(plan){
         }
     }
     const gates=(plan.infra||[]).filter(a=>a.tipo==='porton').map(a=>{
-        const zone=zones.find(z=>z.id===a.terrenoId),p=a.ps[0];
+        const zone=zones.find(z=>z.id===a.terrenoId),parent=plan.infra.find(z=>z.id===(a.cercaId||a.corralId)),p=a.ps[0];
         const w=(a.paso||4)*(demo?.52:plan.scale);
-        const edge=zone&&window.Territorio.gateOnEdge(zone.polygon,p,w);
+        const edge=(zone||parent)&&window.Territorio.gateOnEdge(zone?.polygon||parent.ps,p,w,!a.cercaId);
         const fit=edge&&edge.dist<(demo?.01:.25*plan.scale);
         const nominal=demo?max(1.35,w):w;
         const span=fit?min(edge.len,2*min(edge.t,edge.len-edge.t),nominal):nominal;
@@ -460,6 +460,14 @@ function world(plan){
                     path([[a[0]+ox,a[1]+oz],[b[0]+ox,b[1]+oz]],y+.002,width*.11,0xd4b786,-5);
                 }
             }
+        }else if(a.tipo==='manga'||a.tipo==='embarcadero'){
+            const width=(a.ancho||2)*(demo?.52:plan.scale),height=demo?.15:.012;
+            path(ps,height,width,a.tipo==='manga'?0xb0a090:0xac8c6e,-5);
+            for(let i=1;i<ps.length;i++){
+                const [u,v]=ps[i-1],[x,z]=ps[i],len=hypot(x-u,z-v)||1;
+                const dx=-(z-v)/len*width*.5,dz=(x-u)/len*width*.5;
+                for(const sign of [-1,1])fence([u+dx*sign,v+dz*sign],[x+dx*sign,z+dz*sign],false,true);
+            }
         }else if(a.tipo==='drenaje'){
             path(ps,.15,.28,0x2e98b6);path(ps,.17,.12,0x7ce0e8);
         }else if(a.tipo==='corral'){
@@ -536,5 +544,53 @@ function animate(w,t,move){
         }
     }
 }
-Object.assign(M,{world,sample,fromFarm,animate});
+const imageryURL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
+const tileY=(lat,n)=>n*(1-Math.asinh(Math.tan(clip(lat,-85.0511,85.0511)*PI/180))/PI)/2;
+function satellitePlan(plan,zoomMax=18){
+    if(plan.demo||!plan.toGeo||!plan.workspace)return null;
+    const b=bounds(plan.workspace),nw=plan.toGeo([b.x,b.z]),se=plan.toGeo([b.x+b.w,b.z+b.h]);
+    if(!(nw.lat>se.lat&&nw.lng<se.lng&&nw.lng>=-180&&se.lng<=180&&nw.lat<85&&se.lat>-85))return null;
+    for(let z=zoomMax;z>=1;z--){
+        const n=2**z,x0=(nw.lng+180)/360*n,x1=(se.lng+180)/360*n,y0=tileY(nw.lat,n),y1=tileY(se.lat,n);
+        const left=floor(x0),top=floor(y0),cols=Math.ceil(x1)-left,rows=Math.ceil(y1)-top;
+        if(cols*rows<=20&&max(cols,rows)<=6)return {z,n,x0,x1,y0,y1,left,top,cols,rows,nw,se,b,key:[nw.lat,nw.lng,se.lat,se.lng].map(x=>x.toFixed(9)).join('|')};
+    }
+    return null;
+}
+function loadTile(z,x,y,signal){
+    return new Promise((resolve,reject)=>{
+        if(signal?.aborted){reject(Error('Carga cancelada'));return}
+        const img=new Image();img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
+        let timer;
+        const end=(ok)=>{clearTimeout(timer);signal?.removeEventListener('abort',abort);img.onload=img.onerror=null;if(ok)resolve(img);else{img.src='';reject(Error('Imagen satelital no disponible'))}};
+        const abort=()=>end(false);img.onload=()=>end(true);img.onerror=()=>end(false);
+        signal?.addEventListener('abort',abort,{once:true});timer=setTimeout(abort,8500);
+        img.src=imageryURL+z+'/'+y+'/'+((x%2**z+2**z)%2**z)+(z>=17?'?blankTile=false':'');
+    });
+}
+async function satelliteAtlas(plan,signal){
+    let p=satellitePlan(plan);if(!p)throw Error('No hay coordenadas válidas para la imagen.');
+    for(let attempt=0;attempt<2;attempt++){
+        try{
+            const mosaic=document.createElement('canvas');mosaic.width=p.cols*256;mosaic.height=p.rows*256;
+            const ctx=mosaic.getContext('2d'),jobs=[];
+            for(let y=0;y<p.rows;y++)for(let x=0;x<p.cols;x++)jobs.push({x,y});
+            await Promise.all(jobs.map(async({x,y})=>{const img=await loadTile(p.z,p.left+x,p.top+y,signal);ctx.drawImage(img,x*256,y*256,256,256)}));
+            if(signal?.aborted)throw Error('Carga cancelada');
+            const atlas=document.createElement('canvas');
+            atlas.width=max(16,min(1536,Math.ceil((p.x1-p.x0)*256)));atlas.height=max(16,min(1536,Math.ceil((p.y1-p.y0)*256)));
+            const out=atlas.getContext('2d'),sx=(p.x0-p.left)*256,sw=(p.x1-p.x0)*256;
+            // Cada fila se remuestrea de Mercator a latitud lineal, igual que world.toGeo.
+            for(let y=0;y<atlas.height;y++){
+                const lat=mix(p.nw.lat,p.se.lat,y/atlas.height),lat2=mix(p.nw.lat,p.se.lat,(y+1)/atlas.height);
+                const sy=(tileY(lat,p.n)-p.top)*256,sh=(tileY(lat2,p.n)-tileY(lat,p.n))*256;
+                out.drawImage(mosaic,sx,sy,sw,max(.1,sh),0,y,atlas.width,1);
+            }
+            // Verifica que CORS permite usar la textura. No guarda tiles en disco.
+            out.getImageData(0,0,1,1);mosaic.width=mosaic.height=1;
+            return {canvas:atlas,bounds:[p.b.x,p.b.z,p.b.w,p.b.h],key:p.key,zoom:p.z};
+        }catch(e){if(signal?.aborted||attempt===1||p.z<=1)throw e;p=satellitePlan(plan,p.z-1);if(!p)throw e}
+    }
+}
+Object.assign(M,{world,sample,fromFarm,animate,satellitePlan,satelliteAtlas});
 })();

@@ -55,7 +55,9 @@ const infraTipos={
     porton:{label:'Entrada / portón',geo:'point',color:'#f6dd99'},
     bebedero:{label:'Bebedero',geo:'point',color:'#45d9ef'},
     electrica:{label:'Línea eléctrica',geo:'line',color:'#e9d44e'},
-    cerca:{label:'Cerca',geo:'line',color:'#e7a943'},
+    cerca:{label:'Cerca / división',geo:'line',color:'#e7a943'},
+    manga:{label:'Manga de manejo',geo:'line',color:'#caa9f8',ancho:1.5,min:1,max:4},
+    embarcadero:{label:'Embarcadero / rampa',geo:'line',color:'#f5a595',ancho:3,min:1,max:8},
     drenaje:{label:'Drenaje / canal',geo:'line',color:'#4cb9fa'},
     pozo:{label:'Pozo',geo:'point',color:'#7ed8c2'},
     almacen:{label:'Galpón / almacén',geo:'point',color:'#e58c76'},
@@ -70,9 +72,10 @@ function infraDentro(lim,pts,geo){
     return pts.slice(1).every((p,i)=>G.contains(lim,[pts[i],p]));
 }
 // Proyecta el centro del portón sobre un tramo y deja espacio a ambos postes.
-function gateOnEdge(poly,p,width){
+function gateOnEdge(poly,p,width,closed=true){
     let best=null;
     poly.forEach(([x,z],i)=>{
+        if(!closed&&i===poly.length-1)return;
         const b=poly[(i+1)%poly.length],dx=b[0]-x,dz=b[1]-z,len=Math.hypot(dx,dz);
         if(!len||len+1e-8<width)return;
         const u=dx/len,v=dz/len,h=width/2;
@@ -82,9 +85,9 @@ function gateOnEdge(poly,p,width){
     });
     return best;
 }
-function gateGeo(poly,p,width){
+function gateGeo(poly,p,width,closed=true){
     const k=111195*Math.cos(p.lat*Math.PI/180);
-    const edge=gateOnEdge(poly.map(a=>[(a.lng-p.lng)*k,(p.lat-a.lat)*111195]),[0,0],width);
+    const edge=gateOnEdge(poly.map(a=>[(a.lng-p.lng)*k,(p.lat-a.lat)*111195]),[0,0],width,closed);
     if(!edge)throw Error('Elige un tramo más largo o reduce el ancho del portón.');
     return {lat:p.lat-edge.q[1]/111195,lng:p.lng+edge.q[0]/k};
 }
@@ -98,14 +101,31 @@ function validarInfra(raw,lim=[],strict=false){
     if(t.geo==='line'&&pts.some((p,i)=>i>0&&G.near(p,pts[i-1])))throw Error('Hay puntos repetidos en el recorrido.');
     // En fincas reales, el perímetro es una referencia opcional. En la maqueta sí se limita el ensayo.
     if(strict&&(!lim.length||!infraDentro(lim,pts,t.geo)))throw Error('Marca el trazo dentro de la maqueta de ejemplo.');
-    if(t.ancho&&(!Number.isFinite(ancho)||ancho<1||ancho>40))throw Error('El ancho del camino debe estar entre 1 y 40 metros.');
+    if(t.ancho&&(!Number.isFinite(ancho)||ancho<(t.min||1)||ancho>(t.max||40)))throw Error('El ancho debe estar entre '+(t.min||1)+' y '+(t.max||40)+' metros.');
     const notas=String(raw.notas||'').trim();
     if(notas.length>500)throw Error('Las notas admiten hasta 500 caracteres.');
     const gate=raw.tipo==='porton'?{accionamiento:raw.accionamiento==='electrico'?'electrico':'manual',
         abierto:raw.abierto===true,terrenoId:String(raw.terrenoId||''),paso:Number(raw.paso??4)}:{};
     if(raw.tipo==='porton'&&(!Number.isFinite(gate.paso)||gate.paso<1||gate.paso>20))throw Error('El ancho de paso debe estar entre 1 y 20 m.');
-    return {...gate,id:String(raw.id||crypto.randomUUID()),tipo:raw.tipo,nombre,puntos:pts.map(p=>({lat:p.lat,lng:p.lng})),
+    const corralId=String(raw.corralId||''),cercaId=String(raw.cercaId||'');
+    if(corralId&&!['porton','cerca','bebedero','manga','embarcadero'].includes(raw.tipo)||cercaId&&(!corralId||raw.tipo!=='porton')||corralId&&gate.terrenoId)throw Error('Revisa el vínculo de la instalación.');
+    return {...gate,...(corralId?{corralId}:{}),...(cercaId?{cercaId}:{}),id:String(raw.id||crypto.randomUUID()),tipo:raw.tipo,nombre,puntos:pts.map(p=>({lat:p.lat,lng:p.lng})),
         ancho:t.ancho?ancho:0,estado:raw.estado==='existente'?'existente':'proyectado',notas};
+}
+// Verificación del conjunto, también al mover/eliminar padres. Los hijos no son nuevos potreros.
+function validarCorrales(items,affectedId){
+    const byId=new Map(items.map(x=>[x.id,x]));
+    for(const a of items.filter(x=>x.corralId&&(x.id===affectedId||x.corralId===affectedId||x.cercaId===affectedId))){
+        const c=byId.get(a.corralId);
+        if(!c||c.tipo!=='corral')throw Error('La corraleja tiene instalaciones vinculadas. Retíralas primero.');
+        if(!infraDentro(c.puntos,a.puntos,infraTipos[a.tipo].geo))throw Error(a.nombre+' debe quedar dentro de '+c.nombre+'.');
+        if(a.tipo==='porton'){
+            const edge=a.cercaId?byId.get(a.cercaId):c;
+            if(!edge||a.cercaId&&(edge.tipo!=='cerca'||edge.corralId!==c.id))throw Error('Hay un portón vinculado a esta división. Retíralo primero.');
+            const q=gateGeo(edge.puntos,a.puntos[0],a.paso,!a.cercaId);
+            if(G.meters(q,a.puntos[0])>.25)throw Error('Ajusta '+a.nombre+' sobre la cerca seleccionada.');
+        }
+    }
 }
 // El documento de configuración serializa las escrituras de cada finca, incluidas las altas simultáneas.
 async function commit(s,f,changes=[],meta={}){
@@ -168,6 +188,7 @@ async function commit(s,f,changes=[],meta={}){
             if(!old&&pts.length>=150)throw Error('La finca ya tiene 150 elementos de infraestructura.');
             next.infraestructuraPlano=old?pts.map(x=>x.id===id?item:x):[...pts,item];
         }
+        validarCorrales(next.infraestructuraPlano,id);
         if(next.infraestructuraPlano.reduce((n,x)=>n+x.puntos.length,0)>4000)throw Error('Simplifica los trazos: máximo 4.000 vértices de infraestructura por finca.');
     }
     if(changed.size)control([...saved.values()],limite,changed);
@@ -263,6 +284,6 @@ async function finanzas(f,r){
         }
     }catch{if(el.dataset.load===k)el.options[0].textContent='No se pudieron leer los terrenos'}
 }
-window.Territorio={gateGeo,gateOnEdge,infraTipos,infraDentro,validarInfra,scope,esPasto,esActivo,conf,commit,vistaFecha,enFecha,finanzas,palma,
+window.Territorio={gateGeo,gateOnEdge,validarCorrales,infraTipos,infraDentro,validarInfra,scope,esPasto,esActivo,conf,commit,vistaFecha,enFecha,finanzas,palma,
     parcela:()=>agroRows.find(x=>x.id===$('agro-parcela').value&&window.registroDeFinca(x))};
 })();

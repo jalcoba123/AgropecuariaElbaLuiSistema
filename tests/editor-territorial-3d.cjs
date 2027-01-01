@@ -27,9 +27,9 @@ assert.equal(T.validarInfra(raw,[]).nombre,'Camino');assert(T.validarInfra({...r
 for(const data of [{...raw,puntos:[pts[0],{lat:91,lng:-70}]},{...raw,ancho:100},{...raw,puntos:[pts[0],pts[0]]},{...raw,tipo:'corral'},{...raw,tipo:'__proto__'}])assert.throws(()=>T.validarInfra(data,[]));
 const poly=[{lat:10.001,lng:-69.999},{lat:10.003,lng:-69.999},{lat:10.003,lng:-69.996},{lat:10.001,lng:-69.996}];
 const farm={name:'Agua Clara',limite:[],items:[{id:'p',name:'Potrero 1',use:'pasto',points:poly,cows:[],area:G.ha(poly),state:'Disponible'}],refs:[],infra:[],roster:[],revision:0};
-for(const [tipo,t] of Object.entries(T.infraTipos))farm.infra.push(T.validarInfra({...raw,id:tipo,tipo,puntos:t.geo==='line'?outside:t.geo==='polygon'?poly:[pts[0]]},[]));
+for(const [tipo,t] of Object.entries(T.infraTipos))farm.infra.push(T.validarInfra({...raw,id:tipo,tipo,ancho:t.ancho||5,puntos:t.geo==='line'?outside:t.geo==='polygon'?poly:[pts[0]]},[]));
 const plan=M.fromFarm(farm),roundtrip=plan.toGeo(plan.infra[0].ps[0]);assert(Math.abs(roundtrip.lat-outside[0].lat)<1e-10);assert(Math.abs(roundtrip.lng-outside[0].lng)<1e-10);
-assert.equal(plan.workspace.length,4);assert(!plan.limite.length);assert.equal(M.world(plan).infra.length,10);
+assert.equal(plan.workspace.length,4);assert(!plan.limite.length);assert.equal(M.world(plan).infra.length,Object.keys(T.infraTipos).length);
 assert(M.world(M.fromFarm({...farm,items:[],infra:[farm.infra[0]]})).objects.length);
 const anchor=M.fromFarm({...farm,items:[],infra:[],anchor:pts[0]});assert(anchor.anchorOnly);assert(M.world(anchor).objects.length);
 const demo=M.sample();demo.infra=[{tipo:'corral',ps:[[-5,-5],[0,-5],[0,0],[-5,0]]},{tipo:'electrica',ps:[[-15,-5],[0,0]]}];assert(M.world(demo).objects.length);
@@ -122,4 +122,38 @@ console.log('PASS geometry and real meshes: no perimeter, outside-reference infr
  for(let i=0;i<mesh.length;i+=10)if(mesh[i+9]===-5)zs.push(mesh[i+2]);
  assert(zs.length>0);assert(Math.abs((Math.max(...zs)-Math.min(...zs))/metric.scale-5)<.001);
  console.log('PASS: navegación aérea, barra rápida, selección, escala métrica, cuadrícula y capa de estado; ancho real de carretera 5 m.');
+
+ // Satellite atlas has a bounded tile budget, exact local coordinates, and no persistent writes.
+ const satPlan=M.satellitePlan(M.fromFarm({...emptyFarm,items:[],infra:[],limite:lim}));
+ assert(satPlan.cols*satPlan.rows<=20);assert(satPlan.z<=18);assert(satPlan.nw.lat>satPlan.se.lat);
+ assert.equal(M.satellitePlan(M.sample()),null);
+ context.Image=class {set src(v){if(v){this._src=v;queueMicrotask(()=>this.onload?.())}}};
+ const image=await M.satelliteAtlas(M.fromFarm({...emptyFarm,items:[],infra:[],limite:lim}),new AbortController().signal);
+ assert.equal(image.key,satPlan.key);assert(image.canvas.width<=1536&&image.canvas.height<=1536);
+ assert.equal(image.bounds.length,4);
+ // Transactional corral graph: parent, divider, internal gate, water, and rejection of invalid edits.
+ config={version:0,infraestructuraPlano:[]};
+ const corral={id:'corr',tipo:'corral',nombre:'Corraleja prueba',puntos:[{lat:10,lng:-70},{lat:10,lng:-69.9997},{lat:10.0003,lng:-69.9997},{lat:10.0003,lng:-70}],estado:'proyectado'};
+ const divider={id:'div',tipo:'cerca',nombre:'División 1',corralId:'corr',puntos:[{lat:10,lng:-69.99985},{lat:10.0003,lng:-69.99985}],estado:'proyectado'};
+ const gate={id:'inner',tipo:'porton',nombre:'Portón interno',corralId:'corr',cercaId:'div',puntos:[{lat:10.00015,lng:-69.99985}],paso:3,estado:'proyectado'};
+ const child={id:'water',tipo:'bebedero',nombre:'Agua',corralId:'corr',puntos:[{lat:10.00008,lng:-69.9999}],estado:'existente'};
+ for(const infra of [corral,divider,gate,child])await T.commit(session,'Agua Clara',[],{infra});
+ assert.equal(config.infraestructuraPlano.length,4);
+ assert.equal(config.infraestructuraPlano.find(a=>a.id==='inner').cercaId,'div');
+ await assert.rejects(()=>T.commit(session,'Agua Clara',[],{infra:corral,edit:true,remove:true,baseRevision:1}),/vinculadas/);
+ await assert.rejects(()=>T.commit(session,'Agua Clara',[],{infra:divider,edit:true,remove:true,baseRevision:1}),/vinculado/);
+ await assert.rejects(()=>T.commit(session,'Agua Clara',[],{infra:{...child,puntos:[{lat:10.01,lng:-70}]},edit:true,baseRevision:1}),/dentro/);
+ await assert.rejects(()=>T.commit(session,'Agua Clara',[],{infra:{...gate,puntos:[{lat:10.00015,lng:-69.9998}]},edit:true,baseRevision:1}),/cerca/);
+ const corrFarm={...emptyFarm,items:[],limite:[],infra:config.infraestructuraPlano,revision:config.version};
+ M.close();M.open(()=>({farms:[corrFarm]}),()=>{},false,async(f,data,opts)=>{const next=await T.commit(session,f,[],{infra:data,...opts});corrFarm.infra=next.infraestructuraPlano;corrFarm.revision=next.version});
+ callback(12000);by('build').onclick();find(by('body'),n=>n.tagName==='BUTTON'&&n.textContent.startsWith('Corraleja prueba')).onclick();
+ clickText('Diseñar corraleja');
+ assert(find(by('body'),n=>n.textContent==='Añadir portón interior'));
+ clickText('Bebedero');assert.match(by('body').textContent,/Bebedero/);callback(13000);
+ const cor= M.fromFarm(corrFarm).infra.find(a=>a.id==='corr');
+ const cc=M.bounds(cor.ps),uv2=lastCamera.project([cc.cx-.7,0,cc.cz-.7]);hit((uv2[0]+1)*640,(1-uv2[1])*400);
+ assert(!by('build-done').disabled);by('build-done').onclick();clickText('Guardar en finca');await new Promise(r=>setImmediate(r));
+ assert.equal(corrFarm.infra.filter(a=>a.corralId==='corr'&&a.tipo==='bebedero').length,2);
+
+ console.log('PASS: atlas satelital acotado (imágenes simuladas), relaciones de corraleja, portón interior y protección contra cambios inválidos.');
 })().catch(e=>{console.error(e);process.exit(1)});
