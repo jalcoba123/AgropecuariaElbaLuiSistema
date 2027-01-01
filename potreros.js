@@ -382,8 +382,8 @@ function plano3D(){
         const items=rows.filter(r=>r.finca===name&&puntos(r).length>=3).map(r=>{
             const z=stats(r),group=z.g&&z.e==='pastoreo'?z.c.lote:'';
             const cows=normal(group)?roster.filter(a=>normal(a.group)===normal(group)):[];
-            return {id:r.id,name:r.nombre||'Terreno',use:r.uso||'pasto',state:estadoCorto(r,z),key:z.key,
-                area:z.size,points:puntos(r),cap:r.capacidad??null,group,cows,available:z.g&&!bloqueado(r),
+            return {id:r.id,revision:r.revision||0,name:r.nombre||'Terreno',use:r.uso||'pasto',state:estadoCorto(r,z),key:z.key,
+                area:z.size,points:puntos(r),cap:r.capacidad??null,group,cows,available:z.g&&!bloqueado(r),reshapeAllowed:!bloqueado(r),counts:T.esPasto(r)?{capacidad:r.capacidad??null}:r.uso==='palma'?{vivas:r.vivas??null,muertas:r.muertas??null,resiembras:r.resiembras??null}:{},
                 vivas:r.vivas??null,variedad:r.variedad||'',lab:z.proxima?.proximaLabor?fecha(z.proxima.proximaLabor):'',cost:z.total};
         });
         const center=name===s.farm&&map&&map.getZoom()>=14?map.getCenter().wrap():null;
@@ -405,7 +405,7 @@ function mostrar3D(muestra=false){
         vista('map');
         if(id&&elegido()?.id!==id)seleccionar(id,true);
         requestAnimationFrame(()=>{if(start.activa()){map?.invalidateSize();stage.scrollIntoView({block:'nearest'})}});
-    },muestra,(f,data,opts)=>guardarInfra(start,f,data,opts));
+    },muestra,(f,data,opts)=>guardarInfra(start,f,data,opts),(f,data,opts)=>guardarTerreno3D(start,f,data,opts),(f,data)=>guardarRediseno3D(start,f,data));
 }
 function revisar3D(){
     window.IslaCampo?.refresh?.();
@@ -753,6 +753,62 @@ async function guardarInfra(start,f,data,opts){
         config[f]={...config[f],...next};actualizar();
     }
 }
+async function guardarTerreno3D(start,f,data,opts){
+    if(!start.activa()||!config[f]||pasado())throw Error('Vuelve a abrir el plano de hoy.');
+    const nombre=String(data.nombre||'').trim(),uso=data.uso;
+    if(!nombre||nombre.length>100||!Object.hasOwn(usos,uso))throw Error('Revisa el nombre y uso del terreno.');
+    const issue=G.test(data.puntos);if(issue)throw Error(issue);
+    const old=opts.edit?all.find(r=>r.id===data.id&&r.finca===f&&T.esActivo(r)):null;
+    if(opts.edit&&(!old||(old.revision||0)!==opts.baseRevision))throw Error('El terreno cambió. Abre de nuevo su ficha.');
+    if(old&&uso!==(old.uso||'pasto')&&bloqueado(old))throw Error('Completa la actividad pendiente antes de cambiar el uso.');
+    if(old&&JSON.stringify(puntos(old))!==JSON.stringify(data.puntos)){
+        for(const gate of config[f].infraestructuraPlano||[]){
+            if(gate.tipo!=='porton'||gate.terrenoId!==old.id)continue;
+            const q=T.gateGeo(data.puntos,gate.puntos[0],gate.paso||4);
+            if(G.meters(q,gate.puntos[0])>.25)throw Error('El nuevo contorno desplaza el portón '+gate.nombre+'. Reubícalo o desvincúlalo antes de editar esta cerca.');
+        }
+    }
+    const patch={nombre,uso,puntos:data.puntos.map(p=>({...p}))};
+    if(!old)Object.assign(patch,ciclo(),{infraestructura:''});
+    const result=await T.commit(start,f,[{base:old?{id:old.id,finca:f,revision:opts.baseRevision}:null,id:data.id,patch}]);
+    if(start.activa())aplicar(result);
+}
+function aplicarRediseno(start,f,out){
+    if(!start.activa())return;
+    if(out.config&&(config[f]?.version||0)<=out.config.version)config[f]={...config[f],...out.config};
+    aplicar(out.rows||out);
+}
+async function guardarRediseno3D(start,f,d){
+    if(!start.activa()||!config[f]||pasado())throw Error('Vuelve a abrir el plano de hoy.');
+    const a=all.find(r=>r.id===d.id&&r.finca===f&&T.esActivo(r));
+    if(!a||(a.revision||0)!==d.baseRevision||bloqueado(a))throw Error('El terreno cambió o tiene una actividad pendiente.');
+    const nombre=String(d.nombre||'').trim();if(!nombre||nombre.length>100)throw Error('Revisa el nombre.');
+    const uso=a.uso||'pasto',keys=T.esPasto(a)?['capacidad']:uso==='palma'?camposPalma:[];
+    let changes,other;
+    if(d.type==='split'){
+        const nameB=String(d.nombreB||'').trim();if(!nameB||nameB.length>100)throw Error('Escribe el nombre de B.');
+        if(!Array.isArray(d.cut)||d.cut.length!==2||!d.cut.every(G.valid))throw Error('Marca dos puntos del corte.');
+        const [A,B]=G.split(puntos(a),...d.cut);other=d.other;
+        const first={nombre,uso,puntos:A,bitacoraMapa:linea(a,'División 3D · '+nameB)};
+        const second={nombre:nameB,uso,puntos:B,...ciclo(),bitacoraMapa:linea(null,'División 3D de '+a.nombre)};
+        for(const k of keys)if(a[k]!=null&&a[k]!==''){
+            const n=Number(d.allocations?.[k]??0),total=Number(a[k]);
+            if(!Number.isInteger(n)||n<0||n>total)throw Error('Revisa la distribución de '+k+'.');
+            first[k]=total-n;second[k]=n;
+        }
+        for(const k of T.esPasto(a)?['pasto']:uso==='palma'?['variedad','siembra']:[])if(a[k])second[k]=a[k];
+        changes=[{base:a,patch:first},{id:other,base:null,patch:second}];
+    }else if(d.type==='join'){
+        const b=all.find(r=>r.id===d.other&&r.finca===f&&T.esActivo(r));
+        if(!b||a.id===b.id||(b.revision||0)!==d.otherRevision||(b.uso||'pasto')!==uso||bloqueado(b))throw Error('El otro terreno cambió, tiene otro uso o no está libre.');
+        other=b.id;
+        const patch={nombre,uso,puntos:G.join(puntos(a),puntos(b)),bitacoraMapa:linea(a,'Unión 3D con '+b.nombre)};
+        for(const k of keys)patch[k]=a[k]!=null&&a[k]!==''&&b[k]!=null&&b[k]!==''?Number(a[k])+Number(b[k]):null;
+        changes=[{base:a,patch},{base:b,patch:{archivadoEn:hoy(),fusionDestino:a.id}}];
+    }else throw Error('Rediseño no válido.');
+    const out=await T.commit(start,f,changes,{revision:d.revision,checkPlan:true,reshape:{type:d.type,keep:a.id,other}});
+    aplicarRediseno(start,f,out);
+}
 function nuevaInfra(){
     if(editor||modo||pasado())return;
     const f=farm();if(!f)return;
@@ -780,7 +836,7 @@ function verInfra(f,a){
 function editarInfra(f,a,edit){
     const t=infraTipos[a.tipo],nombre=field('text',a.nombre),estado=selectOf([['proyectado','Proyectado'],['existente','Existente']],a.estado);
     const notas=field('text',a.notas||'',false);notas.maxLength=500;
-    const ancho=field('number',a.ancho||t.ancho||5);ancho.min=1;ancho.max=40;ancho.step='.5';
+    const ancho=field('number',a.ancho||t.ancho||5);ancho.min=t.min||1;ancho.max=t.max||40;ancho.step='.5';
     const summary=t.geo==='polygon'?area(a.puntos):t.geo==='line'?distance(G.length(a.puntos)):a.puntos[0].lat.toFixed(6)+', '+a.puntos[0].lng.toFixed(6);
     const fields=[note(f+' · '+t.label+' · '+summary),label('Nombre',nombre),label('Estado',estado),...(t.ancho?[label('Ancho (m)',ancho)]:[]),label('Notas',notas)];
     if(limite(f).length&&!T.infraDentro(limite(f),a.puntos,t.geo))fields.unshift(note('Parte del trazo está fuera del contorno de referencia. Puedes guardarlo igualmente.'));
@@ -788,9 +844,10 @@ function editarInfra(f,a,edit){
     const apertura=selectOf([['cerrado','Cerrado'],['abierto','Abierto']],a.abierto?'abierto':'cerrado');
     const paso=field('number',a.paso||4);paso.min=1;paso.max=20;paso.step=.5;
     const owner=selectOf([['','Ubicación libre'],...rows.filter(r=>r.finca===f).map(r=>[r.id,r.nombre])],a.terrenoId||'');owner.required=false;
-    if(gate)fields.push(label('Accionamiento',motor),label('Estado en el plano',apertura),label('Ancho de paso (m)',paso),label('Ajustar a la cerca de',owner));
+    if(a.corralId)fields.push(note('Instalación vinculada a una corraleja · Edita la conexión desde Construir en 3D.'));
+    if(gate){fields.push(label('Accionamiento',motor),label('Estado en el plano',apertura),label('Ancho de paso (m)',paso));if(!a.corralId)fields.push(label('Ajustar a la cerca de',owner));}
     const data=()=>({...a,nombre:nombre.value.trim(),estado:estado.value,notas:notas.value.trim(),ancho:t.ancho?Number(ancho.value):0,
-        ...(gate?{accionamiento:motor.value,abierto:apertura.value==='abierto',paso:Number(paso.value),terrenoId:owner.value}:{})});
+        ...(gate?{accionamiento:motor.value,abierto:apertura.value==='abierto',paso:Number(paso.value),terrenoId:a.corralId?'':owner.value}:{})});
     if(!modo&&edit){
         fields.push(btn('Ajustar trazado / mover',()=>{modalMap.close();iniciar('infra',{...data(),finca:f,edit:true});enfocar(a.puntos)}));
         fields.push(btn('Redibujar completo',()=>{modalMap.close();iniciar('infra',{...data(),puntos:[],finca:f,edit:true})}));
@@ -804,6 +861,11 @@ function editarInfra(f,a,edit){
     }
     ask(edit?'Editar infraestructura':'Guardar infraestructura',fields,async start=>{
         const x=data();
+        if(gate&&x.corralId){
+            const parent=(config[f]?.infraestructuraPlano||[]).find(a=>a.id===(x.cercaId||x.corralId));
+            if(!parent)throw Error('No está disponible la cerca vinculada. Revisa la corraleja.');
+            x.puntos=[T.gateGeo(parent.puntos,x.puntos[0],x.paso,!x.cercaId)];
+        }
         if(gate&&x.terrenoId){
             const r=rows.find(p=>p.finca===f&&p.id===x.terrenoId);
             if(!r)throw Error('Selecciona un terreno disponible.');
@@ -942,8 +1004,8 @@ function confirmarCorte(){
             for(const {item,key} of distribucion){second[key]=item.valueAsNumber;first[key]=Number(r[key])-second[key]}
             for(const key of T.esPasto(r)?['pasto']:r.uso==='palma'?['variedad','siembra']:[])if(r[key])second[key]=r[key];
         }
-        const out=await T.commit(start,f,changes,{revision,checkPlan:true});
-        if(start.activa()){parar();aplicar(out);seleccionar(out[0].id,false);notice('División guardada.')}
+        const out=await T.commit(start,f,changes,{revision,checkPlan:true,...(r?{reshape:{type:'split',keep:r.id,other:changes[1].id}}:{})});
+        if(start.activa()){parar();aplicarRediseno(start,f,out);seleccionar((out.rows||out)[0].id,false);notice('División guardada.')}
     },'Guardar división');
 }
 function empezarUnion(r){
@@ -974,8 +1036,8 @@ function destinoMapa(b){
         if(!nombre.value.trim())throw Error('Escribe un nombre para el terreno.');
         const patch={nombre:nombre.value.trim(),puntos:ps,uso:a.uso||'pasto',bitacoraMapa:linea(a,'Unión con '+b.nombre)};
         for(const k of T.esPasto(a)?['capacidad']:a.uso==='palma'?camposPalma:[])patch[k]=a[k]!=null&&b[k]!=null?Number(a[k])+Number(b[k]):null;
-        const out=await T.commit(start,a.finca,[{base:a,patch},{base:b,patch:{archivadoEn:hoy(),fusionDestino:a.id}}]);
-        if(start.activa()){parar();aplicar(out);seleccionar(a.id,true);notice('Terrenos unidos.')}
+        const out=await T.commit(start,a.finca,[{base:a,patch},{base:b,patch:{archivadoEn:hoy(),fusionDestino:a.id}}],{reshape:{type:'join',keep:a.id,other:b.id}});
+        if(start.activa()){parar();aplicarRediseno(start,a.finca,out);seleccionar(a.id,true);notice('Terrenos unidos.')}
     },'Unir y archivar');
     modalMap.addEventListener('close',()=>{if(modo==='union')lineas.clearLayers()},{once:true});
 }
@@ -1284,7 +1346,7 @@ $('pt-export').onclick=()=>{
         polygon(limite(f),{finca:f,tipo:'perimetro'});
         for(const p of config[f]?.referencias||[])features.push({type:'Feature',properties:{finca:f,tipo:p.tipo,nombre:p.nombre},geometry:{type:'Point',coordinates:[p.lng,p.lat]}});
         for(const a of config[f]?.infraestructuraPlano||[]){
-            const t=infraTipos[a.tipo],props={finca:f,tipo:a.tipo,nombre:a.nombre,estado:a.estado,ancho_m:a.ancho||0,id:a.id};
+            const t=infraTipos[a.tipo],props={finca:f,tipo:a.tipo,nombre:a.nombre,estado:a.estado,ancho_m:a.ancho||0,id:a.id,...(a.corralId?{corralId:a.corralId}:{}),...(a.cercaId?{cercaId:a.cercaId}:{})};
             if(!t||!a.puntos?.length)continue;
             if(a.tipo==='porton')Object.assign(props,{accionamiento:a.accionamiento||'manual',abierto:!!a.abierto,ancho_m:a.paso||4,terrenoId:a.terrenoId||''});
             if(t.geo==='polygon'){polygon(a.puntos,props);continue}

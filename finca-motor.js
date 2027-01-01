@@ -172,6 +172,9 @@ precision highp float;
 precision highp sampler2DShadow;
 uniform sampler2DShadow shadows;
 uniform sampler2D ao;
+uniform sampler2D satellite;
+uniform bool satelliteOn;
+uniform vec4 satBounds;
 uniform vec3 eye,sun,fogColor;
 uniform vec4 env,act;
 uniform float delta,clock;
@@ -205,8 +208,24 @@ void main(){
         vec2 uv=P.xz;
         float g=value(uv*.42)*.11+value(uv*1.75)*.085+value(uv*5.)*.06;
         base*=.87+g;
-        if(mat< -1.5)base*=.94+.07*smoothstep(.15,.32,fract(uv.x*.32+uv.y*.04));
+        if(mat< -1.5&&mat> -2.5)base*=.94+.07*smoothstep(.15,.32,fract(uv.x*.32+uv.y*.04));
         base*=mix(.54,1.02,texture(ao,uv/124.+.5).r);
+    }
+    if(mat< -2.5){
+        vec2 uv=P.xz;
+        float patches=value(uv*.19),fine=value(uv*2.9),grain=value(uv*8.5);
+        if(mat< -4.5)base*=.80+.25*patches+.15*fine+.055*grain;
+        else {
+            base*=.82+.28*patches+.13*fine+.035*grain;
+            base=mix(base,base*vec3(.90,1.055,.78),.24*smoothstep(.35,.8,patches));
+        }
+    }
+    if(satelliteOn&&mat< -2.5&&mat> -4.5){
+        vec2 st=(P.xz-satBounds.xy)/satBounds.zw;
+        if(all(greaterThanEqual(st,vec2(0.)))&&all(lessThanEqual(st,vec2(1.)))){
+            vec3 photo=texture(satellite,st).rgb;
+            base=mix(photo,base,mat< -3.5?.28:.045);
+        }
     }
     vec3 sky=mix(vec3(.15,.245,.43),vec3(.62,.705,.78),day);
     vec3 bounce=mix(vec3(.085,.12,.21),vec3(.52,.445,.385),day);
@@ -243,6 +262,7 @@ in vec2 xy;
 uniform vec3 forward,dX,dY,eye,sun,fogColor;
 uniform vec4 env;
 uniform float clock;
+uniform bool territorial;
 out vec4 o;
 float hash(vec2 p){
     vec3 p3=fract(vec3(p.xyx)*.1031);
@@ -259,7 +279,7 @@ void main(){
     vec2 st=d.xz*142./(max(.06,d.y)+.25);
     float s=hash(floor(st));
     sky+=step(.992,s)*(1.-smoothstep(.05,.32,length(fract(st)-.5)))*(1.-day)*smoothstep(.03,.25,d.y);
-    if(d.y>0.&&d.y<.38){
+    if(!territorial&&d.y>0.&&d.y<.38){
         float a=atan(d.z,d.x);
         float t=sin(11.*a)+.6*sin(29.*a)+.27*sin(63.*a)+.08*sin(174.*a);
         float r=.138+.056*sin(6.*a)+.035*t;
@@ -271,7 +291,14 @@ void main(){
         sky=mix(sky,mix(fogColor,hills,.69),1.-smoothstep(l,l+.002,d.y));
         sky+=vec3(.95,.6,.2)*(.34*pow(sd,14.)+.35*pow(sd,100.))*day;
     }
-    if(d.y<0.){
+    if(territorial&&d.y<0.){
+        // Contexto neutro: no simula lagos, montañas ni linderos no registrados.
+        float dep=-eye.y/min(-.0001,d.y);
+        vec2 q=eye.xz+d.xz*dep;
+        float grain=hash(floor(q*.8));
+        vec3 plain=vec3(.43,.50,.36)*(.92+.11*grain)*mix(vec3(.37,.43,.58),vec3(1.),day);
+        sky=mix(plain,fogColor,.85*smoothstep(70.,400.,dep));
+    }else if(d.y<0.){
         float dep=-(eye.y+3.6)/d.y;
         vec2 q=eye.xz+d.xz*dep;
         float shore=exp(-.000095*dot(q,q));
@@ -312,7 +339,7 @@ function webGL(canvas,gl){
     const loc=(p,k)=>locations.get(p)[k]??(locations.get(p)[k]=gl.getUniformLocation(p,k));
     const matrix=(p,k,m)=>gl.uniformMatrix4fv(loc(p,k),false,m);
     const set3=(p,k,v)=>gl.uniform3fv(loc(p,k),v);
-    const shadowTex=gl.createTexture(),aoTex=gl.createTexture(),fbo=gl.createFramebuffer();
+    const shadowTex=gl.createTexture(),aoTex=gl.createTexture(),satTex=gl.createTexture(),fbo=gl.createFramebuffer();
     const resolution=matchMedia('(max-width:700px)').matches?1024:2048;
     function tex(t,n){
         gl.activeTexture(gl.TEXTURE0+n);gl.bindTexture(gl.TEXTURE_2D,t);
@@ -328,8 +355,8 @@ function webGL(canvas,gl){
     gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
     const shadows=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    tex(aoTex,1);
-    let previousAO=null,lastLight=-100,lastClock=-1,lp;
+    tex(aoTex,1);tex(satTex,2);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([0,0,0,0]));
+    let lastSat=null,previousAO=null,lastLight=-100,lastClock=-1,lp;
     function empty(){
         for(const {vao,buffer} of buffers.values()){gl.deleteVertexArray(vao);gl.deleteBuffer(buffer)}
         buffers.clear();previousAO=null;lastLight=-100;
@@ -375,14 +402,18 @@ function webGL(canvas,gl){
             set3(p,'eye',cam.eye);set3(p,'sun',sun);set3(p,'fogColor',fog);
             gl.uniform4fv(loc(p,'env'),env);gl.uniform1f(loc(p,'clock'),time);
         }
-        light(sky);gl.drawArrays(gl.TRIANGLES,0,3);
+        light(sky);gl.uniform1i(loc(sky,'territorial'),world.demo?0:1);gl.drawArrays(gl.TRIANGLES,0,3);
         gl.useProgram(main);light(main);
         gl.uniform1f(loc(main,'delta'),shadows?1/resolution:0);
         gl.uniform1i(loc(main,'shadows'),0);gl.uniform1i(loc(main,'ao'),1);
+        const sat=world.satellite;
+        if(sat&&sat!==lastSat){tex(satTex,2);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sat.canvas);lastSat=sat}
+        gl.uniform1i(loc(main,'satellite'),2);gl.uniform1i(loc(main,'satelliteOn'),sat?1:0);
+        if(sat)gl.uniform4fv(loc(main,'satBounds'),sat.bounds);
         matrix(main,'vp',cam.m);matrix(main,'lightVP',lp||cam.m);
         draw(main,world.objects);draw(main,world.back);
     }
-    return {render,empty,destroy(){empty();gl.deleteFramebuffer(fbo);gl.deleteTexture(shadowTex);gl.deleteTexture(aoTex);programs.forEach(p=>gl.deleteProgram(p))}};
+    return {render,empty,destroy(){empty();gl.deleteFramebuffer(fbo);gl.deleteTexture(shadowTex);gl.deleteTexture(aoTex);gl.deleteTexture(satTex);programs.forEach(p=>gl.deleteProgram(p))}};
 }
 
 
@@ -401,7 +432,7 @@ M.software=function(canvas){
   const pixel=(r,g,b)=>0xff000000|(clip(255*r,0,255)|0)|((clip(255*g,0,255)|0)<<8)|((clip(255*b,0,255)|0)<<16);
   for(let y=0;y<H;y++){
    const alt=cam.fwd[1]+cam.tan*cam.top[1]*(1-2*y/H),t=clip(-alt*.95);
-   const c=alt>0?pixel(.14+day*(.77-alt),.18+day*(.72-alt*.65),.32+day*.59):pixel(.024+.056*day,.16+day*(.24+t*.14),.23+.34*day);
+   const c=alt>0?pixel(.14+day*(.77-alt),.18+day*(.72-alt*.65),.32+day*.59):w.demo?pixel(.024+.056*day,.16+day*(.24+t*.14),.23+.34*day):pixel(.19+.24*day,.24+.26*day,.17+.19*day);
    pixels.fill(c,W*y,W*y+W);
   }
   const v=new Float32Array(9);

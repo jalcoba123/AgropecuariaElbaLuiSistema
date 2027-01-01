@@ -161,11 +161,12 @@ function world(plan){
         }
     }
     const gates=(plan.infra||[]).filter(a=>a.tipo==='porton').map(a=>{
-        const zone=zones.find(z=>z.id===a.terrenoId),p=a.ps[0];
+        const zone=zones.find(z=>z.id===a.terrenoId),parent=plan.infra.find(z=>z.id===(a.cercaId||a.corralId)),p=a.ps[0];
         const w=(a.paso||4)*(demo?.52:plan.scale);
-        const edge=zone&&window.Territorio.gateOnEdge(zone.polygon,p,w);
+        const edge=(zone||parent)&&window.Territorio.gateOnEdge(zone?.polygon||parent.ps,p,w,!a.cercaId);
         const fit=edge&&edge.dist<(demo?.01:.25*plan.scale);
-        const span=fit?min(edge.len,2*min(edge.t,edge.len-edge.t),max(1.35,w)):max(1.35,w);
+        const nominal=demo?max(1.35,w):w;
+        const span=fit?min(edge.len,2*min(edge.t,edge.len-edge.t),nominal):nominal;
         return {a,p,u:fit?edge.u:1,v:fit?edge.v:0,span,fit};
     });
     function fence(a,b,gap=false,whiteRails=false){
@@ -186,8 +187,10 @@ function world(plan){
     }
     function rails(a,b,gap=false,whiteRails=false){
         const len=hypot(a[0]-b[0],a[1]-b[1]);
-        if(len<.18)return;
-        const n=max(1,Math.round(len/3.6)),scale=min(1,.33+len/5);
+        if(len<(demo?.18:.25*plan.scale))return;
+        // En la finca real las dimensiones son métricas. Se limita la densidad de postes de la maqueta, no el trazado.
+        const n=demo?max(1,Math.round(len/3.6)):max(1,min(24,Math.round(len/(8*plan.scale))));
+        const scale=demo?min(1,.33+len/5):plan.scale;
         for(let i=0;i<=n;i++){
             const t=i/n,x=mix(a[0],b[0],t),z=mix(a[1],b[1],t);
             m.box(x,.66*scale,z,.23*scale,1.38*scale,.23*scale,wood);
@@ -305,16 +308,13 @@ function world(plan){
     if(demo)island(limite,0x88b446);
     else{
         const base=plan.workspace;
-        island(base,0x82985d);
-        // El terreno de trabajo distingue el área no delineada de los potreros guardados.
+        // Base continua de diseño: no islote, ni agua o topografía ficticia.
+        m.flat(base,0,0x8a9e69,-3);
         if(limite.length>=3){
-            m.flat(limite,.015,0x94b758,-1);
-            path([...limite,limite[0]],.06,.10,0xf5ebbd);
+            m.flat(limite,.002,0x9caf73,-3);
+            path([...limite,limite[0]],.008,.065,0xe2e7b3);
         }
-        const {x,z,w,h}=bounds(base),spacing=10;
-        for(let u=Math.ceil(x/spacing)*spacing;u<x+w;u+=spacing)path([[u,z],[u,z+h]],.009,.035,0x9cae79);
-        for(let v=Math.ceil(z/spacing)*spacing;v<z+h;v+=spacing)path([[x,v],[x+w,v]],.009,.035,0x9cae79);
-        path([...base,base[0]],.032,.10,0xd1d7bc);
+        path([...base,base[0]],.005,.026,0xaebf98);
     }
     const models=animals||(animals=Array.from({length:6},(_,i)=>makeCow(i)));
     let count=0,trees=0,posts=0;
@@ -323,9 +323,12 @@ function world(plan){
         const isPasture=a.use==='pasto',span=min(w,h),k=clip(span/22,.055,1);
         a.mid=mid;a.width=w;a.height=h;
         const tint=status[a.key]||ground[a.use]||ground.otro;
-        m.flat(poly,.045,tint,isPasture?-2:-1);
         if(a.onlyBorder)continue;
-        if(isPasture||a.use==='palma'||a.use==='cultivo'){
+        m.flat(poly,demo?.045:.004,tint,demo?(isPasture?-2:-1):-4);
+        if(!demo){
+            // Linderos de diseño, no cercas físicas hasta que se registren como infraestructura.
+            path([...poly,poly[0]],.008,.038,0xe4efd1);
+        }else if(isPasture||a.use==='palma'||a.use==='cultivo'){
             for(let i=0;i<poly.length&&posts<1200;i++){
                 const p=poly[i],q=poly[(i+1)%poly.length];
                 if(demo&&(a.id==='vega'&&i===1||a.id==='cedro'&&i===3)){
@@ -350,12 +353,12 @@ function world(plan){
                 const u=x+w*rand(),v=z+h*rand();if(inside(poly,u,v)){tree(u,v,(.54+rand()*.44)*k);trees++}
             }
         }else if(a.use==='cultivo'||a.use==='corte'){
-            for(let i=0;i<min(340,w*h*.66);i++){
+            for(let i=0;i<(demo?min(340,w*h*.66):0);i++){
                 const u=x+w*rand(),v=z+h*rand();if(inside(poly,u,v))grass(u,v,1.8*k);
             }
         }
         if(isPasture){
-            for(let i=0;i<min(550,w*h*.33);i++){
+            for(let i=0;i<(demo?min(550,w*h*.33):0);i++){
                 const u=x+w*rand(),v=z+h*rand();
                 if(inside(poly,u,v))grass(u,v,.54+rand()*.69);
             }
@@ -444,34 +447,50 @@ function world(plan){
         const ps=a.ps;if(!ps?.length)continue;
         const [x,z]=ps[0],planned=a.estado!=='existente',c=planned?0xf4d284:0xd6b078;
         if(a.tipo==='camino'){
-            const width=clip((a.ancho||5)*plan.scale,.18,5);
-            path(ps,.145,width+.09,0x826b4b,-1);
-            path(ps,.16,width,c,-1);
-            for(const [u,v] of ps)m.flat(ring(u,v,width/2,width/2,12),.161,c,-1);
-            if(width>.35)path(ps,.18,max(.055,width*.075),0xf2e5bf,-1);
+            const width=demo?clip((a.ancho||5)*plan.scale,.18,5):(a.ancho||5)*plan.scale;
+            const y=demo?.16:.010;
+            path(ps,y-.001,width*(demo?1.08:1),0x826b4b,demo?-1:-5);
+            path(ps,y,width,demo?c:planned?0xc9a875:0xbd9b6b,demo?-1:-5);
+            for(const [u,v] of ps)m.flat(ring(u,v,width/2,width/2,12),y+.001,demo?c:planned?0xc9a875:0xbd9b6b,demo?-1:-5);
+            if(demo&&width>.35)path(ps,.18,max(.055,width*.075),0xf2e5bf,-1);
+            if(!demo&&width>.04)for(let i=1;i<ps.length;i++){
+                const a=ps[i-1],b=ps[i],dx=b[0]-a[0],dz=b[1]-a[1],len=hypot(dx,dz)||1;
+                for(const sign of [-1,1]){
+                    const ox=-dz/len*width*.23*sign,oz=dx/len*width*.23*sign;
+                    path([[a[0]+ox,a[1]+oz],[b[0]+ox,b[1]+oz]],y+.002,width*.11,0xd4b786,-5);
+                }
+            }
+        }else if(a.tipo==='manga'||a.tipo==='embarcadero'){
+            const width=(a.ancho||2)*(demo?.52:plan.scale),height=demo?.15:.012;
+            path(ps,height,width,a.tipo==='manga'?0xb0a090:0xac8c6e,-5);
+            for(let i=1;i<ps.length;i++){
+                const [u,v]=ps[i-1],[x,z]=ps[i],len=hypot(x-u,z-v)||1;
+                const dx=-(z-v)/len*width*.5,dz=(x-u)/len*width*.5;
+                for(const sign of [-1,1])fence([u+dx*sign,v+dz*sign],[x+dx*sign,z+dz*sign],false,true);
+            }
         }else if(a.tipo==='drenaje'){
             path(ps,.15,.28,0x2e98b6);path(ps,.17,.12,0x7ce0e8);
         }else if(a.tipo==='corral'){
-            m.flat(ps,.11,planned?0xd7b16b:0xc29460,-1);
+            m.flat(ps,demo?.11:.009,planned?0xd7b16b:0xc29460,demo?-1:-5);
             for(let i=0;i<ps.length;i++)fence(ps[i],ps[(i+1)%ps.length],false,true);
         }else if(a.tipo==='cerca'){
             for(let i=1;i<ps.length;i++)fence(ps[i-1],ps[i],false,true);
         }else if(a.tipo==='electrica'){
-            const poles=[ps[0]];
+            const poles=[ps[0]],sk=demo?1:plan.scale*1.9;
             for(let i=1;i<ps.length;i++){
-                const u=ps[i-1],v=ps[i],n=max(1,Math.ceil(hypot(v[0]-u[0],v[1]-u[1])/7));
+                const u=ps[i-1],v=ps[i],n=demo?max(1,Math.ceil(hypot(v[0]-u[0],v[1]-u[1])/7)):max(1,min(40,Math.ceil(hypot(v[0]-u[0],v[1]-u[1])/(50*plan.scale))));
                 for(let j=1;j<=n;j++)poles.push([mix(u[0],v[0],j/n),mix(u[1],v[1],j/n)]);
             }
             for(const [u,v] of poles){
-                m.box(u,1.55,v,.12,3.1,.12,steel);m.box(u,2.93,v,.86,.12,.15,ink);
-                for(const d of [-.32,.32])m.box(u+d,3.08,v,.10,.19,.10,0xf5d454);
+                m.box(u,1.55*sk,v,.12*sk,3.1*sk,.12*sk,steel);m.box(u,2.93*sk,v,.86*sk,.12*sk,.15*sk,ink);
+                for(const d of [-.32,.32])m.box(u+d*sk,3.08*sk,v,.10*sk,.19*sk,.10*sk,0xf5d454);
             }
             for(let i=1;i<poles.length;i++)for(const d of [-.32,.32]){
-                const u=poles[i-1],v=poles[i];m.beam([u[0]+d,3.1,u[1]],[v[0]+d,3.1,v[1]],.035,ink);
+                const u=poles[i-1],v=poles[i];m.beam([u[0]+d*sk,3.1*sk,u[1]],[v[0]+d*sk,3.1*sk,v[1]],.035*sk,ink);
             }
-        }else if(a.tipo==='bebedero'||a.tipo==='pozo')trough(x,z,.64);
+        }else if(a.tipo==='bebedero'||a.tipo==='pozo')trough(x,z,demo?.64:plan.scale*.72);
         else if(a.tipo==='porton'){
-            const {span:w,u,v}=gates.find(g=>g.a===a),k=min(1,w/1.5),electric=a.accionamiento==='electrico';
+            const {span:w,u,v}=gates.find(g=>g.a===a),k=demo?min(1,w/1.5):plan.scale,electric=a.accionamiento==='electrico';
             const at=(d,h,r=0)=>[x+u*d-v*r,h*k,z+v*d+u*r];
             const leaf=(d,h)=>!a.abierto?at(d-w/2,h):electric?at(d-w*1.52,h,.15*k):at(-w/2,h,d);
             const color=electric?0x147b86:0xa85b28;
@@ -525,5 +544,53 @@ function animate(w,t,move){
         }
     }
 }
-Object.assign(M,{world,sample,fromFarm,animate});
+const imageryURL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
+const tileY=(lat,n)=>n*(1-Math.asinh(Math.tan(clip(lat,-85.0511,85.0511)*PI/180))/PI)/2;
+function satellitePlan(plan,zoomMax=18){
+    if(plan.demo||!plan.toGeo||!plan.workspace)return null;
+    const b=bounds(plan.workspace),nw=plan.toGeo([b.x,b.z]),se=plan.toGeo([b.x+b.w,b.z+b.h]);
+    if(!(nw.lat>se.lat&&nw.lng<se.lng&&nw.lng>=-180&&se.lng<=180&&nw.lat<85&&se.lat>-85))return null;
+    for(let z=zoomMax;z>=1;z--){
+        const n=2**z,x0=(nw.lng+180)/360*n,x1=(se.lng+180)/360*n,y0=tileY(nw.lat,n),y1=tileY(se.lat,n);
+        const left=floor(x0),top=floor(y0),cols=Math.ceil(x1)-left,rows=Math.ceil(y1)-top;
+        if(cols*rows<=20&&max(cols,rows)<=6)return {z,n,x0,x1,y0,y1,left,top,cols,rows,nw,se,b,key:[nw.lat,nw.lng,se.lat,se.lng].map(x=>x.toFixed(9)).join('|')};
+    }
+    return null;
+}
+function loadTile(z,x,y,signal){
+    return new Promise((resolve,reject)=>{
+        if(signal?.aborted){reject(Error('Carga cancelada'));return}
+        const img=new Image();img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
+        let timer;
+        const end=(ok)=>{clearTimeout(timer);signal?.removeEventListener('abort',abort);img.onload=img.onerror=null;if(ok)resolve(img);else{img.src='';reject(Error('Imagen satelital no disponible'))}};
+        const abort=()=>end(false);img.onload=()=>end(true);img.onerror=()=>end(false);
+        signal?.addEventListener('abort',abort,{once:true});timer=setTimeout(abort,8500);
+        img.src=imageryURL+z+'/'+y+'/'+((x%2**z+2**z)%2**z)+(z>=17?'?blankTile=false':'');
+    });
+}
+async function satelliteAtlas(plan,signal){
+    let p=satellitePlan(plan);if(!p)throw Error('No hay coordenadas válidas para la imagen.');
+    for(let attempt=0;attempt<2;attempt++){
+        try{
+            const mosaic=document.createElement('canvas');mosaic.width=p.cols*256;mosaic.height=p.rows*256;
+            const ctx=mosaic.getContext('2d'),jobs=[];
+            for(let y=0;y<p.rows;y++)for(let x=0;x<p.cols;x++)jobs.push({x,y});
+            await Promise.all(jobs.map(async({x,y})=>{const img=await loadTile(p.z,p.left+x,p.top+y,signal);ctx.drawImage(img,x*256,y*256,256,256)}));
+            if(signal?.aborted)throw Error('Carga cancelada');
+            const atlas=document.createElement('canvas');
+            atlas.width=max(16,min(1536,Math.ceil((p.x1-p.x0)*256)));atlas.height=max(16,min(1536,Math.ceil((p.y1-p.y0)*256)));
+            const out=atlas.getContext('2d'),sx=(p.x0-p.left)*256,sw=(p.x1-p.x0)*256;
+            // Cada fila se remuestrea de Mercator a latitud lineal, igual que world.toGeo.
+            for(let y=0;y<atlas.height;y++){
+                const lat=mix(p.nw.lat,p.se.lat,y/atlas.height),lat2=mix(p.nw.lat,p.se.lat,(y+1)/atlas.height);
+                const sy=(tileY(lat,p.n)-p.top)*256,sh=(tileY(lat2,p.n)-tileY(lat,p.n))*256;
+                out.drawImage(mosaic,sx,sy,sw,max(.1,sh),0,y,atlas.width,1);
+            }
+            // Verifica que CORS permite usar la textura. No guarda tiles en disco.
+            out.getImageData(0,0,1,1);mosaic.width=mosaic.height=1;
+            return {canvas:atlas,bounds:[p.b.x,p.b.z,p.b.w,p.b.h],key:p.key,zoom:p.z};
+        }catch(e){if(signal?.aborted||attempt===1||p.z<=1)throw e;p=satellitePlan(plan,p.z-1);if(!p)throw e}
+    }
+}
+Object.assign(M,{world,sample,fromFarm,animate,satellitePlan,satelliteAtlas});
 })();
