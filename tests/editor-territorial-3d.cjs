@@ -49,7 +49,7 @@ console.log('PASS geometry and real meshes: no perimeter, outside-reference infr
  // A DOM simulation runs the actual 3D gesture handlers and form against real scene geometry,
  // but does not use a WebGL display or authenticated database.
  M.webGL=()=>({lite:false,render(){},empty(){}});let lastCamera;const camera=M.camera;M.camera=(...args)=>(lastCamera=camera(...args));
- load('finca-rutas.js');load('finca-3d.js');
+ load('finca-rutas.js');load('finca-servicios.js');load('finca-3d.js');
  const actual={...farm,infra:[],limite:[],revision:0},snap={farms:[actual]},ops=[];
  const by=id=>ids.get('f3-'+id);
  const find=(elem,fn)=>elem&&typeof elem==='object'?(fn(elem)?elem:(elem.children||[]).map(c=>find(c,fn)).find(Boolean)):undefined;
@@ -210,5 +210,32 @@ console.log('PASS geometry and real meshes: no perimeter, outside-reference infr
  const alloc=find(by('body'),n=>n.tagName==='INPUT'&&n.type==='number');alloc.value=4;
  clickText('Guardar división');await new Promise(r=>setImmediate(r));assert.equal(uiOps.length,1);assert.equal(uiOps[0].allocations.capacidad,4);assert.equal(uiFarm.items.length,2);
  callback(16000);find(by('body'),n=>n.tagName==='BUTTON'&&n.textContent.startsWith('Prueba A')).onclick();clickText('Unir');clickText('Unir y archivar');await new Promise(r=>setImmediate(r));assert.equal(uiOps[1].type,'join');assert.equal(uiFarm.items.length,1);
+ {
+ // Pure network cases: only terminal points connect without an explicit junction.
+ const item=(id,tipo,ps,extra={})=>({id,tipo,nombre:id,ps,estado:'existente',...extra});
+ const net={scale:1,infra:[
+   item('well','pozo',[[0,0]]),item('pipe','tuberia',[[0,0],[20,0]]),
+   item('cross','tuberia',[[10,-10],[10,10]]),item('drink','bebedero',[[10,10]]),
+   item('next','tuberia',[[20,0],[30,0]],{estado:'proyectado'}),item('drink2','bebedero',[[30,0]])
+ ]};
+ const water=(projected=false)=>M.serviceNetwork(net,'agua',projected);
+ assert.equal(water().status.get('drink'),'pending');assert.equal(water().status.get('drink2'),'isolated');
+ net.infra.push(item('junction','conexion_agua',[[10,0]]));
+ assert.equal(water().status.get('drink'),'connected');assert.equal(water(true).status.get('drink2'),'connected');assert.equal(water(true).length,50);
+ const power={scale:1,infra:[
+   item('s','fuente_electrica',[[0,0]]),item('p','electrica',[[0,0],[20,0]]),
+   item('e','energizador',[[20,0]],{alimentacion:'red'}),item('f','cerca_electrica',[[20,0],[30,0]])
+ ]};
+ assert.equal(M.serviceNetwork(power,'cerca').status.get('f'),'connected');
+ power.infra.shift();assert.equal(M.serviceNetwork(power,'cerca').status.get('f'),'pending');
+ power.infra.find(a=>a.id==='e').alimentacion='autonoma';assert.equal(M.serviceNetwork(power,'cerca').status.get('f'),'connected');
+ assert.equal(T.validarInfra({...raw,tipo:'tanque',puntos:[pts[0]],capacidadLitros:'5000'}).capacidadLitros,5000);
+ assert.throws(()=>T.validarInfra({...raw,tipo:'tuberia',diametroMm:-2}),/diametroMm/);
+ assert.equal(T.validarInfra({...raw,tipo:'energizador',puntos:[pts[0]],alimentacion:'red'}).alimentacion,'red');
+ by('build').onclick();if(!find(by('body'),n=>n.tagName==='BUTTON'&&n.textContent==='Redes de agua y electricidad'))by('build').onclick();clickText('Redes de agua y electricidad');assert.match(by('body').textContent,/Solo existentes/);
+ clickText('Incluir proyectados');clickText('Electricidad');assert.match(by('body').textContent,/Fuente eléctrica/);clickText('Cerca eléctrica');
+ assert.match(by('body').textContent,/Energizador de cerca/);
+ console.log('PASS: redes de agua, cruce sin unión, unión explícita, previsto/existente, red eléctrica, energizador autónomo y panel de edición.');
+ }
  console.log('PASS: interacción de dividir mediante 2 puntos, revisión de dos superficies, distribución de capacidad y unión desde el editor 3D.');
 })().catch(e=>{console.error(e);process.exit(1)});

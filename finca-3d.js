@@ -97,7 +97,7 @@ const tipos=()=>({...window.Territorio.infraTipos,plot:{label:'Potrero / terreno
 const plotUses={pasto:'Pastoreo',palma:'Palma',corte:'Pasto de corte',cultivo:'Cultivo',infra:'Infraestructura',reserva:'Reserva',otro:'Sin asignar'};
 const demoGeo=([x,z])=>({lat:-8*z/111195,lng:8*x/111195});
 let demoPlots=[],snapVertices=true,freeDraw=false,navPan=false,gridOverride=null,planOverride=null;
-let satOn=false,satTask=null,satCache=null,routePreview=null;
+let satOn=false,satTask=null,satCache=null,routePreview=null,serviceReturn=null,serviceResult=null;
 function satelliteStatus(message=''){
  $('sattex').setAttribute('aria-pressed',String(satOn&&!world?.demo));
  $('sattex').disabled=!!world?.demo||!!renderer?.lite;
@@ -119,7 +119,7 @@ function requestSatellite(){
  });
 }
 const gridVisible=()=>gridOverride??(mode==='build');
-const planVisible=()=>planOverride??(mode==='build'||!world?.demo&&!!world);
+const planVisible=()=>planOverride??(mode==='build'||mode==='services'||!world?.demo&&!!world);
 const metricScale=()=>world.demo?1/8:world.scale;
 const gridStep=m=>{const a=10**floor(Math.log10(max(.01,m)));return [1,2,5,10].map(k=>k*a).find(n=>n>=m)||10*a};
 const measureLabel=m=>m>=1000?fmt(m/1000)+' km':fmt(m)+' m';
@@ -139,7 +139,7 @@ function toolbar(){
   const b=button('',()=>k==='plot'?plotForm(null,true):infraForm(null,k,true));
   b.append(el('span',name));b.insertAdjacentHTML?.('afterbegin',svg(key));b.setAttribute('aria-label','Crear '+name+' en el plano');b.title='Crear '+name;strip.append(b);
  }
- const select=button('Seleccionar',()=>{pop.hidden=true;navPan=true;mapControls();announce('Toca un terreno o una instalación para editar. Arrastra para mover el plano.');});strip.append(select,button('Lista',infraMenu));
+ const select=button('Seleccionar',()=>{pop.hidden=true;navPan=true;mapControls();announce('Toca un terreno o una instalación para editar. Arrastra para mover el plano.');});strip.append(select,button('Redes',()=>servicePanel()),button('Lista',infraMenu));
 }
 
 const plotGeo=()=>world.demo?demoGeo:world.toGeo;
@@ -198,6 +198,8 @@ function setHour(h){
 }
 function panel(kind,title,sub=''){
  if(kind!=='move')routePreview=null;
+ if(kind!=='services')serviceResult=null;
+ if(kind!=='build'&&kind!=='services')serviceReturn=null;
  if(kind!=='build'){if(mode==='build')refresh();draft=null;drawing=false;node.classList.remove('fi-building');$('build').setAttribute('aria-pressed','false')}
  announce('');mode=kind;pop.hidden=false;pop.dataset.mode=kind;body.replaceChildren();
  if(sub)body.append(el('small',sub,'fi-sub'));
@@ -205,7 +207,7 @@ function panel(kind,title,sub=''){
 }
 function dismiss(){
  draft=null;drawing=false;node.classList.remove('fi-building');$('build').setAttribute('aria-pressed','false');
- mode='';routePreview=null;pop.hidden=true;body.replaceChildren();announce('');$('search').setAttribute('aria-pressed','false');mapControls();
+ mode='';routePreview=null;serviceReturn=null;serviceResult=null;pop.hidden=true;body.replaceChildren();announce('');$('search').setAttribute('aria-pressed','false');mapControls();
 }
 function clearFocus(){if(look)look.obj.mark=false;look=null;focus=null}
 function leavePanel(){if(mode==='build'&&drawing){infraFields();return}if(mode==='zone'||mode==='cow')centerView();else{dismiss();refresh()}}
@@ -371,13 +373,14 @@ function scenes(){
  if(!source().farms.some(hasPlan))text('Acércate a tu finca en el satélite o guarda un potrero o camino para abrirla aquí. No se requiere perímetro.');
 }
 function infraMenu(){
- cancelAction();clearFocus();draft=null;drawing=false;hoverPoint=null;node.classList.remove('fi-building');
+ serviceReturn=null;serviceResult=null;cancelAction();clearFocus();draft=null;drawing=false;hoverPoint=null;node.classList.remove('fi-building');
  panel('build','Construir',world.demo?'La Ribera · Ensayo sin guardado':world.name+' · Plano de la finca');
  $('build').setAttribute('aria-pressed','true');toolbar();
  if(!world.demo&&!saveInfra&&!savePlot){text('La edición no está disponible en este contexto.');return}
  text(world.demo?'Elige un objeto y prueba. Los ensayos se borran al cerrar.':'Selecciona una herramienta o toca un elemento del mapa. No necesitas un perímetro exterior.');
+ actions(button('Redes de agua y electricidad',()=>servicePanel(),'fi-main'));
  const palette=el('div',null,'fi-palette');
- for(const k of ['plot',...Object.keys(window.Territorio.infraTipos)]){
+ for(const k of ['plot',...Object.keys(window.Territorio.infraTipos).filter(k=>!M.serviceKinds(k).length||['pozo','bebedero','electrica'].includes(k))]){
   if(k==='plot'&&!world.demo&&!savePlot||k!=='plot'&&!world.demo&&!saveInfra)continue;
   const t=tipos()[k],b=button('',()=>k==='plot'?plotForm(null,true):infraForm(null,k,true));
   const symbol=el('i',null,'fi-type');symbol.style.setProperty('--swatch',t.color);symbol.innerHTML=svg(({plot:'mapa',camino:'ruta',corral:'cubo',porton:'casa',bebedero:'agua',electrica:'rayo',cerca:'cerca',manga:'cerca',embarcadero:'ruta',drenaje:'ruta',pozo:'agua',almacen:'casa',otro:'mas'})[k]);
@@ -397,6 +400,28 @@ function infraMenu(){
  }
  if(list.childElementCount)body.append(el('small','Gestionar elementos guardados','fi-sub'),list);
  else text('Todavía no has añadido infraestructura.');
+}
+function servicePanel(kind='agua',includeProjected=false){
+ cancelAction();clearFocus();draft=null;drawing=false;node.classList.remove('fi-building');
+ panel('services','Redes de la finca',world.name);
+ serviceReturn={kind,includeProjected};const cfg=M.serviceTypes[kind],result=M.serviceNetwork(world,kind,includeProjected);serviceResult=result;
+ const tabs=el('div',null,'fi-gate-switch');
+ for(const [id,t] of Object.entries(M.serviceTypes)){const b=button(t.label,()=>servicePanel(id,includeProjected));b.setAttribute('aria-pressed',String(kind===id));tabs.append(b)}body.append(tabs);
+ const filters=el('div',null,'fi-gate-switch');
+ for(const [p,label] of [[false,'Solo existentes'],[true,'Incluir proyectados']]){const b=button(label,()=>servicePanel(kind,p));b.setAttribute('aria-pressed',String(p===includeProjected));filters.append(b)}body.append(filters);
+ metrics([['Trazado',world.demo?'Ensayo':measureLabel(result.length)],['Fuentes registradas',String(result.sources)],['Con conexión',result.available?String(result.connected):'—'],['Por revisar',result.available?String(result.pending):'—'],...(kind==='agua'?[['Almacenamiento declarado',fmt(result.storage)+' L']]:[])]);
+ text(kind==='agua'?'Traza desde un pozo o tanque hasta los bebederos. Añade una unión si dos tuberías se cruzan.':kind==='energia'?'Conecta la fuente eléctrica con el energizador declarado de red.':'Traza la cerca desde un energizador autónomo o conectado a la red registrada.');
+ text('Verde/azul: conexión en el plano · Ámbar: revisar · Discontinuo: proyectado. Proximidad de 0,5 m. No verifica agua, tensión ni funcionamiento real.');
+ if(!result.available)text('Red demasiado extensa para calcular en esta vista. Puedes seguir editando los elementos.');
+ if(world.demo||saveInfra){
+  const tools=el('div',null,'fi-palette');
+  for(const k of cfg.types){const t=tipos()[k],b=button(t.label,()=>infraForm(null,k,true));b.setAttribute('aria-label','Dibujar '+t.label);tools.append(b)}body.append(tools);
+ }
+ const labels={source:'Fuente vinculada',isolated:'Sin enlace',connected:'Con conexión',pending:'Sin fuente vinculada',autonomous:'Autónomo declarado',unknown:'Alimentación por definir'};
+ const list=el('div',null,'fi-results');
+ for(const a of result.items){const b=button(a.nombre,()=>infraForm(a));b.disabled=!world.demo&&!saveInfra;b.append(el('small',tipos()[a.tipo].label+' · '+(a.estado==='existente'?'Existente':'Proyectado')+' · '+(labels[result.status.get(a.id)]||'No calculado')));list.append(b)}
+ if(result.items.length)body.append(list);else text('No hay elementos en este filtro. Para ver los diseños elige Incluir proyectados.');
+ actions(button('Volver a herramientas',infraMenu));
 }
 function startCut(a){
  if(!saveReshape||world.demo||a.reshapeAllowed===false)return;
@@ -499,7 +524,7 @@ function restoreCamera(oldCamera,geoCenter,oldWorld){
 function infraForm(a,k='camino',quick=false){
  const count=(world.infra||[]).filter(x=>x.tipo===k).length+1;
  selectedVertex=-1;
- draft={accionamiento:a?.accionamiento||'manual',abierto:!!a?.abierto,paso:a?.paso||4,terrenoId:a?.terrenoId||'',corralId:a?.corralId||'',cercaId:a?.cercaId||'',legacyId:a?.legacyId||'',id:a?.id||crypto.randomUUID(),tipo:a?.tipo||k,nombre:a?.nombre||tipos()[k].label.split(' / ')[0]+' '+count,estado:a?.estado||'proyectado',
+ draft={capacidadLitros:a?.capacidadLitros??'',diametroMm:a?.diametroMm??'',hilos:a?.hilos??'',alimentacion:a?.alimentacion||'sin_definir',accionamiento:a?.accionamiento||'manual',abierto:!!a?.abierto,paso:a?.paso||4,terrenoId:a?.terrenoId||'',corralId:a?.corralId||'',cercaId:a?.cercaId||'',legacyId:a?.legacyId||'',id:a?.id||crypto.randomUUID(),tipo:a?.tipo||k,nombre:a?.nombre||tipos()[k].label.split(' / ')[0]+' '+count,estado:a?.estado||'proyectado',
   ancho:a?.ancho||tipos()[k].ancho||0,notas:a?.notas||'',ps:(a?.ps||[]).map(p=>p.slice()),edit:!!a&&!a.legacyId,revision:world.revision||0,baseRevision:a?.revision||0};
  drawing=false;hoverPoint=null;node.classList.remove('fi-building');
  if(a?.corralId&&corralOf(draft))centerCorral(corralOf(draft));
@@ -553,6 +578,12 @@ function infraFields(){
  const name=el('input');name.maxLength=100;name.placeholder=t.label;name.value=d.nombre;name.oninput=()=>d.nombre=name.value;field('Nombre',name);
  const status=el('select');for(const [k,v] of [['proyectado','Proyectado'],['existente','Existente']])status.add(new Option(v,k));status.value=d.estado;status.onchange=()=>d.estado=status.value;field('Estado',status);
  if(t.ancho){const width=el('input');width.type='number';width.min=t.min||1;width.max=t.max||40;width.step=.5;width.value=d.ancho||5;width.oninput=()=>d.ancho=Number(width.value);field('Ancho (m)',width)}
+ const quantity=(prop,label,min,max,step=1)=>{const input=el('input');input.type='number';input.min=min;input.max=max;input.step=step;input.value=d[prop]??'';input.placeholder='Opcional';input.oninput=()=>d[prop]=input.value;field(label,input)};
+ if(['tanque','bebedero'].includes(d.tipo))quantity('capacidadLitros','Capacidad (litros)',0,1000000000,.1);
+ if(d.tipo==='tuberia')quantity('diametroMm','Diámetro registrado (mm)',1,2000,.1);
+ if(d.tipo==='cerca_electrica')quantity('hilos','Número de hilos',1,30);
+ if(d.tipo==='energizador'){const select=el('select');for(const [v,k] of [['sin_definir','Sin definir'],['red','Red eléctrica'],['autonoma','Autónomo (solar / batería)']])select.add(new Option(k,v));select.value=d.alimentacion;select.onchange=()=>d.alimentacion=select.value;field('Alimentación declarada',select)}
+ if(serviceReturn){const context={...serviceReturn};actions(button('Volver a redes',()=>servicePanel(context.kind,context.includeProjected)))}
  const note=el('input');note.maxLength=500;note.placeholder='Opcional';note.value=d.notas;note.oninput=()=>d.notas=note.value;field('Notas',note);
  if(d.tipo!=='porton')metrics([['Puntos',String(d.ps.length)],['Medida',infraMeasure(d)]]);
  if(!world.demo&&world.limite.length&&d.ps.length>=minPoints(t)&&!window.Territorio.infraDentro(world.limite.map(world.toGeo),d.ps.map(world.toGeo),t.geo))body.append(el('p','Parte del trazo queda fuera del contorno de referencia. Se puede guardar.','fi-warn'));
@@ -601,7 +632,18 @@ function expandWorkspace(){
 function snapAt(q,x,y){
  if(!q)return null;
  if(draft?.tipo==='porton')return gateSnap(draft,q);
- if(!snapVertices||draft?.tipo!=='plot'&&draft?.tipo!=='camino'&&draft?.tipo!=='cerca')return q;
+ if(!snapVertices)return q;
+ const services=M.serviceKinds(draft?.tipo);
+ if(services.length){
+  let best=q,d=14;
+  for(const a of world.infra.filter(a=>a.id!==draft.id&&M.serviceKinds(a.tipo).some(k=>services.includes(k)))){
+   const candidates=[...a.ps];if(tipos()[a.tipo].geo==='line')for(let i=1;i<a.ps.length;i++)candidates.push(M.serviceProjection(q,a.ps[i-1],a.ps[i]));
+   for(const p of candidates){const [u,v,depth]=screen(pt(p,.02)),dist=hypot(u-x,v-y);if(depth>0&&dist<d){best=p.slice();d=dist}}
+  }
+  if(draft.tipo==='cerca_electrica')for(const z of world.zones.filter(z=>!z.onlyBorder))for(let i=0;i<z.polygon.length;i++){const p=M.serviceProjection(q,z.polygon[i],z.polygon[(i+1)%z.polygon.length]),[u,v,depth]=screen(pt(p,.02)),dist=hypot(u-x,v-y);if(depth>0&&dist<d){best=p;d=dist}}
+  return best;
+ }
+ if(!['plot','camino','cerca'].includes(draft?.tipo))return q;
  let best=q,d=14;
  const candidates=[...world.zones.filter(z=>!z.onlyBorder&&z.id!==draft.id).flatMap(z=>z.polygon),...world.infra.filter(z=>z.id!==draft.id&&['camino','cerca'].includes(z.tipo)).flatMap(z=>z.ps)];
  for(const p of candidates){const [u,v,depth]=screen(pt(p,.02)),dist=hypot(u-x,v-y);if(depth>0&&dist<d){best=p.slice();d=dist}}
@@ -625,8 +667,8 @@ function drawInfra(reset=false){
  const rm=button('Quitar punto',()=>{if(selectedVertex>=0){drawRecord();draft.ps.splice(selectedVertex,1);selectedVertex=-1;updateDraw()}});rm.id='f3-build-remove';
  const done=button('Revisar y guardar',infraFields,'fi-main');done.id='f3-build-done';actions(undo,rm,done);
  const moveBtn=button('Arrastrar: desplazar',()=>{freeDraw=false;drawPan=!drawPan;moveBtn.textContent=drawPan?'Arrastrar: desplazar':'Arrastrar: girar';announce(drawPan?'Arrastra para desplazar el plano.':'Arrastra para girar el paisaje.')});
- const snapBtn=button('Ajustar a vértices',()=>{snapVertices=!snapVertices;snapBtn.setAttribute('aria-pressed',String(snapVertices))});snapBtn.setAttribute('aria-pressed',String(snapVertices));
- if(['plot','camino','cerca'].includes(draft.tipo))actions(snapBtn);
+ const snapBtn=button(M.serviceKinds(draft.tipo).length?'Ajustar a conexiones':'Ajustar a vértices',()=>{snapVertices=!snapVertices;snapBtn.setAttribute('aria-pressed',String(snapVertices))});snapBtn.setAttribute('aria-pressed',String(snapVertices));
+ if(['plot','camino','cerca'].includes(draft.tipo)||M.serviceKinds(draft.tipo).length)actions(snapBtn);
  if(t.geo==='line'&&draft.tipo!=='cut'){const free=button('Trazar arrastrando',()=>{freeDraw=!freeDraw;free.setAttribute('aria-pressed',String(freeDraw));announce(freeDraw?'Arrastra sobre el terreno para dibujar.':'Toca para añadir puntos.')});free.setAttribute('aria-pressed','false');actions(free)}
  if(!world.demo)actions(button('Ampliar área de trabajo',expandWorkspace));
  actions(button('Vista aérea',()=>{aerial();moveBtn.textContent='Arrastrar: desplazar'}),moveBtn,button('Cancelar',()=>{
@@ -654,7 +696,7 @@ function placeInfra(x,y){
 }
 async function persistInfra(remove,btn){
  if(!draft||btn.disabled)return;
- const d=draft,scene=currentFarm,wasDemo=world.demo,oldWorld=world;
+ const d=draft,scene=currentFarm,wasDemo=world.demo,oldWorld=world,network=serviceReturn&&{...serviceReturn};
  btn.disabled=true;const original=btn.textContent;btn.textContent='Guardando…';
  try{
   if(!remove&&d.tipo==='porton'&&(d.terrenoId||d.corralId)){
@@ -673,7 +715,7 @@ async function persistInfra(remove,btn){
     window.Territorio.validarCorrales(next.map(a=>({...a,puntos:a.ps.map(fake)})),d.id);demoInfra=next;
    }
   }else{
-   const data={accionamiento:d.accionamiento,terrenoId:d.terrenoId,corralId:d.corralId||'',cercaId:d.cercaId||'',paso:d.paso,abierto:d.abierto,id:d.id,tipo:d.tipo,nombre:d.nombre,estado:d.estado,ancho:d.ancho,notas:d.notas,puntos:d.ps.map(world.toGeo)};
+   const data={capacidadLitros:d.capacidadLitros,diametroMm:d.diametroMm,hilos:d.hilos,alimentacion:d.alimentacion,accionamiento:d.accionamiento,terrenoId:d.terrenoId,corralId:d.corralId||'',cercaId:d.cercaId||'',paso:d.paso,abierto:d.abierto,id:d.id,tipo:d.tipo,nombre:d.nombre,estado:d.estado,ancho:d.ancho,notas:d.notas,puntos:d.ps.map(world.toGeo)};
    await saveInfra(scene,data,{remove,legacyId:d.legacyId,edit:d.edit,revision:d.revision,...(d.edit?{baseRevision:d.baseRevision}:{})});
   }
   if(!node.open||currentFarm!==scene||world!==oldWorld)return;
@@ -688,6 +730,7 @@ async function persistInfra(remove,btn){
   if(d.corralId&&corralOf(d))corralDesigner(corralOf(d),false);
   else if(d.tipo==='corral'&&!remove)corralDesigner(world.infra.find(a=>a.id===d.id));
   else if(savedGate){dismiss();clearFocus();const [x,z]=savedGate.ps[0];target={x,y:.7,z,dist:clip(savedGate.paso*(world.demo?.52:world.scale)*2.5,9,overview().dist),yaw:atan2(1,2),pitch:.57,home:false};if(reduce)view={...target}}
+  else if(network&&M.serviceKinds(d.tipo).length)servicePanel(M.serviceKinds(d.tipo).includes(network.kind)?network.kind:M.serviceKinds(d.tipo)[0],network.includeProjected||d.estado==='proyectado');
   else infraMenu();
   announce(remove?'Elemento eliminado.':wasDemo?'Elemento añadido al ensayo.':'Infraestructura guardada en la finca.');
  }catch(err){if(node.open&&draft===d){announce(err.message||'No se pudo guardar.',6500);body.append(el('p',err.message||'No se pudo guardar.','fi-warn'));btn.disabled=false;btn.textContent=original}}
@@ -1087,14 +1130,14 @@ function metricOverlay(){
  pen.restore();
 }
 function infrastructureOverlay(){
- if(!planVisible()||fly||story)return;
+ if((!planVisible()&&mode!=='services')||fly||story)return;
  pen.save();pen.lineCap='round';pen.lineJoin='round';
  for(const a of [...world.infra,...oldGates()]){
-  if(draft?.id===a.id)continue;
+  if(draft?.id===a.id||serviceResult&&!serviceResult.items.includes(a))continue;
   const t=tipos()[a.tipo],pts=a.ps.map(q=>screen(pt(q,.08))),planned=a.estado!=='existente';
   if(!pts.length||pts.some(p=>p[2]<.1))continue;
-  const color=planned?'#ffd079':'#65e0b3';
-  pen.setLineDash(planned?[8,6]:[]);pen.lineWidth=2.4;pen.strokeStyle=color;pen.fillStyle=color;
+  const state=serviceResult?.status.get(a.id);const color=serviceResult?['source','connected','autonomous'].includes(state)?serviceReturn.kind==='agua'?'#65d8ff':'#8af2a6':'#ffc46e':planned?'#ffd079':'#65e0b3';
+  pen.setLineDash(planned?[8,6]:[]);pen.lineWidth=serviceResult?4:2.4;pen.strokeStyle=color;pen.fillStyle=color;
   pen.shadowColor='#0d3235';pen.shadowBlur=3;
   if(t.geo==='point'){const [x,y]=pts[0];if(x<0||y<0||x>W||y>H)continue;pen.beginPath();pen.arc(x,y,7,0,TAU);pen.stroke();pen.setLineDash([]);pen.beginPath();pen.arc(x,y,2.5,0,TAU);pen.fill()}
   else{pen.beginPath();pts.forEach(([x,y],i)=>i?pen.lineTo(x,y):pen.moveTo(x,y));if(t.geo==='polygon')pen.closePath();pen.stroke()}
@@ -1242,7 +1285,7 @@ function refresh(){
    if(mode==='scenes'){dismiss();scenes()}
    return;
   }
-  const wasBuilding=mode==='build',oldWorld=world,oldCam=view&&{...view},geoCenter=oldCam&&world.toGeo([oldCam.x,oldCam.z]);loadFarm(currentFarm,snap);if(!world.demo)restoreCamera(oldCam,geoCenter,oldWorld);if(wasBuilding)infraMenu();
+  const network=mode==='services'&&serviceReturn&&{...serviceReturn},wasBuilding=mode==='build',oldWorld=world,oldCam=view&&{...view},geoCenter=oldCam&&world.toGeo([oldCam.x,oldCam.z]);loadFarm(currentFarm,snap);if(!world.demo)restoreCamera(oldCam,geoCenter,oldWorld);if(network&&!world.demo)servicePanel(network.kind,network.includeProjected);else if(wasBuilding)infraMenu();
   announce('Plano actualizado con los últimos registros de la finca.');
  },220);
 }

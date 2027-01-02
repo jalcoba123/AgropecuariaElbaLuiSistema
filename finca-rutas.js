@@ -34,7 +34,7 @@ function routePlan(world,origin,dest){
  for(const a of world.infra||[]){
   if(a.estado!=='existente'||!a.ps?.length)continue;
   if(a.tipo==='camino')addEdges(roads,a.ps,false,{width:Number(a.ancho)||5,ts:[0,1]});
-  if(a.tipo==='cerca'||a.tipo==='corral')addEdges(walls,a.ps,a.tipo==='corral');
+  if(['cerca','cerca_electrica','corral'].includes(a.tipo))addEdges(walls,a.ps,a.tipo==='corral');
   if(a.tipo==='porton'&&a.abierto===true)gates.push({id:a.id,p:meters(a.ps[0]),width:Number(a.paso)||4,name:a.nombre});
  }
  if(roads.length>1500||walls.length>8000)return fail('La red supera el límite del cálculo interactivo. Reduce los trazos para este ensayo.');

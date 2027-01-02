@@ -846,7 +846,13 @@ function editarInfra(f,a,edit){
     const owner=selectOf([['','Ubicación libre'],...rows.filter(r=>r.finca===f).map(r=>[r.id,r.nombre])],a.terrenoId||'');owner.required=false;
     if(a.corralId)fields.push(note('Instalación vinculada a una corraleja · Edita la conexión desde Construir en 3D.'));
     if(gate){fields.push(label('Accionamiento',motor),label('Estado en el plano',apertura),label('Ancho de paso (m)',paso));if(!a.corralId)fields.push(label('Ajustar a la cerca de',owner));}
-    const data=()=>({...a,nombre:nombre.value.trim(),estado:estado.value,notas:notas.value.trim(),ancho:t.ancho?Number(ancho.value):0,
+    const meta={};
+    const quantity=(key,title,min,max,step)=>{const input=field('number',a[key]??'',false);input.min=min;input.max=max;input.step=step;meta[key]=input;fields.push(label(title,input))};
+    if(['tanque','bebedero'].includes(a.tipo))quantity('capacidadLitros','Capacidad (litros)',0,1000000000,.1);
+    if(a.tipo==='tuberia')quantity('diametroMm','Diámetro registrado (mm)',1,2000,.1);
+    if(a.tipo==='cerca_electrica')quantity('hilos','Número de hilos',1,30,1);
+    if(a.tipo==='energizador'){meta.alimentacion=selectOf([['sin_definir','Sin definir'],['red','Red eléctrica'],['autonoma','Autónomo (solar / batería)']],a.alimentacion||'sin_definir');fields.push(label('Alimentación declarada',meta.alimentacion))}
+    const data=()=>({...a,...Object.fromEntries(Object.entries(meta).map(([k,v])=>[k,v.value])),nombre:nombre.value.trim(),estado:estado.value,notas:notas.value.trim(),ancho:t.ancho?Number(ancho.value):0,
         ...(gate?{accionamiento:motor.value,abierto:apertura.value==='abierto',paso:Number(paso.value),terrenoId:a.corralId?'':owner.value}:{})});
     if(!modo&&edit){
         fields.push(btn('Ajustar trazado / mover',()=>{modalMap.close();iniciar('infra',{...data(),finca:f,edit:true});enfocar(a.puntos)}));

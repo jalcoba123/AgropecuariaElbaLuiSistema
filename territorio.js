@@ -54,7 +54,16 @@ const infraTipos={
     corral:{label:'Corral / corraleja',geo:'polygon',color:'#eea65a'},
     porton:{label:'Entrada / portón',geo:'point',color:'#f6dd99'},
     bebedero:{label:'Bebedero',geo:'point',color:'#45d9ef'},
-    electrica:{label:'Línea eléctrica',geo:'line',color:'#e9d44e'},
+    electrica:{label:'Línea eléctrica (distribución)',geo:'line',color:'#e9d44e'},
+    tuberia:{label:'Tubería de agua',geo:'line',color:'#45bdf7'},
+    tanque:{label:'Tanque / depósito',geo:'point',color:'#66d5f7'},
+    bomba:{label:'Bomba de agua',geo:'point',color:'#3ba2df'},
+    conexion_agua:{label:'Unión de tuberías',geo:'point',color:'#a7e8ff'},
+    fuente_electrica:{label:'Fuente eléctrica',geo:'point',color:'#ffe385'},
+    conexion_electrica:{label:'Unión eléctrica',geo:'point',color:'#ffdc77'},
+    energizador:{label:'Energizador de cerca',geo:'point',color:'#d2ed6d'},
+    cerca_electrica:{label:'Cerca eléctrica',geo:'line',color:'#e0d85b'},
+    conexion_cerca:{label:'Unión de cerca eléctrica',geo:'point',color:'#d8eb87'},
     cerca:{label:'Cerca / división',geo:'line',color:'#e7a943'},
     manga:{label:'Manga de manejo',geo:'line',color:'#caa9f8',ancho:1.5,min:1,max:4},
     embarcadero:{label:'Embarcadero / rampa',geo:'line',color:'#f5a595',ancho:3,min:1,max:8},
@@ -109,7 +118,17 @@ function validarInfra(raw,lim=[],strict=false){
     if(raw.tipo==='porton'&&(!Number.isFinite(gate.paso)||gate.paso<1||gate.paso>20))throw Error('El ancho de paso debe estar entre 1 y 20 m.');
     const corralId=String(raw.corralId||''),cercaId=String(raw.cercaId||'');
     if(corralId&&!['porton','cerca','bebedero','manga','embarcadero'].includes(raw.tipo)||cercaId&&(!corralId||raw.tipo!=='porton')||corralId&&gate.terrenoId)throw Error('Revisa el vínculo de la instalación.');
-    return {...gate,...(corralId?{corralId}:{}),...(cercaId?{cercaId}:{}),id:String(raw.id||crypto.randomUUID()),tipo:raw.tipo,nombre,puntos:pts.map(p=>({lat:p.lat,lng:p.lng})),
+    const meta={};
+    const number=(prop,max,min=0,integer=false)=>{
+        if(raw[prop]==null||raw[prop]==='')return;
+        const n=Number(raw[prop]);if(!Number.isFinite(n)||n<min||n>max||integer&&!Number.isInteger(n))throw Error('Revisa '+prop+'.');
+        meta[prop]=n;
+    };
+    if(['tanque','bebedero'].includes(raw.tipo))number('capacidadLitros',1000000000);
+    if(raw.tipo==='tuberia')number('diametroMm',2000,1);
+    if(raw.tipo==='cerca_electrica')number('hilos',30,1,true);
+    if(raw.tipo==='energizador')meta.alimentacion=['red','autonoma'].includes(raw.alimentacion)?raw.alimentacion:'sin_definir';
+    return {...meta,...gate,...(corralId?{corralId}:{}),...(cercaId?{cercaId}:{}),id:String(raw.id||crypto.randomUUID()),tipo:raw.tipo,nombre,puntos:pts.map(p=>({lat:p.lat,lng:p.lng})),
         ancho:t.ancho?ancho:0,estado:raw.estado==='existente'?'existente':'proyectado',notas};
 }
 // Verificación del conjunto, también al mover/eliminar padres. Los hijos no son nuevos potreros.

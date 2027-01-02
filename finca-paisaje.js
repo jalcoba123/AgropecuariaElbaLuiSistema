@@ -473,6 +473,18 @@ function world(plan){
         }else if(a.tipo==='corral'){
             m.flat(ps,demo?.11:.009,planned?0xd7b16b:0xc29460,demo?-1:-5);
             for(let i=0;i<ps.length;i++)fence(ps[i],ps[(i+1)%ps.length],false,true);
+        }else if(a.tipo==='tuberia'){
+            const k=demo?.52:plan.scale;path(ps,.015,Math.max(.018,k*.16),planned?0x65b6d8:0x168fd2,-5);
+        }else if(a.tipo==='cerca_electrica'){
+            for(let i=1;i<ps.length;i++)fence(ps[i-1],ps[i],false,true);
+            path(ps,demo?.22:.012,demo?.08:Math.max(.015,plan.scale*.08),0xe6d74b,-5);
+        }else if(a.tipo==='tanque'){
+            const k=demo?.52:plan.scale;
+            m.tube([x,.07*k,z],[x,2.4*k,z],1.1*k,1.1*k,0x459ac4,14);
+            m.tube([x,2.4*k,z],[x,2.64*k,z],1.1*k,.74*k,0x92d6e5,14);
+        }else if(['bomba','conexion_agua','fuente_electrica','conexion_electrica','energizador','conexion_cerca'].includes(a.tipo)){
+            const k=demo?.52:plan.scale,c=['bomba','conexion_agua'].includes(a.tipo)?0x2a95c7:0xf5c54a;
+            m.box(x,.46*k,z,.63*k,.92*k,.58*k,ink);m.box(x,.88*k,z,.86*k,.35*k,.78*k,c);
         }else if(a.tipo==='cerca'){
             for(let i=1;i<ps.length;i++)fence(ps[i-1],ps[i],false,true);
         }else if(a.tipo==='electrica'){
